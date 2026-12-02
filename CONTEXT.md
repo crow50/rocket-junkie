@@ -5,13 +5,28 @@ An Android app that puts everything needed to watch a rocket launch or other spa
 ## Language
 
 **Launch**:
-A planned rocket liftoff with a target time, a pad, and a status. The central thing the app is about.
+One try at lifting a rocket off, with a target time, a pad, and a status. The central thing the app is about. Each try is its own Launch; a retry after a scrub is a new Launch that refers back to the scrubbed one.
+
+**Scrubbed**:
+The status of a Launch whose try was called off before liftoff. It stays visible and is referenced by the next try. Distinct from a delay, which only moves the target time before a try is made.
 
 **Event**:
 A watchable space occurrence other than a liftoff, such as a spacewalk, docking, or landing.
 
 **Provenance**:
 The recorded origin of a piece of information shown in the app: which source asserted it, how it came to be attached to a Launch or Event, and when.
+
+**Asserted**:
+A Provenance class for information a source states outright, such as a field returned by the Space Devs.
+
+**Derived**:
+A Provenance class for information the app concluded by running a rule, such as a Stream matched by channel, time window, and mission name, or a scrub inferred from a moved target time. Always labeled as matched or inferred by us.
+
+**Unverified**:
+A Provenance class for a match backed by neither an assertion nor a rule. Never shown by default.
+
+**Follow**:
+A user's opt-in to alerts for a Launch or Event, made by them or made automatically for a Launch whose Visibility is Likely or Possible.
 
 **Stream**:
 A watchable live or replay video feed attached to a Launch or Event.
