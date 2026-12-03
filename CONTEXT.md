@@ -13,6 +13,10 @@ The status of a Launch whose try was called off before liftoff. It stays visible
 **Event**:
 A watchable space occurrence other than a liftoff, such as a spacewalk, docking, or landing.
 
+**Pad**:
+The specific site a rocket lifts off from, with a known position. Launches point to their Pad, and its position is what Visibility measures from Home.
+_Avoid_: Launch site
+
 **Provenance**:
 The recorded origin of a piece of information shown in the app: which source asserted it, how it came to be attached to a Launch or Event, and when.
 
@@ -41,6 +45,10 @@ _Avoid_: Webcast, broadcast, vid_url
 **Watch**:
 To view a Launch or Event through a Stream.
 _Avoid_: See (ambiguous with Visible)
+
+**Reference**:
+A link to a page about a Launch or Event, such as its official page, a Wikipedia article, or a pad map, shown with its Provenance. Not a Stream, and not an image.
+_Avoid_: Link, URL, source
 
 **Home**:
 The place the user has set as their own location, used to judge whether a Launch can be seen from where they are.
