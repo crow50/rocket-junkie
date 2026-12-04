@@ -33,7 +33,7 @@ A Provenance class for a match backed by neither an assertion nor a rule. Never 
 A user's opt-in to alerts for a Launch or Event, made by them or made automatically for a Launch whose Visibility is Likely or Possible.
 
 **Target time**:
-The currently planned moment of a Launch or Event. It can move before a try, and it carries a precision (minute, hour, day, month).
+The currently planned moment of a Launch or Event. It can move before a try, and it carries a precision as stated by its source, from a second up to a year.
 
 **Date TBD**:
 A Launch or Event whose target time is not yet known to the hour. Listed separately, with no countdown and no alerts.
