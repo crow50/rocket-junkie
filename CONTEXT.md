@@ -8,7 +8,10 @@ An Android app that puts everything needed to watch a rocket launch or other spa
 One try at lifting a rocket off, with a target time, a pad, and a status. The central thing the app is about. Each try is its own Launch; a retry after a scrub is a new Launch that refers back to the scrubbed one.
 
 **Scrubbed**:
-The status of a Launch whose try was called off before liftoff. It stays visible and is referenced by the next try. Distinct from a delay, which only moves the target time before a try is made.
+The status of a Launch whose try was called off before liftoff. It stays visible and is referenced by the next try. Distinct from a delay, which only moves the target time before the try is under way, or by a short recycle within it.
+
+**Overdue**:
+A Launch whose target time and launch window have passed with no liftoff reported and no scrub inferred. It is not Scrubbed: nothing says the try was called off.
 
 **Event**:
 A watchable space occurrence other than a liftoff, such as a spacewalk, docking, or landing.
