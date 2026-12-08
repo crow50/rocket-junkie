@@ -1,0 +1,29 @@
+# Rocket Junkie
+
+An Android app that puts everything needed to watch a rocket launch or other space event in one place: live stream, status, reference links, imagery. See [`CONTEXT.md`](CONTEXT.md) for the domain language and [`docs/adr/`](docs/adr/) for decisions.
+
+The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It is currently a scaffold with a single placeholder screen.
+
+## Install on your phone
+
+Every push to GitHub builds an installable debug APK. You do not need Android Studio or a computer to try it.
+
+1. **Find the latest successful build.** On your phone, open the repository on GitHub, tap **Actions**, then the **Android** workflow. Pick the newest run with a green check mark. (A red cross means the build or tests failed, so there is no APK worth installing.)
+2. **Download the artifact.** Scroll to **Artifacts** at the bottom of the run page and tap **rocket-junkie-debug-apk**. You must be logged in to GitHub, or the download will fail. It downloads as a **zip file**, not an APK.
+3. **Unzip it on the phone.** Open the **Files** app (or **Files by Google**), go to **Downloads**, tap the zip, and choose **Extract**. Inside is `app-debug.apk`.
+4. **Allow installs from that app.** Tap `app-debug.apk`. Android will say it blocks installs from this source. Tap **Settings** and switch on **Allow from this source** for the app you opened the file with (your browser or file manager), then go back. You only do this once per app. If you also see a Play Protect warning, choose **Install anyway**.
+5. **Install and open.** Tap **Install**, then **Open**. You should see a screen titled "Rocket Junkie".
+
+### Installing a newer build over an older one
+
+Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and choose **Update** (or **Install**). You do **not** need to uninstall first, and your app data is kept. This works because every build is signed with the same committed debug key (`app/debug.keystore`). If Android says **App not installed**, the older copy was signed with a different key (for example one built on another computer): uninstall it, then install again.
+
+## Development
+
+- JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
+- Run unit tests: `./gradlew testDebugUnitTest`
+- Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
+
+### Debug signing key
+
+`app/debug.keystore` is committed on purpose. Debug keystores are not secret, and sharing one is what lets CI builds install over each other. It is for debug builds only and must never be used to sign a release. Release signing is handled separately.
