@@ -21,7 +21,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 ## Development
 
 - JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
-- Run unit tests: `./gradlew testDebugUnitTest`
+- Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
 
 ### Debug signing key

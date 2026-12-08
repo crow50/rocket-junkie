@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Rocket Junkie</string>
+    <string name="placeholder_subtitle">Scaffold build. Real features coming soon.</string>
 </resources>
