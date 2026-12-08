@@ -32,9 +32,6 @@ npm run dev                                    # run the Worker locally at http:
 Add a migration with `npx wrangler d1 migrations create DB <name>`. If you change
 `wrangler.jsonc`, run `npm run cf-typegen` and commit the updated `worker-configuration.d.ts`.
 
-`.npmrc` sets `legacy-peer-deps=true` because npm 10 crashes resolving this dependency tree
-without it.
-
 ## One-time human setup
 
 These steps need the owner's Cloudflare account. They are tracked in
