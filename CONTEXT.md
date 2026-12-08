@@ -53,7 +53,7 @@ To view a Launch or Event through a Stream.
 _Avoid_: See (ambiguous with Visible)
 
 **Reference**:
-A link to a page about a Launch or Event, such as its official page, a Wikipedia article, or a pad map, shown with its Provenance. Not a Stream, and not an image.
+A link to a page about a Launch or Event, or about what it involves (its rocket, agency, pad or program), such as an official page, a Wikipedia article, or a pad map, shown with its Provenance. Not a Stream, and not an image.
 _Avoid_: Link, URL, source
 
 **Home**:
