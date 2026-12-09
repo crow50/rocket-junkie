@@ -10,7 +10,19 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses the SHA-256 git object format. actions/checkout runs a plain
+      # `git init` (SHA-1), so fetching our 64-character commit id fails with
+      # "couldn't find remote ref". Check out by hand with a SHA-256 repository instead.
+      - name: Check out (SHA-256 repository)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git -c protocol.version=2 -c "http.extraheader=AUTHORIZATION: basic $auth" \
+            fetch --no-tags --prune --depth=1 origin "+$GITHUB_SHA:refs/remotes/origin/ci"
+          git checkout --detach refs/remotes/origin/ci
 
       - uses: actions/setup-java@v4
         with:
