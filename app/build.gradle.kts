@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -54,6 +56,27 @@ android {
     }
 }
 
+// Robolectric normally downloads its Android jar at test time with its own fetcher, which has no
+// retries and fails the whole test run if Maven Central hiccups. Instead Gradle resolves the jar
+// (cached, retried) and Robolectric runs offline against it.
+// Keep this version in step with Robolectric: 4.14.1 uses this jar for Android 15 (API 35).
+val robolectricAndroidAll: Configuration by configurations.creating
+
+val prepareRobolectricJars by tasks.registering(Sync::class) {
+    from(robolectricAndroidAll)
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(prepareRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty(
+        "robolectric.dependency.dir",
+        layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath,
+    )
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
@@ -65,4 +88,5 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.compose.ui:ui-test-junit4") // version from the Compose BOM
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
