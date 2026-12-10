@@ -1,0 +1,30 @@
+name: Backend
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # This repository uses the SHA-256 git object format. actions/checkout before
+      # v6.0.3 ran a plain (SHA-1) `git init` and failed with "couldn't find remote ref".
+      # v6.0.3 detects the format and runs `git init --object-format=sha256`.
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

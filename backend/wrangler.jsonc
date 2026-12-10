@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rocket-junkie-backend",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "vars": {
+    // Overridden at deploy time: wrangler deploy --var VERSION:$(git rev-parse HEAD)
+    "VERSION": "dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rocket-junkie",
+      // PLACEHOLDER: replace with the real ID printed by `wrangler d1 create rocket-junkie`.
+      // Local dev and tests use a local D1 and never read this value.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
