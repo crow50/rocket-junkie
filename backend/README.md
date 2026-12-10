@@ -59,3 +59,25 @@ CI only runs tests. It does not deploy and needs no secrets.
 
 Node, wrangler, Vitest, the Workers Vitest plugin and TypeScript are pinned to exact versions
 in `package.json` and `.nvmrc`. The Workers compatibility date is pinned in `wrangler.jsonc`.
+
+## Data model
+
+Migration `0002_provenance_data_model.sql` and `src/domain.ts` implement
+[ADR-0003](../docs/adr/0003-provenance-first-data-model.md) as refined by
+[ADR-0004](../docs/adr/0004-provenance-on-attachments-and-limited-history.md). Only the domain
+module writes; it checks attachment subjects and derivation sources, which the database cannot.
+
+| Table | PROV concept |
+| --- | --- |
+| `prov_entity` | **Entity**: every stored thing that can be explained (a Launch, Pad, Stream, Reference, attachment, a Launch's previous-Launch link, an inferred fact), with its class `Asserted` / `Derived` / `Unverified` |
+| `prov_activity` | **Activity**: one retrieval or rule run (`method`, `retrieved_at`, `source_url`) |
+| `prov_agent` | **Agent**: the source that asserted, or the rule and its version that derived |
+| `prov_derivation` | **wasDerivedFrom**: a Derived entity to the entities it came from |
+| `launch`, `pad`, `stream`, `reference` | item rows, each pointing at its entity |
+| `attachment` | a Stream or Reference attached to a subject (`subject_type`, `subject_id`; `launch` only in v1) |
+| `launch_previous` | a Launch's link to its previous try, with its own entity |
+| `fact` | an inferred fact such as status `Scrubbed`; always Derived |
+| `launch_history` | earlier target time and status values only |
+
+Classes never change: a stronger match is a new record. Default reads exclude Unverified by class
+alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen.
