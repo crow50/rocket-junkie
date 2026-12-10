@@ -1,0 +1,191 @@
+// The poller's stored state: cursor, freshness timestamps, backoff, the call log and each held
+// Launch's in/outside-window and upcoming state. Not provenance: nothing here is asserted by a source.
+
+import type { CallKind, CallRecord, HeldLaunch } from "./schedule";
+
+export interface PollState {
+  /** Start of the last successful incremental poll (or sweep); the cursor is this minus the overlap. */
+  cursorBase: string | null;
+  lastIncrementalAttemptAt: string | null;
+  /** Freshness: start of the last successful incremental poll. Backs `dataAsOf` in the read API. */
+  lastIncrementalAt: string | null;
+  /** Freshness: start of the last successful sweep. */
+  lastSweepAt: string | null;
+  backoffUntil: string | null;
+  consecutiveFailures: number;
+  sweepPages: number;
+}
+
+const KEYS: Record<keyof PollState, string> = {
+  cursorBase: "cursor_base",
+  lastIncrementalAttemptAt: "last_incremental_attempt_at",
+  lastIncrementalAt: "last_incremental_at",
+  lastSweepAt: "last_sweep_at",
+  backoffUntil: "backoff_until",
+  consecutiveFailures: "consecutive_failures",
+  sweepPages: "sweep_pages",
+};
+
+export async function getPollState(db: D1Database): Promise<PollState> {
+  const { results } = await db.prepare("SELECT key, value FROM poll_state").all<{ key: string; value: string }>();
+  const raw = new Map(results.map((r) => [r.key, r.value]));
+  const get = (k: keyof PollState) => raw.get(KEYS[k]) ?? null;
+  return {
+    cursorBase: get("cursorBase"),
+    lastIncrementalAttemptAt: get("lastIncrementalAttemptAt"),
+    lastIncrementalAt: get("lastIncrementalAt"),
+    lastSweepAt: get("lastSweepAt"),
+    backoffUntil: get("backoffUntil"),
+    consecutiveFailures: Number(get("consecutiveFailures") ?? 0),
+    sweepPages: Number(get("sweepPages") ?? 1),
+  };
+}
+
+export async function setPollState(db: D1Database, patch: Partial<PollState>): Promise<void> {
+  const stmts = Object.entries(patch).map(([k, v]) =>
+    v === null
+      ? db.prepare("DELETE FROM poll_state WHERE key = ?").bind(KEYS[k as keyof PollState])
+      : db
+          .prepare("INSERT INTO poll_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+          .bind(KEYS[k as keyof PollState], String(v)),
+  );
+  if (stmts.length) await db.batch(stmts);
+}
+
+/** Calls in the last two hours (older ones are pruned: the budget window is 60 minutes). */
+export async function loadCalls(db: D1Database, now: number): Promise<CallRecord[]> {
+  const cutoff = new Date(now - 2 * 3_600_000).toISOString();
+  await db.prepare("DELETE FROM poll_call WHERE called_at < ?").bind(cutoff).run();
+  const { results } = await db
+    .prepare("SELECT called_at, kind FROM poll_call ORDER BY id")
+    .all<{ called_at: string; kind: CallKind }>();
+  return results.map((r) => ({ at: Date.parse(r.called_at), kind: r.kind }));
+}
+
+export async function recordCall(db: D1Database, kind: CallKind, at: number, httpStatus: number | null): Promise<void> {
+  await db
+    .prepare("INSERT INTO poll_call (called_at, kind, http_status) VALUES (?, ?, ?)")
+    .bind(new Date(at).toISOString(), kind, httpStatus)
+    .run();
+}
+
+export interface LaunchPollState {
+  inWindow: boolean;
+  upcoming: boolean;
+  lookupPending: boolean;
+}
+
+/** Upsert; writes nothing when the state is unchanged. */
+export async function setLaunchPollState(db: D1Database, launchId: number, s: LaunchPollState): Promise<void> {
+  const v = [s.inWindow ? 1 : 0, s.upcoming ? 1 : 0, s.lookupPending ? 1 : 0];
+  await db
+    .prepare(
+      `INSERT INTO launch_poll_state (launch_id, in_window, upcoming, lookup_pending) VALUES (?, ?, ?, ?)
+       ON CONFLICT (launch_id) DO UPDATE SET in_window = excluded.in_window, upcoming = excluded.upcoming,
+         lookup_pending = excluded.lookup_pending
+       WHERE in_window IS NOT excluded.in_window OR upcoming IS NOT excluded.upcoming
+         OR lookup_pending IS NOT excluded.lookup_pending`,
+    )
+    .bind(launchId, ...v)
+    .run();
+}
+
+/** Poll state for each of the given Launches that has one. */
+export async function launchPollStates(db: D1Database, launchIds: number[]): Promise<Map<number, LaunchPollState>> {
+  const out = new Map<number, LaunchPollState>();
+  for (let i = 0; i < launchIds.length; i += 90) {
+    const chunk = launchIds.slice(i, i + 90);
+    const { results } = await db
+      .prepare(
+        `SELECT launch_id, in_window, upcoming, lookup_pending FROM launch_poll_state
+         WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`,
+      )
+      .bind(...chunk)
+      .all<{ launch_id: number; in_window: number; upcoming: number; lookup_pending: number }>();
+    for (const r of results) {
+      out.set(r.launch_id, { inWindow: r.in_window === 1, upcoming: r.upcoming === 1, lookupPending: r.lookup_pending === 1 });
+    }
+  }
+  return out;
+}
+
+export async function getLaunchPollState(db: D1Database, launchId: number): Promise<LaunchPollState | null> {
+  const r = await db
+    .prepare("SELECT in_window, upcoming, lookup_pending FROM launch_poll_state WHERE launch_id = ?")
+    .bind(launchId)
+    .first<{ in_window: number; upcoming: number; lookup_pending: number }>();
+  return r ? { inWindow: r.in_window === 1, upcoming: r.upcoming === 1, lookupPending: r.lookup_pending === 1 } : null;
+}
+
+// The live Launch for each source identifier is the latest one sharing it (ADR-0004).
+const LIVE = `l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)`;
+
+/** Live, upcoming Launches, for deciding the cadence. */
+export async function upcomingLaunches(db: D1Database): Promise<HeldLaunch[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.target_time, l.target_time_precision, l.status_source_id FROM launch l
+       JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE}`,
+    )
+    .all<{ target_time: string | null; target_time_precision: string | null; status_source_id: string | null }>();
+  return results.map((r) => ({
+    targetTime: r.target_time,
+    targetTimePrecision: r.target_time_precision,
+    statusSourceId: r.status_source_id,
+    upcoming: true,
+  }));
+}
+
+/** After a complete sweep: flag live, in-window, upcoming Launches the sweep did not include. */
+export async function flagAbsent(db: D1Database, seenSourceIds: Set<string>): Promise<number> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.id, l.source_id FROM launch l JOIN launch_poll_state s ON s.launch_id = l.id
+       WHERE s.in_window = 1 AND s.upcoming = 1 AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}`,
+    )
+    .all<{ id: number; source_id: string }>();
+  const absent = results.filter((r) => !seenSourceIds.has(r.source_id));
+  if (absent.length) {
+    await db.batch(
+      absent.map((r) => db.prepare("UPDATE launch_poll_state SET lookup_pending = 1 WHERE launch_id = ?").bind(r.id)),
+    );
+  }
+  return absent.length;
+}
+
+export async function pendingLookups(db: D1Database, limit: number): Promise<{ launchId: number; sourceId: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.id, l.source_id FROM launch l JOIN launch_poll_state s ON s.launch_id = l.id
+       WHERE s.lookup_pending = 1 AND l.source_id IS NOT NULL ORDER BY l.id LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ id: number; source_id: string }>();
+  return results.map((r) => ({ launchId: r.id, sourceId: r.source_id }));
+}
+
+const LEASE_KEY = "tick_lease_until";
+
+/**
+ * Take the tick lease so ticks never overlap (the cron fires every minute and a tick can run
+ * longer). Returns false if another tick holds an unexpired lease.
+ */
+export async function acquireTickLease(db: D1Database, now: number, durationMs: number): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `INSERT INTO poll_state (key, value) VALUES (?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE poll_state.value <= ?`,
+    )
+    .bind(LEASE_KEY, new Date(now + durationMs).toISOString(), new Date(now).toISOString())
+    .run();
+  return result.meta.changes > 0;
+}
+
+export async function releaseTickLease(db: D1Database): Promise<void> {
+  await db.prepare("DELETE FROM poll_state WHERE key = ?").bind(LEASE_KEY).run();
+}
+
+export async function countPendingLookups(db: D1Database): Promise<number> {
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM launch_poll_state WHERE lookup_pending = 1").first<{ n: number }>();
+  return r?.n ?? 0;
+}

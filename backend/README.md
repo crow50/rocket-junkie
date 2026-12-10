@@ -4,7 +4,8 @@ A Cloudflare Worker with a D1 database, per
 [ADR-0002](../docs/adr/0002-single-poller-backend-phone-side-alerts.md). It is the only
 component that talks to Launch Library 2. Terms follow [`CONTEXT.md`](../CONTEXT.md).
 
-Right now it exposes one endpoint:
+It exposes one endpoint, and a scheduled poller keeps Launches and Pads current (see
+[Polling Launch Library 2](#polling-launch-library-2)):
 
 | Route         | Response                                              |
 | ------------- | ----------------------------------------------------- |
@@ -81,3 +82,72 @@ module writes; it checks attachment subjects and derivation sources, which the d
 
 Classes never change: a stronger match is a new record. Default reads exclude Unverified by class
 alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen.
+
+## Polling Launch Library 2
+
+`src/ll2/` implements [issue #4](https://github.com/crow50/rocket-junkie/issues/4) and
+[ADR-0005](../docs/adr/0005-one-poll-level-two-cadences-status-and-precision-as-given.md). A cron
+trigger runs a tick every minute. Each tick decides from the clock, the call budget and stored state
+whether anything is due. Most ticks make no call.
+
+| Module | Role |
+| --- | --- |
+| `settings.ts` | Reads and validates the settings below. Rejects any host but `ll.thespacedevs.com`, so `lldev` is never used. |
+| `schedule.ts` | Holds the cadence (hot, idle and sweep), the sliding 60-minute call budget and the priorities. These are pure functions of an injected clock. |
+| `client.ts` | Makes HTTP calls. Every call is checked against the budget and logged. It throws on 429 and 5xx and reads `Retry-After`. |
+| `shape.ts` | Validates the shape of an LL2 launch object. A malformed launch object is skipped and counted. |
+| `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. This issue adds the Launch-and-Pad normalizer; Streams, References and images will add their own. |
+| `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
+| `poller.ts` | Runs one tick: the incremental poll first, then lookups by id, then the sweep. A lease in `poll_state` keeps ticks from overlapping. |
+
+**What is kept.** A Launch is kept if its target time is inside the window and its precision is Month
+or finer. LL2's status (id, name, abbreviation) and its precision name are stored as given. A held
+Launch that later becomes coarser than Month, or moves beyond the window, is marked outside the
+window. It is not deleted. When a sweep misses a held Launch, the poller looks it up once by id. The
+result marks it ended, outside the window, or gone.
+
+**Freshness.** `poll_state` records the start of the last successful incremental poll
+(`last_incremental_at`, which backs `dataAsOf`) and of the last successful sweep (`last_sweep_at`).
+Each is written only after all of that poll's writes. During a 429 or 5xx the poller backs off,
+honouring `Retry-After` or otherwise doubling the wait from 1 minute up to 60. While it backs off,
+stored data stays as it is and the timestamps stop advancing.
+
+**D1 queries per run.** Workers cap D1 queries per invocation: 50 on the Free plan and 1,000 on
+Paid. The normalizer loads a page's held Launches, Pads and poll state in a few queries, and an
+unchanged Launch costs no write. A new Launch costs about ten queries, though, so the first sweep of
+a full window needs the Paid plan's limit. On the Free plan it fails part-way through, and each
+retry keeps what the earlier attempts stored. This is not yet measured against real data
+(ADR-0005).
+
+### Settings
+
+All settings are vars in `wrangler.jsonc`, except the API key.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `APP_NAME` | `RocketJunkie` | The first part of the `User-Agent`: `APP_NAME/VERSION (CONTACT_URL)` |
+| `CONTACT_URL` | *(empty)* | **The owner chooses this.** The poller refuses to run while it is empty. |
+| `LL2_BASE_URL` | `https://ll.thespacedevs.com` | Must be https on the allow-list. `lldev` is rejected because its data is stale. |
+| `LL2_API_VERSION` | `2.3.0` | Pinned |
+| `LL2_DETAIL_LEVEL` | `normal` | Named in every poll request |
+| `LL2_WINDOW_DAYS` | `90` | How far ahead Launches are kept |
+| `LL2_CALLS_PER_HOUR` | `15` | Sliding 60-minute budget of our own calls. An API key does not raise it; raise it yourself to match the paid tier. |
+| `LL2_HOT_INTERVAL_MINUTES` | `5` | Time between incremental polls while a Launch is hot |
+| `LL2_IDLE_INTERVAL_MINUTES` | `60` | Time between incremental polls otherwise |
+| `LL2_SWEEP_INTERVAL_MINUTES` | `360` | Time between full sweeps of the window |
+| `LL2_HOT_LEAD_MINUTES` | `120` | A Launch is hot this long before an hour-or-better target time, and after that time until a final outcome is recorded |
+| `LL2_CURSOR_OVERLAP_MINUTES` | `5` | Subtracted from the last successful incremental poll's start time to form the changed-since cursor |
+| `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
+
+When the budget runs short, sweeps give way first, then lookups. Incremental polls slow down last.
+Incremental polls can use the whole budget, while sweeps and lookups only share what is left after
+reserving the incremental polls the current cadence needs.
+
+### Owner's steps
+
+1. Choose the contact URL and set `CONTACT_URL` in `wrangler.jsonc`.
+2. Capture real LL2 responses and commit them as fixtures. The commands are in
+   [`test/fixtures/ll2/README.md`](test/fixtures/ll2/README.md). The tests currently use
+   synthetic fixtures.
+3. After [#24](https://github.com/crow50/rocket-junkie/issues/24), set the API key with
+   `npx wrangler secret put LL2_API_KEY` and raise `LL2_CALLS_PER_HOUR` to the paid tier's limit.
