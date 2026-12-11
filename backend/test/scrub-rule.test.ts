@@ -10,6 +10,7 @@ const stored = {
   targetTime: "2026-12-05T10:00:00Z",
   targetTimePrecision: "Minute",
   windowEnd: "2026-12-05T10:00:00Z",
+  statusSourceId: "1",
 };
 const GO = "1";
 const observed = (net: string | null, netPrecision = "Minute", statusId = GO) => ({ net, netPrecision, statusId });
@@ -65,6 +66,12 @@ describe("liftoff evidence", () => {
     expect(inferScrub(stored, observed(nextDay, "Minute", statusId), seen, DEFAULTS).kind).toBe("delay");
   });
 
+  it("a move after we already stored liftoff or an outcome is not a scrub: that try was made", () => {
+    for (const statusSourceId of ["6", "3", "4", "7", "9"]) {
+      expect(inferScrub({ ...stored, statusSourceId }, observed(nextDay, "Minute", "2"), seen, DEFAULTS).kind).toBe("delay");
+    }
+  });
+
   it.each([
     ["5", "On Hold"],
     ["99", "an unseen status"],
@@ -111,7 +118,7 @@ describe("a move to a coarser precision", () => {
   });
 
   it("a finer precision on a later date is judged by its date alone", () => {
-    const daily = { targetTime: "2026-12-05T00:00:00Z", targetTimePrecision: "Day", windowEnd: null };
+    const daily = { ...stored, targetTime: "2026-12-05T00:00:00Z", targetTimePrecision: "Day", windowEnd: null };
     expect(inferScrub(daily, observed("2026-12-05T03:00:00Z"), at("2026-12-04T22:00:00Z"), DEFAULTS).kind).toBe("delay");
   });
 });

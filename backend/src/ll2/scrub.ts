@@ -23,6 +23,8 @@ export interface StoredTarget {
   targetTime: string | null;
   targetTimePrecision: string | null;
   windowEnd: string | null;
+  /** LL2's status id as last stored. */
+  statusSourceId: string | null;
 }
 
 export interface ObservedTarget {
@@ -48,8 +50,9 @@ export function inferScrub(
   // A coarser precision counts as later regardless of its placeholder date.
   const coarser = precisionRank(observed.netPrecision) > precisionRank(stored.targetTimePrecision);
   if (!coarser && !(newTarget > storedTarget)) return delay;
-  // 3. LL2 reports no liftoff or outcome. An unseen status is not liftoff evidence.
-  if (LIFTOFF_STATUS_IDS.has(observed.statusId)) return delay;
+  // 3. LL2 reports no liftoff or outcome, now or when we last stored it (then the try was made).
+  // An unseen status is not liftoff evidence.
+  if (LIFTOFF_STATUS_IDS.has(observed.statusId) || LIFTOFF_STATUS_IDS.has(stored.statusSourceId ?? "")) return delay;
   // 1. The try was under way.
   if (observedAt < storedTarget - settings.scrubLeadMinutes * MINUTE) return delay;
   // 2. The new target is well beyond the stored window.

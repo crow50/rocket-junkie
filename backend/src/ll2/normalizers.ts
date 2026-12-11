@@ -4,19 +4,27 @@
 
 import {
   DomainError,
+  getItem,
   launchPatchChanges,
+  listFacts,
   liveLaunchesForSources,
   padPatchChanges,
   padsForSources,
   recordAssertion,
+  recordInferredFact,
+  scrubbedAmong,
+  setPreviousLaunch,
   updateLaunch,
   updatePad,
   type AssertedInput,
   type ClearableLaunchField,
+  type DerivedInput,
+  type Launch,
   type LaunchPatch,
 } from "../domain";
 import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
+import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
 import type { Ll2Launch } from "./shape";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
@@ -34,6 +42,8 @@ export interface PollCounts {
   created: number;
   updated: number;
   frozen: number;
+  /** Held tries inferred Scrubbed (#6). */
+  scrubbed: number;
 }
 export const emptyCounts = (): PollCounts => ({
   received: 0,
@@ -44,6 +54,7 @@ export const emptyCounts = (): PollCounts => ({
   created: 0,
   updated: 0,
   frozen: 0,
+  scrubbed: 0,
 });
 
 export interface NormalizeContext {
@@ -123,6 +134,43 @@ function explicitlyEmptied(l: Ll2Launch): ClearableLaunchField[] {
   return out;
 }
 
+function derived(ctx: NormalizeContext, sourceUrl: string | null, derivedFrom: number[]): DerivedInput {
+  return {
+    class: "Derived",
+    rule: SCRUB_RULE.name,
+    ruleVersion: SCRUB_RULE.version,
+    method: "target-time-moved",
+    retrievedAt: ctx.retrievedAt,
+    sourceUrl: sourceUrl ?? ctx.requestUrl,
+    derivedFrom,
+  };
+}
+
+async function entityOf(db: D1Database, launchId: number): Promise<number> {
+  return (await getItem(db, "launch", launchId, { includeUnverified: true }))!.entityId;
+}
+
+/**
+ * Mark a held try Scrubbed (#6): a Derived fact naming the rule, derived from the stored Launch and
+ * carrying the new LL2 assertion as its source. The Launch is frozen from now on (ADR-0004).
+ */
+async function markScrubbed(ctx: NormalizeContext, launch: Launch, l: Ll2Launch, evidence: string): Promise<void> {
+  await recordInferredFact(
+    ctx.db,
+    { type: "launch", id: launch.id },
+    { key: "status", value: "Scrubbed", evidence },
+    derived(ctx, l.url, [await entityOf(ctx.db, launch.id)]),
+  );
+  ctx.counts.scrubbed++;
+}
+
+/** Link the next try to the scrubbed one, derived from the scrub and the next try's assertion. */
+async function linkToScrubbed(ctx: NormalizeContext, launchId: number, scrubbedId: number, l: Ll2Launch): Promise<void> {
+  const facts = await listFacts(ctx.db, { type: "launch", id: scrubbedId });
+  const scrub = facts.find((f) => f.item.key === "status" && f.item.value === "Scrubbed")!;
+  await setPreviousLaunch(ctx.db, launchId, scrubbedId, derived(ctx, l.url, [scrub.entityId, await entityOf(ctx.db, launchId)]));
+}
+
 const sameState = (a: LaunchPollState | undefined, b: LaunchPollState) =>
   a !== undefined && a.inWindow === b.inWindow && a.upcoming === b.upcoming && a.lookupPending === b.lookupPending;
 
@@ -137,6 +185,7 @@ export const launchAndPad: Normalizer = {
     const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
     const pads = await padsForSources(db, launches.flatMap((l) => (l.pad ? [l.pad.id] : [])));
     const states = await launchPollStates(db, [...held.values()].map((l) => l.id));
+    const scrubbed = await scrubbedAmong(db, [...held.values()].map((l) => l.id));
 
     for (const l of launches) {
       const inWindow = isInWindow(l, ctx.now, ctx.settings);
@@ -164,23 +213,36 @@ export const launchAndPad: Normalizer = {
 
       const fields = launchFields(l, padId);
       const clear = explicitlyEmptied(l);
-      let launchId: number;
-      if (current) {
-        launchId = current.id;
-        if (launchPatchChanges(current, fields, clear)) {
+      // A held try that is Scrubbed is frozen (ADR-0004); LL2's record now describes the next try.
+      let scrubbedTry = current && scrubbed.has(current.id) ? current : null;
+      if (current && !scrubbedTry && launchPatchChanges(current, fields, clear)) {
+        const verdict = inferScrub(current, { net: l.net, netPrecision: l.netPrecision, statusId: l.status.id }, ctx.now, ctx.settings);
+        if (verdict.kind === "scrub") {
+          await markScrubbed(ctx, current, l, verdict.evidence);
+          scrubbed.add(current.id);
+          scrubbedTry = current;
+        } else {
           try {
-            await updateLaunch(db, launchId, fields, asserted(ctx, l.url), { clear });
+            await updateLaunch(db, current.id, fields, asserted(ctx, l.url), { clear });
             ctx.counts.updated++;
           } catch (e) {
-            // A Scrubbed Launch is frozen; the next try is created by scrub handling (#6), not here.
+            // Frozen by a status the source itself gave as Scrubbed.
             if (!(e instanceof DomainError)) throw e;
             ctx.counts.frozen++;
             continue;
           }
         }
+      }
+
+      let launchId: number;
+      if (current && !(scrubbedTry && inWindow)) {
+        // Unchanged, updated, or Scrubbed with no target we keep yet: the next try waits for one.
+        if (scrubbedTry) ctx.counts.frozen++;
+        launchId = current.id;
       } else {
         ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, asserted(ctx, l.url)));
         ctx.counts.created++;
+        if (scrubbedTry) await linkToScrubbed(ctx, launchId, scrubbedTry.id, l);
       }
       const state = { inWindow, upcoming: ctx.origin === "lookup" ? !hasEnded(l, ctx.now) : true, lookupPending: false };
       if (!sameState(states.get(launchId), state)) await setLaunchPollState(db, launchId, state);

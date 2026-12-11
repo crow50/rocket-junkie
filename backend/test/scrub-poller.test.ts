@@ -1,0 +1,112 @@
+// Scrub inference through the poller (#6): sequences of LL2 observations served by a fake LL2 to
+// runTick. Every sequence is SYNTHETIC, built by hand from the synthetic `upcoming-normal.json`
+// Launch 1 with its target time, window and status overridden. There is no recorded LL2 history.
+import { env } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { getPreviousChain, listFacts, liveLaunchForSource, type Launch, type Stored } from "../src/domain";
+import { runTick } from "../src/ll2/poller";
+import { parseSettings } from "../src/ll2/settings";
+import upcoming from "./fixtures/ll2/synthetic/upcoming-normal.json";
+
+const db = env.DB;
+const SOURCE = "00000000-0000-4000-8000-000000000001";
+const baseEnv = {
+  APP_NAME: "RocketJunkie",
+  VERSION: "test",
+  CONTACT_URL: "https://example.org/contact",
+  // Poll on every tick, with budget to spare, so each observation below is a real poll.
+  LL2_CALLS_PER_HOUR: "10000",
+  LL2_HOT_INTERVAL_MINUTES: "1",
+  LL2_IDLE_INTERVAL_MINUTES: "1",
+};
+
+const GO = { id: 1, name: "Go for Launch", abbrev: "Go", description: "Go for Launch." };
+const STATUSES: Record<string, typeof GO> = {
+  go: GO,
+  hold: { id: 5, name: "On Hold", abbrev: "Hold", description: "On Hold." },
+  inFlight: { id: 6, name: "Launch in Flight", abbrev: "In Flight", description: "Launch in Flight." },
+  success: { id: 3, name: "Launch Successful", abbrev: "Success", description: "Launch Successful." },
+};
+
+/** Synthetic LL2 Launch 1 at a target time (instantaneous window unless given), status and precision. */
+function ll2(net: string, opts: { windowEnd?: string | null; status?: keyof typeof STATUSES; precision?: string; name?: string } = {}) {
+  const base = structuredClone(upcoming.results[0]) as Record<string, unknown>;
+  return {
+    ...base,
+    name: opts.name ?? base.name,
+    net,
+    window_start: net,
+    window_end: opts.windowEnd === undefined ? net : opts.windowEnd,
+    net_precision: { id: 1, name: opts.precision ?? "Minute", abbrev: "MIN", description: "" },
+    status: STATUSES[opts.status ?? "go"],
+  };
+}
+
+/** A fake LL2 whose upcoming feed (incremental and sweep) and lookup by id serve `feed`. */
+function harness(settingsEnv: Record<string, string> = {}) {
+  let clock = 0;
+  let feed: unknown[] = [];
+  let lookup: unknown = undefined;
+  const page = () => Response.json({ count: feed.length, next: null, previous: null, results: feed });
+  const fetchFake = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/2.3.0/launches/upcoming/") return page();
+    if (url.pathname === `/2.3.0/launches/${SOURCE}/`) {
+      return lookup === undefined ? Response.json({ detail: "Not found" }, { status: 404 }) : Response.json(lookup);
+    }
+    return new Response("unexpected", { status: 400 });
+  }) as typeof fetch;
+  const settings = parseSettings({ ...baseEnv, ...settingsEnv });
+  const tick = () => runTick({ db, settings, fetch: fetchFake, now: () => clock, log: () => {} });
+  return {
+    /** Poll at `at` while LL2 shows `launches` in its upcoming feed. */
+    async observe(at: string, ...launches: unknown[]) {
+      clock = Date.parse(at);
+      feed = launches;
+      const report = await tick();
+      expect(report.error, report.error).toBeUndefined();
+      expect([report.incremental, report.sweep]).toContain("ok");
+      return report;
+    },
+    /** Tick at `at` with LL2's feed empty and `found` served by a lookup by id. */
+    async lookUp(at: string, found: unknown) {
+      clock = Date.parse(at);
+      feed = [];
+      lookup = found;
+      return tick();
+    },
+  };
+}
+
+beforeEach(async () => {
+  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment", "fact", "launch", "pad",
+    "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
+  await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
+});
+
+const live = async () => (await liveLaunchForSource(db, SOURCE))!;
+const scrubFacts = async (launch: Stored<Launch>) =>
+  (await listFacts(db, { type: "launch", id: launch.item.id })).filter((f) => f.item.key === "status" && f.item.value === "Scrubbed");
+const chainIds = async () => (await getPreviousChain(db, (await live()).item.id)).map((l) => l.item.id);
+
+describe("an inferred scrub forks the next try (synthetic sequence)", () => {
+  it("marks the held try Scrubbed, freezes it, and creates the next try referring back to it", async () => {
+    const h = harness();
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    const first = await live();
+
+    await h.observe("2026-12-05T07:30:00Z", ll2("2026-12-06T10:00:00Z"));
+    const next = await live();
+
+    expect(next.item.id).not.toBe(first.item.id);
+    expect(next.item).toMatchObject({ targetTime: "2026-12-06T10:00:00Z", sourceId: SOURCE, padId: first.item.padId });
+    expect(await chainIds()).toEqual([next.item.id, first.item.id]);
+
+    const [scrub] = await scrubFacts(first);
+    expect(scrub.provenance).toMatchObject({ class: "Derived", agent: { kind: "rule", name: "scrub-inference", version: "1" } });
+    expect(scrub.item.evidence).toBe(
+      "Scrub inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
+    );
+    expect(await scrubFacts(next)).toEqual([]);
+  });
+});
