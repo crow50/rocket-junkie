@@ -1,0 +1,30 @@
+package app.rocketjunkie.alerts
+
+/** Records what would be on the phone: reminders still pending, and alerts already shown. */
+class FakeAlertScheduler : AlertScheduler {
+    private val pending = mutableMapOf<String, Set<Reminder>>()
+    val posted = mutableListOf<ChangeAlert>()
+
+    fun pendingReminders(launchId: String): Set<Reminder> = pending[launchId].orEmpty()
+
+    override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
+        pending[launchId] = reminders
+    }
+
+    override fun post(alert: ChangeAlert) {
+        posted += alert
+    }
+}
+
+class FakeFollows(vararg followed: String) : Follows {
+    private val ids = followed.toSet()
+    override fun isFollowed(launchId: String) = launchId in ids
+}
+
+class InMemoryLaunchMemory : LaunchMemory {
+    private val known = mutableMapOf<String, LaunchUpdate>()
+    override fun lastKnown(launchId: String) = known[launchId]
+    override fun remember(update: LaunchUpdate) {
+        known[update.launchId] = update
+    }
+}

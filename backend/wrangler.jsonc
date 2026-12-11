@@ -3,6 +3,14 @@
   "name": "rocket-junkie-backend",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
+  // Workers Logs keeps only the lines our code writes (docs/security.md). Invocation logs are
+  // off because Cloudflare's own per-request record includes the URL and request metadata.
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  },
+  // The Worker refuses plain http (docs/security.md), so local dev serves https too.
+  "dev": { "local_protocol": "https" },
   "vars": {
     // Overridden at deploy time: wrangler deploy --var VERSION:$(git rev-parse HEAD)
     "VERSION": "dev",
@@ -26,6 +34,16 @@
     // One tick a minute; the tick itself decides whether an LL2 call is due.
     "crons": ["* * * * *"]
   },
+  "ratelimits": [
+    {
+      // Per-client limit, keyed on the client IP (CF-Connecting-IP). The key is held only by
+      // Cloudflare's counter; we never store or log it. See docs/security.md.
+      "name": "CLIENT_LIMITER",
+      // Any account-unique integer; identifies this limiter's counters.
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
