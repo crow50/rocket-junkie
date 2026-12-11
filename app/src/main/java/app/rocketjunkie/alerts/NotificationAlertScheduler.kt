@@ -28,10 +28,19 @@ class NotificationAlertScheduler(
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
+    /** Which reminder leads (in seconds) have an alarm set, per Launch, so stale ones can be cancelled. */
+    private val pending = context.getSharedPreferences("reminder_alarms", Context.MODE_PRIVATE)
+
     override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
-        for (reminder in reminders) {
-            alarms.set(AlarmManager.RTC_WAKEUP, reminder.at.toEpochMilli(), reminderAlarm(reminder))
+        val wanted = reminders.map { it.lead.seconds.toString() }.toSet()
+        for (stale in pending.getStringSet(launchId, emptySet()).orEmpty() - wanted) {
+            alarms.cancel(reminderAlarm(launchId, "", stale.toLong()))
         }
+        for (reminder in reminders) {
+            val alarm = reminderAlarm(reminder.launchId, reminder.launchName, reminder.lead.seconds)
+            alarms.set(AlarmManager.RTC_WAKEUP, reminder.at.toEpochMilli(), alarm)
+        }
+        pending.edit().apply { if (wanted.isEmpty()) remove(launchId) else putStringSet(launchId, wanted) }.apply()
     }
 
     override fun post(alert: ChangeAlert) {
@@ -75,17 +84,18 @@ class NotificationAlertScheduler(
         )
     }
 
-    private fun reminderAlarm(reminder: Reminder): PendingIntent = PendingIntent.getBroadcast(
-        context,
-        0,
-        Intent(context, ReminderReceiver::class.java)
-            // The data makes each reminder's alarm distinct, so one can be replaced or cancelled alone.
-            .setData(Uri.parse("rocketjunkie://reminder/${Uri.encode(reminder.launchId)}/${reminder.lead.seconds}"))
-            .putExtra(EXTRA_LAUNCH_ID, reminder.launchId)
-            .putExtra(EXTRA_LAUNCH_NAME, reminder.launchName)
-            .putExtra(EXTRA_LEAD_SECONDS, reminder.lead.seconds),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
+    private fun reminderAlarm(launchId: String, launchName: String, leadSeconds: Long): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, ReminderReceiver::class.java)
+                // The data makes each reminder's alarm distinct, so one can be replaced or cancelled alone.
+                .setData(Uri.parse("rocketjunkie://reminder/${Uri.encode(launchId)}/$leadSeconds"))
+                .putExtra(EXTRA_LAUNCH_ID, launchId)
+                .putExtra(EXTRA_LAUNCH_NAME, launchName)
+                .putExtra(EXTRA_LEAD_SECONDS, leadSeconds),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     private fun openLaunch(launchId: String): PendingIntent = PendingIntent.getActivity(
         context,
