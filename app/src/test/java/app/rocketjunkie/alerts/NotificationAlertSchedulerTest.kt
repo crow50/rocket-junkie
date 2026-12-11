@@ -67,7 +67,7 @@ class NotificationAlertSchedulerTest {
         val alarm = shadowOf(alarms).scheduledAlarms.single()
         assertEquals(Instant.parse("2027-03-05T11:50:00Z").toEpochMilli(), alarm.triggerAtMs)
 
-        alarm.operation.send()
+        alarm.operation!!.send()
         shadowOf(Looper.getMainLooper()).idle()
 
         val shown = shadowOf(notifications).allNotifications.single()
