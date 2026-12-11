@@ -8,9 +8,15 @@ import android.content.Context
 import android.content.Intent
 import app.rocketjunkie.MainActivity
 import app.rocketjunkie.R
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Shows alerts as Android notifications, one channel per alert type. */
-class NotificationAlertScheduler(private val context: Context) : AlertScheduler {
+class NotificationAlertScheduler(
+    private val context: Context,
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) : AlertScheduler {
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
     override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
@@ -18,21 +24,28 @@ class NotificationAlertScheduler(private val context: Context) : AlertScheduler 
     }
 
     override fun post(alert: ChangeAlert) {
-        val text = when (alert) {
-            is StatusChanged -> "Status: ${alert.to} (was ${alert.from})"
-            is TargetTimeChanged -> TODO("time changes")
+        val (channel, text) = when (alert) {
+            is StatusChanged -> STATUS_CHANNEL to "Status: ${alert.to} (was ${alert.from})"
+            is TargetTimeChanged -> TIME_CHANNEL to "Target time moved to ${TIME_FORMAT.format(alert.to.atZone(zone))}"
         }
-        notifications.createNotificationChannel(
-            NotificationChannel(STATUS_CHANNEL, "Status changes", NotificationManager.IMPORTANCE_DEFAULT),
-        )
-        val notification = Notification.Builder(context, STATUS_CHANNEL)
+        ensureChannels()
+        val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(alert.launchName)
             .setContentText(text)
             .setContentIntent(openLaunch(alert.launchId))
             .setAutoCancel(true)
             .build()
-        notifications.notify(alert.launchId, 0, notification)
+        notifications.notify(alert.launchId, channel.hashCode(), notification)
+    }
+
+    private fun ensureChannels() {
+        notifications.createNotificationChannels(
+            listOf(
+                NotificationChannel(STATUS_CHANNEL, "Status changes", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(TIME_CHANNEL, "Target time changes", NotificationManager.IMPORTANCE_DEFAULT),
+            ),
+        )
     }
 
     private fun openLaunch(launchId: String): PendingIntent = PendingIntent.getActivity(
@@ -46,5 +59,8 @@ class NotificationAlertScheduler(private val context: Context) : AlertScheduler 
 
     companion object {
         const val STATUS_CHANNEL = "status_changes"
+        const val TIME_CHANNEL = "time_changes"
+
+        private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
     }
 }
