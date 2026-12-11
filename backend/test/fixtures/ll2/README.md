@@ -19,6 +19,11 @@ use a clock of `2026-12-10T12:00:00Z`, so the 90-day window ends `2027-03-10T12:
 | `lookup-outside-window.json` | A lookup by id: Launch 4 has moved beyond the window. |
 | `lookup-not-found.json` | A lookup by id: Launch 9 is gone (LL2 answers 404). |
 
+Scrub inference (#6) uses synthetic *sequences* rather than files: `test/scrub-poller.test.ts` and
+the "Scrubbed tries" tests in `test/read-api.test.ts` take Launch 1 of `upcoming-normal.json` and
+override its target time, window, precision and status for each poll. They are labelled synthetic in
+those files. There is no recorded LL2 history of a real scrub yet.
+
 ## `captured/`: the owner's real responses
 
 These capture steps are for the owner. Run them from your own machine, not from a Cloudflare

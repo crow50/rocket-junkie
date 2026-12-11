@@ -116,6 +116,9 @@ countdown, using the flags below.
           }
         }
       ],
+      "scrub": null,
+      "previousLaunchId": null,
+      "nextLaunchId": null,
       "provenance": {
         "class": "Asserted",
         "agent": {
@@ -150,6 +153,9 @@ countdown, using the flags below.
       },
       "streams": [],
       "references": [],
+      "scrub": null,
+      "previousLaunchId": null,
+      "nextLaunchId": null,
       "provenance": {
         "class": "Asserted",
         "agent": {
@@ -184,6 +190,9 @@ countdown, using the flags below.
       },
       "streams": [],
       "references": [],
+      "scrub": null,
+      "previousLaunchId": null,
+      "nextLaunchId": null,
       "provenance": {
         "class": "Asserted",
         "agent": {
@@ -265,6 +274,9 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
         }
       }
     ],
+    "scrub": null,
+    "previousLaunchId": null,
+    "nextLaunchId": null,
     "provenance": {
       "class": "Asserted",
       "agent": {
@@ -299,6 +311,9 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `pad` | object or null | The Pad: `name`, `latitude`, `longitude` (degrees; either may be null). |
 | `streams` | array | Streams attached to the Launch (see below). Empty if none. |
 | `references` | array | References attached to the Launch (see below). Empty if none. |
+| `scrub` | object or null | Set when this try was inferred Scrubbed (see [Scrubbed tries](#scrubbed-tries)); otherwise `null`. |
+| `previousLaunchId` | string or null | The id of the scrubbed try this one follows, if any. |
+| `nextLaunchId` | string or null | The id of the try that followed this one after its scrub, if any yet. |
 | `provenance` | object | Where the Launch's fields came from (see below). |
 
 A field that does not apply to a Launch is `null`; fields are never left out.
@@ -327,6 +342,40 @@ The poller does not ingest these yet, so the lists stay empty in production unti
 fill them land: Streams in [#7](https://github.com/crow50/rocket-junkie/issues/7) and References in
 [#10](https://github.com/crow50/rocket-junkie/issues/10). This contract already covers them, so
 clients can be built against it now.
+
+### Scrubbed tries
+
+Each try at a launch is its own Launch ([ADR-0003](adr/0003-provenance-first-data-model.md)). LL2 has
+no structured scrub data, so the poller infers a scrub when a held Launch's Target time moves well
+past its window after the try was under way (#6). The scrubbed try is then frozen: it keeps its
+last `status` and `targetTime` as LL2 gave them, and `scrub` explains the inference. The next try
+is a new Launch whose `previousLaunchId` names the scrubbed one, and whose own `nextLaunchId` is
+`null` until it is scrubbed in turn. Chains can be of any length.
+
+`GET /launches` lists only the latest try for each LL2 record. A scrubbed try whose next try is not
+yet known (LL2 moved it coarser than Month or beyond the window) stays listed, with `scrub` set and
+`nextLaunchId` null, until LL2 offers a target the poller keeps. Earlier tries remain readable
+through `GET /launches/:id`.
+
+`scrub` is `{ "evidence", "provenance" }`. For example:
+
+```json
+{
+  "evidence": "Scrub inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
+  "provenance": {
+    "class": "Derived",
+    "agent": { "kind": "rule", "name": "scrub-inference", "version": "1" },
+    "method": "target-time-moved",
+    "retrievedAt": "2026-12-05T07:30:00.000Z",
+    "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+  }
+}
+```
+
+`evidence` is human-readable text for the "Why am I seeing this?" sheet. Its wording may change
+between rule versions, so show it as is; do not parse it. The `provenance` is always `Derived`: the
+scrub is inferred by us and must be labelled so. `retrievedAt` and `sourceUrl` identify the LL2
+response that showed the move.
 
 ### Provenance summary
 
