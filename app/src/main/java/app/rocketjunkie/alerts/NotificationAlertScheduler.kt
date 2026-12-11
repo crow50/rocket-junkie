@@ -1,52 +1,91 @@
 package app.rocketjunkie.alerts
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import app.rocketjunkie.MainActivity
 import app.rocketjunkie.R
+import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Shows alerts as Android notifications, one channel per alert type. */
+/**
+ * Shows alerts as Android notifications, one channel per alert type. Reminders are alarms that go
+ * off at their time and are shown by [ReminderReceiver]. Quiet hours and surviving reboot and Doze
+ * are #39.
+ */
 class NotificationAlertScheduler(
     private val context: Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : AlertScheduler {
     private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val alarms = context.getSystemService(AlarmManager::class.java)
 
     override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
-        TODO("reminders")
+        for (reminder in reminders) {
+            alarms.set(AlarmManager.RTC_WAKEUP, reminder.at.toEpochMilli(), reminderAlarm(reminder))
+        }
     }
 
     override fun post(alert: ChangeAlert) {
-        val (channel, text) = when (alert) {
-            is StatusChanged -> STATUS_CHANNEL to "Status: ${alert.to} (was ${alert.from})"
-            is TargetTimeChanged -> TIME_CHANNEL to "Target time moved to ${TIME_FORMAT.format(alert.to.atZone(zone))}"
+        when (alert) {
+            is StatusChanged ->
+                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: ${alert.to} (was ${alert.from})")
+            is TargetTimeChanged ->
+                show(
+                    alert.launchId,
+                    alert.launchName,
+                    TIME_CHANNEL,
+                    "Target time moved to ${TIME_FORMAT.format(alert.to.atZone(zone))}",
+                )
         }
+    }
+
+    internal fun showReminder(launchId: String, launchName: String, lead: Duration) {
+        val text = if (lead.toMinutes() % 60 == 0L) "T-${lead.toHours()} h" else "T-${lead.toMinutes()} min"
+        show(launchId, launchName, REMINDER_CHANNEL, text)
+    }
+
+    private fun show(launchId: String, launchName: String, channel: String, text: String) {
         ensureChannels()
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(alert.launchName)
+            .setContentTitle(launchName)
             .setContentText(text)
-            .setContentIntent(openLaunch(alert.launchId))
+            .setContentIntent(openLaunch(launchId))
             .setAutoCancel(true)
             .build()
-        notifications.notify(alert.launchId, channel.hashCode(), notification)
+        notifications.notify(launchId, channel.hashCode(), notification)
     }
 
     private fun ensureChannels() {
         notifications.createNotificationChannels(
             listOf(
+                NotificationChannel(REMINDER_CHANNEL, "Launch reminders", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(STATUS_CHANNEL, "Status changes", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(TIME_CHANNEL, "Target time changes", NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
     }
+
+    private fun reminderAlarm(reminder: Reminder): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, ReminderReceiver::class.java)
+            // The data makes each reminder's alarm distinct, so one can be replaced or cancelled alone.
+            .setData(Uri.parse("rocketjunkie://reminder/${Uri.encode(reminder.launchId)}/${reminder.lead.seconds}"))
+            .putExtra(EXTRA_LAUNCH_ID, reminder.launchId)
+            .putExtra(EXTRA_LAUNCH_NAME, reminder.launchName)
+            .putExtra(EXTRA_LEAD_SECONDS, reminder.lead.seconds),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun openLaunch(launchId: String): PendingIntent = PendingIntent.getActivity(
         context,
@@ -58,9 +97,25 @@ class NotificationAlertScheduler(
     )
 
     companion object {
+        const val REMINDER_CHANNEL = "reminders"
         const val STATUS_CHANNEL = "status_changes"
         const val TIME_CHANNEL = "time_changes"
 
+        internal const val EXTRA_LAUNCH_ID = "app.rocketjunkie.alerts.LAUNCH_ID"
+        internal const val EXTRA_LAUNCH_NAME = "app.rocketjunkie.alerts.LAUNCH_NAME"
+        internal const val EXTRA_LEAD_SECONDS = "app.rocketjunkie.alerts.LEAD_SECONDS"
+
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
+    }
+}
+
+/** Shows a reminder when its alarm goes off. */
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        NotificationAlertScheduler(context).showReminder(
+            launchId = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_ID) ?: return,
+            launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return,
+            lead = Duration.ofSeconds(intent.getLongExtra(NotificationAlertScheduler.EXTRA_LEAD_SECONDS, 0)),
+        )
     }
 }
