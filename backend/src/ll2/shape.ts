@@ -1,0 +1,114 @@
+// The parts of a Launch Library 2 launch object (2.3.0, `normal` level) that normalizers rely on.
+// A launch object that fails this check is skipped and counted; the rest of the poll proceeds.
+
+export interface Ll2Named {
+  id: string;
+  name: string;
+  abbrev: string | null;
+}
+export interface Ll2Pad {
+  id: string;
+  url: string | null;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+export interface Ll2Launch {
+  id: string;
+  url: string | null;
+  name: string;
+  net: string | null;
+  netPrecision: string | null;
+  windowStart: string | null;
+  windowEnd: string | null;
+  status: Ll2Named;
+  rocketName: string | null;
+  agency: { id: string; name: string } | null;
+  mission: { name: string; description: string | null } | null;
+  pad: Ll2Pad | null;
+  /** The whole object as received, for normalizers of other concerns (Streams, References, images). */
+  raw: Record<string, unknown>;
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+const id = (v: unknown): string | null =>
+  typeof v === "number" && Number.isFinite(v) ? String(v) : str(v);
+const time = (v: unknown): string | null | undefined => {
+  if (v === null || v === undefined) return null;
+  return typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : undefined; // undefined = malformed
+};
+const coord = (v: unknown): number | null | undefined => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+
+function pad(v: unknown): Ll2Pad | null | undefined {
+  if (v === null || v === undefined) return null;
+  if (!isObj(v)) return undefined;
+  const padId = id(v.id);
+  const name = str(v.name);
+  const latitude = coord(v.latitude);
+  const longitude = coord(v.longitude);
+  if (!padId || !name || latitude === undefined || longitude === undefined) return undefined;
+  return { id: padId, url: str(v.url), name, latitude, longitude };
+}
+
+/** The launch object, or null if its shape is not one we can trust. */
+export function validateLaunch(v: unknown): Ll2Launch | null {
+  if (!isObj(v)) return null;
+  const launchId = str(v.id);
+  const name = str(v.name);
+  if (!launchId || !name) return null;
+
+  if (!isObj(v.status)) return null;
+  const statusId = id(v.status.id);
+  const statusName = str(v.status.name);
+  if (!statusId || !statusName) return null;
+
+  const net = time(v.net);
+  const windowStart = time(v.window_start);
+  const windowEnd = time(v.window_end);
+  if (net === undefined || windowStart === undefined || windowEnd === undefined) return null;
+
+  let netPrecision: string | null = null;
+  if (v.net_precision !== null && v.net_precision !== undefined) {
+    if (!isObj(v.net_precision)) return null;
+    netPrecision = str(v.net_precision.name);
+  }
+
+  const launchPad = pad(v.pad);
+  if (launchPad === undefined) return null;
+
+  let rocketName: string | null = null;
+  if (isObj(v.rocket) && isObj(v.rocket.configuration)) {
+    rocketName = str(v.rocket.configuration.full_name) ?? str(v.rocket.configuration.name);
+  }
+
+  let agency: Ll2Launch["agency"] = null;
+  const lsp = v.launch_service_provider;
+  if (isObj(lsp) && id(lsp.id) && str(lsp.name)) agency = { id: id(lsp.id)!, name: str(lsp.name)! };
+
+  let mission: Ll2Launch["mission"] = null;
+  if (isObj(v.mission) && str(v.mission.name)) {
+    mission = { name: str(v.mission.name)!, description: str(v.mission.description) };
+  }
+
+  return {
+    id: launchId,
+    url: str(v.url),
+    name,
+    net,
+    netPrecision,
+    windowStart,
+    windowEnd,
+    status: { id: statusId, name: statusName, abbrev: str(v.status.abbrev) },
+    rocketName,
+    agency,
+    mission,
+    pad: launchPad,
+    raw: v,
+  };
+}

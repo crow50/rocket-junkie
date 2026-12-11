@@ -49,7 +49,45 @@ export interface Launch {
   padId: number | null;
   /** The source's own identifier; not unique per Launch. */
   sourceId: string | null;
+  /** The source's id and abbreviation for `status`, as given. */
+  statusSourceId: string | null;
+  statusAbbrev: string | null;
+  windowStart: string | null;
+  windowEnd: string | null;
+  rocketName: string | null;
+  agencyName: string | null;
+  /** The source's identifier for the agency (per-agency push topics need it). */
+  agencySourceId: string | null;
+  missionName: string | null;
+  missionDescription: string | null;
 }
+
+/**
+ * Launch fields that hold only their latest value (no history), mapped to their columns.
+ * Target time, its precision and status are handled separately because they keep history.
+ */
+const LAUNCH_DETAIL_COLUMNS = {
+  name: "name",
+  padId: "pad_id",
+  sourceId: "source_id",
+  statusSourceId: "status_source_id",
+  statusAbbrev: "status_abbrev",
+  windowStart: "window_start",
+  windowEnd: "window_end",
+  rocketName: "rocket_name",
+  agencyName: "agency_name",
+  agencySourceId: "agency_source_id",
+  missionName: "mission_name",
+  missionDescription: "mission_description",
+} as const;
+type LaunchDetailKey = keyof typeof LAUNCH_DETAIL_COLUMNS;
+const LAUNCH_COLUMNS: Record<keyof Launch, string> = {
+  id: "id",
+  targetTime: "target_time",
+  targetTimePrecision: "target_time_precision",
+  status: "status",
+  ...LAUNCH_DETAIL_COLUMNS,
+};
 export interface Pad {
   id: number;
   name: string;
@@ -74,16 +112,9 @@ export interface Fact {
   value: string;
 }
 
+export type NewLaunch = { type: "launch"; name: string } & Partial<Omit<Launch, "id" | "name">>;
 export type NewItem =
-  | {
-      type: "launch";
-      name: string;
-      targetTime?: string | null;
-      targetTimePrecision?: string | null;
-      status?: string | null;
-      padId?: number | null;
-      sourceId?: string | null;
-    }
+  | NewLaunch
   | { type: "pad"; name: string; latitude?: number | null; longitude?: number | null; sourceId?: string | null }
   | { type: "stream"; url: string; title?: string | null }
   | { type: "reference"; url: string; title?: string | null };
@@ -224,23 +255,17 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
   const entityId = await writeProvenance(db, item.type, prov);
   let row: { id: number } | null;
   switch (item.type) {
-    case "launch":
+    case "launch": {
+      const keys = (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).filter((k) => k !== "id");
       row = await db
         .prepare(
-          `INSERT INTO launch (entity_id, name, target_time, target_time_precision, status, pad_id, source_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+          `INSERT INTO launch (entity_id, ${keys.map((k) => LAUNCH_COLUMNS[k]).join(", ")})
+           VALUES (?, ${keys.map(() => "?").join(", ")}) RETURNING id`,
         )
-        .bind(
-          entityId,
-          item.name,
-          item.targetTime ?? null,
-          item.targetTimePrecision ?? null,
-          item.status ?? null,
-          item.padId ?? null,
-          item.sourceId ?? null,
-        )
+        .bind(entityId, ...keys.map((k) => (item as Record<string, unknown>)[k] ?? null))
         .first();
       break;
+    }
     case "pad":
       row = await db
         .prepare("INSERT INTO pad (entity_id, name, latitude, longitude, source_id) VALUES (?, ?, ?, ?, ?) RETURNING id")
@@ -331,63 +356,48 @@ export async function setPreviousLaunch(
   return { entityId };
 }
 
-export interface LaunchPatch {
-  name?: string | null;
-  targetTime?: string | null;
-  targetTimePrecision?: string | null;
-  status?: string | null;
-  padId?: number | null;
-  sourceId?: string | null;
-}
+export type LaunchPatch = { [K in keyof Omit<Launch, "id">]?: Launch[K] | null };
 
 /**
  * Apply an asserted update to a Launch. A missing (undefined or null) field never erases a stored
- * value. Target time (with its precision) and status keep the replaced value in history. Once a
+ * value; a detail field the source explicitly emptied is erased only when listed in `clear`. Target time (with its precision) and status keep the replaced value in history. Once a
  * Launch is Scrubbed its target time and status never change again.
  */
+/** Detail fields a source can explicitly empty. Name, Pad, source id, target time and status cannot. */
+export type ClearableLaunchField = Exclude<LaunchDetailKey, "name" | "padId" | "sourceId">;
+
 export async function updateLaunch(
   db: D1Database,
   launchId: number,
   patch: LaunchPatch,
   prov: AssertedInput,
+  options: { clear?: ClearableLaunchField[] } = {},
 ): Promise<void> {
   const row = await db
     .prepare(
       `SELECT l.*, e.activity_id AS activity_id FROM launch l JOIN prov_entity e ON e.id = l.entity_id WHERE l.id = ?`,
     )
     .bind(launchId)
-    .first<{
-      entity_id: number;
-      activity_id: number;
-      name: string;
-      target_time: string | null;
-      target_time_precision: string | null;
-      status: string | null;
-      pad_id: number | null;
-      source_id: string | null;
-    }>();
+    .first<Record<string, unknown> & { entity_id: number; activity_id: number; pad_id: number | null }>();
   if (!row) throw new DomainError(`Launch ${launchId} does not exist`);
 
-  const next = {
-    name: patch.name ?? row.name,
-    target_time: patch.targetTime ?? row.target_time,
-    target_time_precision: patch.targetTimePrecision ?? row.target_time_precision,
-    status: patch.status ?? row.status,
-    pad_id: patch.padId ?? row.pad_id,
-    source_id: patch.sourceId ?? row.source_id,
-  };
+  // A missing (undefined or null) field never erases a stored value; only an explicit `clear` does.
+  const cleared = new Set<string>(options.clear ?? []);
+  const merged = (key: keyof LaunchPatch) =>
+    patch[key] ?? (cleared.has(key) ? null : (row[LAUNCH_COLUMNS[key]] ?? null));
   const timeChanged =
-    next.target_time !== row.target_time || next.target_time_precision !== row.target_time_precision;
-  const statusChanged = next.status !== row.status;
-  const otherChanged =
-    next.name !== row.name || next.pad_id !== row.pad_id || next.source_id !== row.source_id;
+    merged("targetTime") !== row.target_time || merged("targetTimePrecision") !== row.target_time_precision;
+  const statusChanged = merged("status") !== row.status;
+  const detailKeys = Object.keys(LAUNCH_DETAIL_COLUMNS) as LaunchDetailKey[];
+  const otherChanged = detailKeys.some((k) => merged(k) !== row[LAUNCH_DETAIL_COLUMNS[k]]);
   if (!timeChanged && !statusChanged && !otherChanged) return;
 
   if (row.status === FROZEN_STATUS && (timeChanged || statusChanged)) {
     throw new DomainError(`Launch ${launchId} is Scrubbed; its target time and status cannot change`);
   }
-  if (next.pad_id !== row.pad_id && next.pad_id !== null && !(await exists(db, "pad", next.pad_id))) {
-    throw new DomainError(`Pad ${next.pad_id} does not exist`);
+  const nextPad = merged("padId") as number | null;
+  if (nextPad !== row.pad_id && nextPad !== null && !(await exists(db, "pad", nextPad))) {
+    throw new DomainError(`Pad ${nextPad} does not exist`);
   }
 
   if (timeChanged) {
@@ -406,27 +416,45 @@ export async function updateLaunch(
   }
   const activityId = await writeActivity(db, prov);
   await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
+  const keys = (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).filter((k) => k !== "id");
   await db
-    .prepare(
-      `UPDATE launch SET name = ?, target_time = ?, target_time_precision = ?, status = ?, pad_id = ?, source_id = ?
-       WHERE id = ?`,
-    )
-    .bind(
-      next.name,
-      next.target_time,
-      next.target_time_precision,
-      next.status,
-      next.pad_id,
-      next.source_id,
-      launchId,
-    )
+    .prepare(`UPDATE launch SET ${keys.map((k) => `${LAUNCH_COLUMNS[k]} = ?`).join(", ")} WHERE id = ?`)
+    .bind(...keys.map((k) => merged(k as keyof LaunchPatch)), launchId)
+    .run();
+}
+
+export type PadPatch = { name?: string | null; latitude?: number | null; longitude?: number | null };
+
+/**
+ * Apply an asserted update to a Pad. Fields hold only their latest value; a missing field never
+ * erases a stored one. Nothing is written when nothing changed.
+ */
+export async function updatePad(db: D1Database, padId: number, patch: PadPatch, prov: AssertedInput): Promise<void> {
+  const row = await db
+    .prepare("SELECT entity_id, name, latitude, longitude FROM pad WHERE id = ?")
+    .bind(padId)
+    .first<{ entity_id: number; name: string; latitude: number | null; longitude: number | null }>();
+  if (!row) throw new DomainError(`Pad ${padId} does not exist`);
+  const next = {
+    name: patch.name ?? row.name,
+    latitude: patch.latitude ?? row.latitude,
+    longitude: patch.longitude ?? row.longitude,
+  };
+  if (next.name === row.name && next.latitude === row.latitude && next.longitude === row.longitude) return;
+  const activityId = await writeActivity(db, prov);
+  await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
+  await db
+    .prepare("UPDATE pad SET name = ?, latitude = ?, longitude = ? WHERE id = ?")
+    .bind(next.name, next.latitude, next.longitude, padId)
     .run();
 }
 
 // ---------- reading ----------
 
 const ITEM_SQL: Record<ItemType, string> = {
-  launch: "t.id, t.name, t.target_time, t.target_time_precision, t.status, t.pad_id, t.source_id",
+  launch: Object.values(LAUNCH_COLUMNS)
+    .map((c) => `t.${c}`)
+    .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
   stream: "t.id, t.url, t.title",
   reference: "t.id, t.url, t.title",
@@ -438,15 +466,9 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
   const id = r.id as number;
   switch (type) {
     case "launch":
-      return {
-        id,
-        name: r.name,
-        targetTime: r.target_time,
-        targetTimePrecision: r.target_time_precision,
-        status: r.status,
-        padId: r.pad_id,
-        sourceId: r.source_id,
-      } as ItemMap[K];
+      return Object.fromEntries(
+        Object.entries(LAUNCH_COLUMNS).map(([key, column]) => [key, r[column] ?? null]),
+      ) as unknown as ItemMap[K];
     case "pad":
       return { id, name: r.name, latitude: r.latitude, longitude: r.longitude, sourceId: r.source_id } as ItemMap[K];
     default:
@@ -481,6 +503,59 @@ export async function liveLaunchForSource(db: D1Database, sourceId: string): Pro
     .bind(sourceId)
     .first<{ id: number }>();
   return row ? getItem(db, "launch", row.id, { includeUnverified: true }) : null;
+}
+
+/** Whether applying `patch` (and `clear`) to `current` would change anything, by updateLaunch's rules. */
+export function launchPatchChanges(current: Launch, patch: LaunchPatch, clear: ClearableLaunchField[] = []): boolean {
+  const cleared = new Set<string>(clear);
+  return (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).some(
+    (k) => k !== "id" && (patch[k] ?? (cleared.has(k) ? null : current[k])) !== current[k],
+  );
+}
+
+/** Whether applying `patch` to `current` would change anything, by updatePad's rules. */
+export function padPatchChanges(current: Pad, patch: PadPatch): boolean {
+  return (["name", "latitude", "longitude"] as const).some((k) => (patch[k] ?? current[k]) !== current[k]);
+}
+
+async function bySource<K extends "launch" | "pad">(
+  db: D1Database,
+  type: K,
+  sourceIds: string[],
+): Promise<Map<string, ItemMap[K]>> {
+  const out = new Map<string, ItemMap[K]>();
+  const unique = [...new Set(sourceIds)];
+  for (let i = 0; i < unique.length; i += 90) {
+    const chunk = unique.slice(i, i + 90);
+    const { results } = await db
+      .prepare(
+        `SELECT ${ITEM_SQL[type]} FROM ${type} t WHERE t.source_id IN (${chunk.map(() => "?").join(", ")})
+         AND t.id = (SELECT MAX(id) FROM ${type} WHERE source_id = t.source_id)`,
+      )
+      .bind(...chunk)
+      .all<Row>();
+    for (const r of results) out.set(r.source_id as string, mapItem(type, r));
+  }
+  return out;
+}
+
+/** The live Launch (latest sharing the identifier) for each source identifier we hold. */
+export function liveLaunchesForSources(db: D1Database, sourceIds: string[]): Promise<Map<string, Launch>> {
+  return bySource(db, "launch", sourceIds);
+}
+
+/** The Pad for each source identifier we hold. */
+export function padsForSources(db: D1Database, sourceIds: string[]): Promise<Map<string, Pad>> {
+  return bySource(db, "pad", sourceIds);
+}
+
+/** The Pad with a source identifier, if we hold one. */
+export async function padForSource(db: D1Database, sourceId: string): Promise<Stored<Pad> | null> {
+  const row = await db
+    .prepare("SELECT id FROM pad WHERE source_id = ? ORDER BY id DESC LIMIT 1")
+    .bind(sourceId)
+    .first<{ id: number }>();
+  return row ? getItem(db, "pad", row.id, { includeUnverified: true }) : null;
 }
 
 /** The chain of tries from the given Launch back to the first (newest first). */

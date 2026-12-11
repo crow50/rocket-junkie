@@ -8,12 +8,14 @@ import {
   listAttachments,
   listFacts,
   liveLaunchForSource,
+  padForSource,
   recordAssertion,
   recordDerivation,
   recordInferredFact,
   recordUnverified,
   setPreviousLaunch,
   updateLaunch,
+  updatePad,
   type AssertedInput,
   type DerivedInput,
   type UnverifiedInput,
@@ -82,6 +84,15 @@ describe("asserted items", () => {
       status: "Go",
       padId: pad.id,
       sourceId: "ll2-1",
+      statusSourceId: null,
+      statusAbbrev: null,
+      windowStart: null,
+      windowEnd: null,
+      rocketName: null,
+      agencyName: null,
+      agencySourceId: null,
+      missionName: null,
+      missionDescription: null,
     });
     expect(got?.provenance).toMatchObject({
       class: "Asserted",
@@ -363,5 +374,81 @@ describe("shared source identifier and Scrubbed Launches", () => {
 
   it("rejects updating a Launch that does not exist", async () => {
     await expect(updateLaunch(db, 999999, { name: "x" }, asserted())).rejects.toThrow(/launch/i);
+  });
+});
+
+describe("Launch details from the poller (#4)", () => {
+  const details = {
+    statusSourceId: "1",
+    statusAbbrev: "Go",
+    windowStart: "2026-12-20T13:30:00Z",
+    windowEnd: "2026-12-20T15:30:00Z",
+    rocketName: "Falcon 9 Block 5",
+    agencyName: "SpaceX",
+    agencySourceId: "121",
+    missionName: "Starlink Group 12-1",
+    missionDescription: "A batch of Starlink satellites.",
+  };
+
+  it("stores window, rocket, agency, mission and status id and abbreviation", async () => {
+    const { id } = await newLaunch(details);
+    const got = await getItem(db, "launch", id);
+    expect(got?.item).toMatchObject(details);
+  });
+
+  it("updates detail fields to their latest value without adding history", async () => {
+    const { id } = await newLaunch(details);
+    await updateLaunch(db, id, { missionName: "Starlink Group 12-2", windowEnd: "2026-12-20T16:00:00Z" }, asserted({ retrievedAt: "2026-12-02T10:00:00Z" }));
+    const got = await getItem(db, "launch", id);
+    expect(got?.item).toMatchObject({ missionName: "Starlink Group 12-2", windowEnd: "2026-12-20T16:00:00Z", rocketName: "Falcon 9 Block 5" });
+    expect(got?.provenance.retrievedAt).toBe("2026-12-02T10:00:00Z");
+    expect(await getLaunchHistory(db, id)).toEqual([]);
+  });
+
+  it("adds no activity when every detail field is unchanged", async () => {
+    const { id } = await newLaunch(details);
+    const before = await db.prepare("SELECT COUNT(*) AS n FROM prov_activity").first<{ n: number }>();
+    await updateLaunch(db, id, { ...details }, asserted({ retrievedAt: "2026-12-03T10:00:00Z" }));
+    const after = await db.prepare("SELECT COUNT(*) AS n FROM prov_activity").first<{ n: number }>();
+    expect(after!.n).toBe(before!.n);
+  });
+});
+
+describe("clearing detail fields", () => {
+  it("clears a detail field the source explicitly emptied, but never target time, status or name", async () => {
+    const { id } = await newLaunch({ missionName: "Old mission", missionDescription: "Entered by mistake", agencyName: "SpaceX" });
+    await updateLaunch(db, id, {}, asserted({ retrievedAt: "2026-12-04T00:00:00Z" }), {
+      clear: ["missionName", "missionDescription"],
+    });
+    const got = await getItem(db, "launch", id);
+    expect(got?.item).toMatchObject({ missionName: null, missionDescription: null, agencyName: "SpaceX", status: "Go" });
+    expect(got?.provenance.retrievedAt).toBe("2026-12-04T00:00:00Z");
+  });
+
+  it("writes nothing when a field to clear is already empty", async () => {
+    const { id } = await newLaunch();
+    const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM prov_activity").first<{ n: number }>())!.n;
+    const before = await count();
+    await updateLaunch(db, id, {}, asserted(), { clear: ["missionName"] });
+    expect(await count()).toBe(before);
+  });
+});
+
+describe("Pads by source identifier", () => {
+  it("finds a Pad by its source identifier and updates it only when something changed", async () => {
+    const sourceId = crypto.randomUUID();
+    const pad = await recordAssertion(db, { type: "pad", name: "SLC-40", latitude: 28.56, longitude: -80.57, sourceId }, asserted());
+    expect((await padForSource(db, sourceId))?.item.id).toBe(pad.id);
+    expect(await padForSource(db, "no-such-pad")).toBeNull();
+
+    const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM prov_activity").first<{ n: number }>())!.n;
+    const before = await count();
+    await updatePad(db, pad.id, { name: "SLC-40", latitude: 28.56, longitude: -80.57 }, asserted({ retrievedAt: "2026-12-05T00:00:00Z" }));
+    expect(await count()).toBe(before);
+
+    await updatePad(db, pad.id, { name: "Space Launch Complex 40" }, asserted({ retrievedAt: "2026-12-06T00:00:00Z" }));
+    const got = await getItem(db, "pad", pad.id);
+    expect(got?.item).toMatchObject({ name: "Space Launch Complex 40", latitude: 28.56, longitude: -80.57 });
+    expect(got?.provenance.retrievedAt).toBe("2026-12-06T00:00:00Z");
   });
 });
