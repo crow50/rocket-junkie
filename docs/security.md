@@ -1,0 +1,118 @@
+# Backend security baseline
+
+The baseline the backend meets before any future mirror is considered (#23). It covers the
+Cloudflare Worker in [`backend/`](../backend/). Terms follow [`CONTEXT.md`](../CONTEXT.md).
+Per [ADR-0002](adr/0002-single-poller-backend-phone-side-alerts.md), Home and Follows never
+leave the phone, so the backend has no personal data to protect, only to avoid collecting.
+
+## Threat checklist
+
+Each item is either done, with what enforces it, or open, with the ticket that will close it.
+
+### Transport
+
+- [x] **TLS only.** The Worker refuses plain-http requests with `403` instead of redirecting,
+  since a redirect would still answer over plain http. Local dev serves https
+  (`dev.local_protocol` in `wrangler.jsonc`). Enforced by test (`test/security.test.ts`, "TLS only").
+- [ ] **HSTS on a custom domain.** Only needed if the Worker moves off `workers.dev`, which is
+  HTTPS-only already. Decide when the domain is set up in
+  [#25](https://github.com/crow50/rocket-junkie/issues/25).
+
+### Abuse
+
+- [x] **Per-client rate limiting.** 60 requests per client per 60 seconds through Cloudflare's
+  Rate Limiting binding (`CLIENT_LIMITER`), keyed on the client IP (`CF-Connecting-IP`).
+  Over the limit, the client gets `429` with `Retry-After: 60`; other clients are unaffected.
+  Enforced by test ("rate limiting"). The binding's counters are kept per Cloudflare
+  location and are approximate by design: it limits abuse, it is not an exact quota.
+- [x] **Input validation.** Each route states the methods and query parameters it accepts;
+  anything else is refused before a handler runs: `404` for an unknown path, `405` with an
+  `Allow` header for a wrong method, `400` for an unexpected query parameter. Enforced by test
+  ("input validation"). New routes follow the same rule.
+- [ ] **Query parameters for the read API.** The first routes that take parameters must
+  validate each one's type and range. Ticketed in
+  [#5](https://github.com/crow50/rocket-junkie/issues/5).
+- [x] **CORS closed.** No response carries any `Access-Control-Allow-*` header, so no
+  browser page on another origin can read the API, and preflight requests are refused. The
+  app is native Android and does not need CORS. Enforced by test ("CORS closed").
+
+### Secrets
+
+- [x] **Secrets only in Worker secrets.** No secret is in the repository, in `wrangler.jsonc`
+  `vars` (which are plain text and shown in the dashboard) or in CI. A secret is set with
+  `npx wrangler secret put <NAME>`; local values go in `backend/.dev.vars`, which is
+  git-ignored. CI needs no secrets and does not deploy.
+- [ ] **The Space Devs API key** goes in as a Worker secret. Ticketed in
+  [#24](https://github.com/crow50/rocket-junkie/issues/24) and
+  [#25](https://github.com/crow50/rocket-junkie/issues/25).
+- [ ] **FCM service credentials** go in as a Worker secret. Ticketed in
+  [#17](https://github.com/crow50/rocket-junkie/issues/17).
+
+### Personal data
+
+- [x] **None stored.** D1 holds Launches, Pads, Streams, References and their Provenance
+  only. There are no accounts, push tokens, locations or device identifiers. A Pad's
+  latitude and longitude are the Pad's, not a user's.
+- [x] **None logged.** See the logging policy below. Enforced by test ("logs"), which sends a
+  request carrying an IP, a user agent and a location, including one that fails, and checks
+  that no log line contains any of them.
+- [x] **Cloudflare's invocation logs off.** Workers Logs keeps only the lines our code
+  writes (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), because
+  Cloudflare's own per-request record includes the URL and request metadata.
+- [ ] **Confirm on the live account** that invocation logs are off and that no Logpush job
+  or other log export is enabled. Ticketed in
+  [#25](https://github.com/crow50/rocket-junkie/issues/25).
+- [ ] **Describe this in the privacy policy and Play data-safety form.** Ticketed in
+  [#26](https://github.com/crow50/rocket-junkie/issues/26).
+
+### Supply chain
+
+- [x] **Dependency audit in CI.** The Backend workflow runs `npm audit --audit-level=high`
+  after `npm ci`, so a known high or critical advisory fails the run. Dependencies are
+  pinned to exact versions with a lockfile, and GitHub's security updates open pull requests
+  for advisories.
+- [x] **CI holds no credentials.** The workflow has read-only `contents` permission, checks
+  out with `persist-credentials: false` and uses no secrets.
+
+### Outbound calls
+
+- [ ] **Launch Library 2 responses are untrusted input.** The poller must validate and
+  normalize them before storing, and treat unknown values as data, never as code or markup.
+  Ticketed in [#4](https://github.com/crow50/rocket-junkie/issues/4).
+
+## Logging policy
+
+The Worker writes one log line per request, as JSON:
+
+```json
+{"method":"GET","route":"/health","status":200}
+```
+
+- `method` is the HTTP method, or `OTHER` for anything non-standard.
+- `route` is the route's fixed pattern, or `unmatched`. Never the raw path, which for an
+  unknown request could carry anything.
+- `status` is the response status, including `403`, `404`, `405`, `400` and `429`, so refused
+  and rate-limited traffic shows up as a pattern without saying who sent it.
+
+It never logs the client IP, user agent or other headers, the query string, the raw path,
+a request body, or anything else that could locate or identify a person or device.
+
+### Errors
+
+An unexpected error is caught at the entry point. The client gets a bare `500` with no
+detail, and the log line adds the error's class only:
+
+```json
+{"method":"GET","route":"/health","status":500,"error":"TypeError"}
+```
+
+The error's message and stack are not logged, because a message can echo request data.
+To debug, reproduce locally, where the full error is visible.
+
+### Abuse response
+
+1. Watch the share of `429` and `4xx` lines per route in Workers Logs.
+2. If one client's traffic is still a problem under the rate limit, block it with a
+   Cloudflare WAF rule in the dashboard. That is a manual, temporary step, and its IP is
+   not written anywhere else.
+3. If abuse is widespread, lower the limit in `wrangler.jsonc` (`ratelimits`) and redeploy.
