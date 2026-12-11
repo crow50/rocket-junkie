@@ -4,12 +4,18 @@ A Cloudflare Worker with a D1 database, per
 [ADR-0002](../docs/adr/0002-single-poller-backend-phone-side-alerts.md). It is the only
 component that talks to Launch Library 2. Terms follow [`CONTEXT.md`](../CONTEXT.md).
 
-It exposes one endpoint, and a scheduled poller keeps Launches and Pads current (see
-[Polling Launch Library 2](#polling-launch-library-2)):
+It serves the read API for upcoming Launches, and a scheduled poller keeps Launches and Pads
+current (see [Polling Launch Library 2](#polling-launch-library-2)):
 
-| Route         | Response                                              |
-| ------------- | ----------------------------------------------------- |
-| `GET /health` | `200` with `{"version": "<git sha>"}`, or `dev` locally |
+| Route               | Response                                                        |
+| ------------------- | --------------------------------------------------------------- |
+| `GET /launches`     | The upcoming Launches, with `dataAsOf` (see [the read API](../docs/api.md)) |
+| `GET /launches/:id` | One Launch, with `dataAsOf` (see [the read API](../docs/api.md)) |
+| `GET /health`       | `200` with `{"version": "<git sha>"}`, or `dev` locally         |
+
+The read API's contract, with examples, is in [`docs/api.md`](../docs/api.md). A test
+(`test/api-contract.test.ts`) checks every example in it against the Worker, so change the
+document whenever the contract changes.
 
 Every route is https only, rate limited per client (60 requests a minute), refuses
 unexpected methods and query parameters, sends no CORS headers and logs no personal data.
