@@ -76,4 +76,28 @@ class NotificationAlertSchedulerTest {
         assertEquals("T-10 min", shown.extras.getString("android.text"))
         assertEquals("l-42", shadowOf(shown.contentIntent).savedIntent.getStringExtra(MainActivity.EXTRA_LAUNCH_ID))
     }
+
+    @Test
+    fun replacingRemindersCancelsAlarmsNoLongerWanted() {
+        scheduler.replaceReminders(
+            "l-42",
+            setOf(
+                Reminder("l-42", "Falcon 9 | Starlink 12-3", Duration.ofHours(24), Instant.parse("2027-03-04T12:00:00Z")),
+                Reminder("l-42", "Falcon 9 | Starlink 12-3", Duration.ofMinutes(10), Instant.parse("2027-03-05T11:50:00Z")),
+            ),
+        )
+        scheduler.replaceReminders(
+            "l-42",
+            setOf(Reminder("l-42", "Falcon 9 | Starlink 12-3", Duration.ofMinutes(10), Instant.parse("2027-03-06T15:20:00Z"))),
+        )
+
+        assertEquals(
+            listOf(Instant.parse("2027-03-06T15:20:00Z").toEpochMilli()),
+            shadowOf(alarms).scheduledAlarms.map { it.triggerAtMs },
+        )
+
+        scheduler.replaceReminders("l-42", emptySet())
+
+        assertEquals(0, shadowOf(alarms).scheduledAlarms.size)
+    }
 }
