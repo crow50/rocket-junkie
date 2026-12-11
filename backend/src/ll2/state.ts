@@ -7,9 +7,9 @@ export interface PollState {
   /** Start of the last successful incremental poll (or sweep); the cursor is this minus the overlap. */
   cursorBase: string | null;
   lastIncrementalAttemptAt: string | null;
-  /** Freshness: start of the last successful incremental poll. Backs `dataAsOf` in the read API. */
+  /** Freshness: start of the last successful incremental poll. With `lastSweepAt`, backs `dataAsOf` in the read API. */
   lastIncrementalAt: string | null;
-  /** Freshness: start of the last successful sweep. */
+  /** Freshness: start of the last successful sweep. With `lastIncrementalAt`, backs `dataAsOf` in the read API. */
   lastSweepAt: string | null;
   backoffUntil: string | null;
   consecutiveFailures: number;

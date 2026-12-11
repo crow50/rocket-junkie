@@ -134,15 +134,22 @@ describe("CORS closed", () => {
 });
 
 describe("input validation", () => {
+  // Every route, including the read API (#5), which takes no query parameters.
+  const ROUTES = ["/health", "/launches", "/launches/1"];
+
   it("answers 405 with the allowed method for a method the route does not accept", async () => {
-    const res = await get("/health", "203.0.113.50", { method: "POST", body: "{}" });
-    expect(res.status).toBe(405);
-    expect(res.headers.get("allow")).toBe("GET");
+    for (const route of ROUTES) {
+      const res = await get(route, "203.0.113.50", { method: "POST", body: "{}" });
+      expect(res.status, route).toBe(405);
+      expect(res.headers.get("allow"), route).toBe("GET");
+    }
   });
 
   it("answers 400 to a query parameter the route does not accept", async () => {
-    const res = await get("/health?lat=51.5", "203.0.113.51");
-    expect(res.status).toBe(400);
+    for (const route of ROUTES) {
+      const res = await get(`${route}?lat=51.5`, "203.0.113.51");
+      expect(res.status, route).toBe(400);
+    }
   });
 
   it("still answers 404 to an unknown path, whatever the method", async () => {

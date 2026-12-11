@@ -1,3 +1,5 @@
+import { conditionalJson } from "./api/conditional";
+import { getLaunch, listUpcoming } from "./api/launches";
 import { runTick } from "./ll2/poller";
 import { parseSettings } from "./ll2/settings";
 
@@ -6,12 +8,20 @@ import { parseSettings } from "./ll2/settings";
 // user agent, query string, raw path, body or error message, any of which can carry
 // personal data.
 
-const ROUTES = ["/health"] as const;
-type Route = (typeof ROUTES)[number] | "unmatched";
+type Route = "/health" | "/launches" | "/launches/:id" | "unmatched";
+
+/** The route a path matches, and its id if it has one. Only the route, never the path, is logged. */
+function matchRoute(pathname: string): { route: Route; id?: number } {
+  if (pathname === "/health" || pathname === "/launches") return { route: pathname };
+  // Our own Launch id (ADR-0003), a positive integer in canonical form; anything else is unmatched.
+  const launch = pathname.match(/^\/launches\/([1-9][0-9]{0,14})$/);
+  if (launch) return { route: "/launches/:id", id: Number(launch[1]) };
+  return { route: "unmatched" };
+}
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-async function handle(request: Request, env: Cloudflare.Env, route: Route): Promise<Response> {
+async function handle(request: Request, env: Cloudflare.Env, { route, id }: ReturnType<typeof matchRoute>): Promise<Response> {
   // TLS only. Refuse rather than redirect: a redirect would still answer over plain http.
   if (new URL(request.url).protocol !== "https:") {
     return new Response("HTTPS required", { status: 403 });
@@ -37,18 +47,27 @@ async function handle(request: Request, env: Cloudflare.Env, route: Route): Prom
     return new Response("Unexpected query parameters", { status: 400 });
   }
 
-  // VERSION is the git commit SHA injected at deploy time; `dev` locally.
-  return Response.json({ version: env.VERSION || "dev" });
+  switch (route) {
+    case "/health":
+      // VERSION is the git commit SHA injected at deploy time; `dev` locally.
+      return Response.json({ version: env.VERSION || "dev" });
+    case "/launches":
+      return conditionalJson(request, await listUpcoming(env.DB));
+    case "/launches/:id": {
+      const body = await getLaunch(env.DB, id!);
+      return body ? conditionalJson(request, body) : new Response("Not found", { status: 404 });
+    }
+  }
 }
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    const route: Route = ROUTES.find((r) => r === pathname) ?? "unmatched";
+    const matched = matchRoute(new URL(request.url).pathname);
+    const { route } = matched;
     const method = METHODS.includes(request.method) ? request.method : "OTHER";
 
     try {
-      const response = await handle(request, env, route);
+      const response = await handle(request, env, matched);
       console.log(JSON.stringify({ method, route, status: response.status }));
       return response;
     } catch (err) {

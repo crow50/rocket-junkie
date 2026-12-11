@@ -29,9 +29,12 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   anything else is refused before a handler runs: `404` for an unknown path, `405` with an
   `Allow` header for a wrong method, `400` for an unexpected query parameter. Enforced by test
   ("input validation"). New routes follow the same rule.
-- [ ] **Query parameters for the read API.** The first routes that take parameters must
-  validate each one's type and range. Ticketed in
-  [#5](https://github.com/crow50/rocket-junkie/issues/5).
+- [x] **The read API takes no query parameters.** `GET /launches` and `GET /launches/:id`
+  ([#5](https://github.com/crow50/rocket-junkie/issues/5), [contract](api.md)) accept none, so
+  the rule above refuses any with `400`. The Launch id in the path must be a positive decimal
+  integer; anything else is `404`. Enforced by test ("input validation", and "GET /launches/:id"
+  in `test/read-api.test.ts`). The first route that takes parameters must validate each one's
+  type and range.
 - [x] **CORS closed.** No response carries any `Access-Control-Allow-*` header, so no
   browser page on another origin can read the API, and preflight requests are refused. The
   app is native Android and does not need CORS. Enforced by test ("CORS closed").

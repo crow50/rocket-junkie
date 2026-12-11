@@ -1,0 +1,350 @@
+# Read API
+
+The backend's read API for upcoming Launches (#5). It serves what the poller (#4) stores from
+Launch Library 2 (LL2), with each item's Provenance and how fresh the data is. Terms follow
+[`CONTEXT.md`](../CONTEXT.md). Decisions are in [`docs/adr/`](adr/).
+
+| Route | Response |
+| --- | --- |
+| `GET /launches` | The upcoming Launches, in Target time order, with `dataAsOf` |
+| `GET /launches/:id` | One Launch by its id, with `dataAsOf` |
+| `GET /health` | The deployed version (not part of this contract) |
+
+Each route answers only `GET` and takes no query parameters. The [security baseline](security.md)
+applies to every route: HTTPS only, at most 60 requests per client per minute, no CORS, and these
+errors:
+
+| Status | When |
+| --- | --- |
+| `304` | The request's `If-None-Match` names the current ETag (see [Caching](#caching)) |
+| `400` | The request has a query parameter |
+| `403` | The request is plain `http` |
+| `404` | No such route, or no Launch with that id |
+| `405` | Any method other than `GET` (the `Allow` header says `GET`) |
+| `429` | The client exceeded its rate limit (`Retry-After: 60`) |
+| `500` | Something failed on our side |
+
+Error bodies are short plain text and not part of the contract.
+
+## Freshness: `dataAsOf`
+
+Every response carries `dataAsOf`: the moment the last successful poll of LL2 started (an
+incremental poll or a full sweep, whichever is later), as an ISO 8601 UTC timestamp. A failed poll
+leaves it unchanged. It is `null` until a poll has succeeded, and the list is then empty.
+
+The poller polls about once an hour, and every 5 minutes while a Launch is within 2 hours of its
+Target time ([ADR-0005](adr/0005-one-poll-level-two-cadences-status-and-precision-as-given.md)).
+If `dataAsOf` is much older than that, polling is failing. The client should tell the viewer that
+the data may be out of date rather than show it as current.
+
+## Caching
+
+Every `200` response has a strong `ETag` computed from its body and `Cache-Control: no-cache`.
+A client may keep a response, but must revalidate it each time it uses it. To revalidate, it sends
+the stored ETag in `If-None-Match` (one ETag, or a comma-separated list). If the response would be
+the same, the answer is `304 Not Modified` with the same `ETag` and no body. The body includes
+`dataAsOf`, so every successful poll changes the ETag, even when no Launch changed.
+
+## `GET /launches`
+
+Lists the Launches the poller holds as upcoming. LL2's upcoming feed keeps a Launch for a while
+after liftoff, so a Launch can be listed with an outcome such as `Launch Successful`. It leaves the
+list once the poller learns it has ended (ADR-0005). Each Launch is listed once: where several tries
+share an LL2 record, only the latest try is listed
+([ADR-0004](adr/0004-provenance-on-attachments-and-limited-history.md)).
+
+Launches are ordered by Target time, then by id. Date TBD and Time TBD Launches are in the same
+list, at their placeholder Target time. The app shows Date TBD Launches separately, with no
+countdown, using the flags below.
+
+<!-- example: GET /launches -->
+```json
+{
+  "dataAsOf": "2026-12-10T12:00:00.000Z",
+  "launches": [
+    {
+      "id": "1",
+      "name": "Falcon 9 Block 5 | Starlink Group 12-1",
+      "status": "Go for Launch",
+      "statusAbbrev": "Go",
+      "targetTime": "2026-12-12T03:15:00Z",
+      "targetTimePrecision": "Minute",
+      "dateTbd": false,
+      "timeTbd": false,
+      "windowStart": "2026-12-12T03:15:00Z",
+      "windowEnd": "2026-12-12T07:45:00Z",
+      "rocket": "Falcon 9 Block 5",
+      "agency": "SpaceX",
+      "mission": "Starlink Group 12-1",
+      "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
+      "pad": {
+        "name": "Space Launch Complex 40",
+        "latitude": 28.56194122,
+        "longitude": -80.57735736
+      },
+      "streams": [
+        {
+          "url": "https://www.youtube.com/watch?v=example",
+          "title": "Starlink Mission",
+          "provenance": {
+            "class": "Derived",
+            "agent": {
+              "kind": "rule",
+              "name": "stream-match",
+              "version": "1"
+            },
+            "method": "channel+window+mission",
+            "retrievedAt": "2026-12-11T02:30:00.000Z",
+            "sourceUrl": null
+          }
+        }
+      ],
+      "references": [
+        {
+          "url": "https://www.spacex.com/launches/",
+          "title": "SpaceX launches",
+          "provenance": {
+            "class": "Asserted",
+            "agent": {
+              "kind": "source",
+              "name": "Launch Library 2",
+              "version": null
+            },
+            "method": "info_urls",
+            "retrievedAt": "2026-12-10T12:00:00.000Z",
+            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+          }
+        }
+      ],
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "ll2-sweep",
+        "retrievedAt": "2026-12-10T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Electron | Synthetic Payload A",
+      "status": "To Be Determined",
+      "statusAbbrev": "TBD",
+      "targetTime": "2026-12-20T00:00:00Z",
+      "targetTimePrecision": "Day",
+      "dateTbd": false,
+      "timeTbd": true,
+      "windowStart": "2026-12-20T00:00:00Z",
+      "windowEnd": "2026-12-20T00:00:00Z",
+      "rocket": "Electron",
+      "agency": "Rocket Lab",
+      "mission": "Synthetic Payload A",
+      "missionDescription": "A test payload.",
+      "pad": {
+        "name": "Launch Complex 39A",
+        "latitude": 28.60822681,
+        "longitude": -80.60428186
+      },
+      "streams": [],
+      "references": [],
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "ll2-sweep",
+        "retrievedAt": "2026-12-10T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000002/"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Falcon Heavy | Synthetic TBC",
+      "status": "To Be Confirmed",
+      "statusAbbrev": "TBC",
+      "targetTime": "2027-01-15T00:00:00Z",
+      "targetTimePrecision": "Month",
+      "dateTbd": true,
+      "timeTbd": false,
+      "windowStart": "2027-01-15T00:00:00Z",
+      "windowEnd": "2027-01-15T00:00:00Z",
+      "rocket": "Falcon Heavy",
+      "agency": "SpaceX",
+      "mission": null,
+      "missionDescription": null,
+      "pad": {
+        "name": "Launch Complex 39A",
+        "latitude": 28.60822681,
+        "longitude": -80.60428186
+      },
+      "streams": [],
+      "references": [],
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "ll2-sweep",
+        "retrievedAt": "2026-12-10T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000008/"
+      }
+    }
+  ]
+}
+```
+
+## `GET /launches/:id`
+
+Returns one Launch by its id, in the same shape as in the list, under `launch`. The id is ours, not
+LL2's ([ADR-0003](adr/0003-provenance-first-data-model.md)), and is a positive integer written in
+decimal. A Launch that has ended is still returned, so a client can update a Launch it already
+shows. An unknown id, an id in any other form, or an Unverified Launch gets `404`.
+
+<!-- example: GET /launches/1 -->
+```json
+{
+  "dataAsOf": "2026-12-10T12:00:00.000Z",
+  "launch": {
+    "id": "1",
+    "name": "Falcon 9 Block 5 | Starlink Group 12-1",
+    "status": "Go for Launch",
+    "statusAbbrev": "Go",
+    "targetTime": "2026-12-12T03:15:00Z",
+    "targetTimePrecision": "Minute",
+    "dateTbd": false,
+    "timeTbd": false,
+    "windowStart": "2026-12-12T03:15:00Z",
+    "windowEnd": "2026-12-12T07:45:00Z",
+    "rocket": "Falcon 9 Block 5",
+    "agency": "SpaceX",
+    "mission": "Starlink Group 12-1",
+    "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
+    "pad": {
+      "name": "Space Launch Complex 40",
+      "latitude": 28.56194122,
+      "longitude": -80.57735736
+    },
+    "streams": [
+      {
+        "url": "https://www.youtube.com/watch?v=example",
+        "title": "Starlink Mission",
+        "provenance": {
+          "class": "Derived",
+          "agent": {
+            "kind": "rule",
+            "name": "stream-match",
+            "version": "1"
+          },
+          "method": "channel+window+mission",
+          "retrievedAt": "2026-12-11T02:30:00.000Z",
+          "sourceUrl": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "url": "https://www.spacex.com/launches/",
+        "title": "SpaceX launches",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "info_urls",
+          "retrievedAt": "2026-12-10T12:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+        }
+      }
+    ],
+    "provenance": {
+      "class": "Asserted",
+      "agent": {
+        "kind": "source",
+        "name": "Launch Library 2",
+        "version": null
+      },
+      "method": "ll2-sweep",
+      "retrievedAt": "2026-12-10T12:00:00.000Z",
+      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+    }
+  }
+}
+```
+
+## The Launch object
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Our id for this try. Use it as an opaque string. |
+| `name` | string | As LL2 gives it. |
+| `status` | string or null | LL2's status name, exactly as given ([ADR-0005](adr/0005-one-poll-level-two-cadences-status-and-precision-as-given.md)). Values not seen before pass through, so a client must handle any string. |
+| `statusAbbrev` | string or null | LL2's abbreviation for the status, as given. |
+| `targetTime` | string or null | The Target time, ISO 8601 UTC, as LL2 gives it. For Date TBD and Time TBD it is a placeholder, not a moment. |
+| `targetTimePrecision` | string or null | LL2's precision name, exactly as given (for example `Second`, `Hour`, `Day`, `Month`). Values not seen before pass through. |
+| `dateTbd` | boolean | Date TBD: the day is not known. No countdown, no alerts. |
+| `timeTbd` | boolean | Time TBD: the day is known but the hour is not. No countdown, no alerts. |
+| `windowStart`, `windowEnd` | string or null | The launch window, ISO 8601 UTC. |
+| `rocket` | string or null | The rocket's name. |
+| `agency` | string or null | The launch service provider's name. |
+| `mission`, `missionDescription` | string or null | The mission's name and description. |
+| `pad` | object or null | The Pad: `name`, `latitude`, `longitude` (degrees; either may be null). |
+| `streams` | array | Streams attached to the Launch (see below). Empty if none. |
+| `references` | array | References attached to the Launch (see below). Empty if none. |
+| `provenance` | object | Where the Launch's fields came from (see below). |
+
+A field that does not apply to a Launch is `null`; fields are never left out.
+
+### Date TBD and Time TBD
+
+They are derived from `targetTimePrecision`. At most one of the two flags is true.
+
+| Precision | `dateTbd` | `timeTbd` |
+| --- | --- | --- |
+| `Second`, `Minute`, `Hour` (hour or better: dated) | `false` | `false` |
+| `Morning`, `Afternoon`, `Day` (the day is known) | `false` | `true` |
+| Anything coarser (`Week`, `Fortnight`, `Month`, `Quarter`, `Half`, `Year`, …), a name not seen before, or no Target time | `true` | `false` |
+
+A precision name not seen before counts as Date TBD, so an unknown value never produces a
+countdown. The names are kept in `backend/src/ll2/precision.ts`.
+
+### Streams and References
+
+Each item is `{ "url", "title", "provenance" }`. `title` may be null. Items keep the order in which
+they were attached. The `provenance` is that of the attachment: how the item came to be attached to
+this Launch, which is what the "Why am I seeing this?" sheet explains. An item is left out when
+its attachment or the item itself is Unverified (ADR-0004).
+
+The poller does not ingest these yet, so the lists stay empty in production until the issues that
+fill them land: Streams in [#7](https://github.com/crow50/rocket-junkie/issues/7) and References in
+[#10](https://github.com/crow50/rocket-junkie/issues/10). This contract already covers them, so
+clients can be built against it now.
+
+### Provenance summary
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `class` | string | `Asserted` (a source stated it) or `Derived` (a rule of ours concluded it; always label it as matched or inferred by us). `Unverified` is never returned. |
+| `agent.kind` | string | `source` or `rule`. |
+| `agent.name` | string | The source (for example `Launch Library 2`) or the rule (for example `stream-match`). |
+| `agent.version` | string or null | The rule's version; `null` for a source. |
+| `method` | string | How it was obtained: for a Launch, the poll that last changed it (`ll2-sweep`, `ll2-incremental` or `ll2-lookup`); for an attachment, how it was attached. |
+| `retrievedAt` | string | When, ISO 8601 UTC. For a Launch: when the poll that last changed it received LL2's response. |
+| `sourceUrl` | string or null | The source's page or API URL for it, if there is one. |
+
+## How the examples are made
+
+The examples above come from the hand-built LL2 fixtures in
+[`backend/test/fixtures/ll2/`](../backend/test/fixtures/ll2/). Launches 1, 2 and 8 of
+`upcoming-normal.json` are polled at `2026-12-10T12:00:00Z`, and Launch 1 gets one Derived Stream
+and one Asserted Reference.
+`backend/test/api-contract.test.ts` makes the same requests and fails if a response differs from
+the example in this file. So if the contract changes, this document must change with it.
