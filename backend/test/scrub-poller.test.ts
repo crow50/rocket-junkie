@@ -68,11 +68,22 @@ function harness(settingsEnv: Record<string, string> = {}) {
       expect([report.incremental, report.sweep]).toContain("ok");
       return report;
     },
-    /** Tick at `at` with LL2's feed empty and `found` served by a lookup by id. */
+    /**
+     * At `at` a sweep finds LL2's feed empty, and a minute later the absent Launch is looked up by
+     * id, which serves `found`. Needs a sweep on every tick (LL2_SWEEP_INTERVAL_MINUTES: "1").
+     */
     async lookUp(at: string, found: unknown) {
       clock = Date.parse(at);
       feed = [];
       lookup = found;
+      expect((await tick()).absentFlagged).toBe(1);
+      clock += 60_000;
+      const report = await tick();
+      expect(report.lookupsDone).toBe(1);
+      return report;
+    },
+    tick(at: string) {
+      clock = Date.parse(at);
       return tick();
     },
   };
@@ -244,5 +255,74 @@ describe("chains, freezing and idempotency (synthetic sequences)", () => {
     expect((await live()).item).toMatchObject({ id: next.item.id, targetTime: "2026-12-06T10:30:00Z", status: "On Hold", name: "Renamed" });
     const [, frozen] = await getPreviousChain(db, next.item.id);
     expect(frozen.item).toEqual(first.item);
+  });
+});
+
+describe("a move to a Month or coarser target (synthetic sequences)", () => {
+  it("a move to an in-window Month target scrubs the held try and forks at Month precision", async () => {
+    const h = harness();
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    const first = await live();
+    await h.observe("2026-12-05T07:30:00Z", ll2("2027-01-01T00:00:00Z", { precision: "Month" }));
+    const next = await live();
+    expect(next.item).toMatchObject({ targetTime: "2027-01-01T00:00:00Z", targetTimePrecision: "Month" });
+    expect(await chainIds()).toEqual([next.item.id, first.item.id]);
+    const [scrub] = await scrubFacts(first);
+    expect(scrub.item.evidence).toBe(
+      "Scrub inferred: moved to Jan 2027 (Month), 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
+    );
+  });
+
+  it("a move coarser than Month scrubs now; the next try waits for a Month-or-finer target in the window", async () => {
+    const h = harness();
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    const first = await live();
+    await h.observe("2026-12-05T07:30:00Z", ll2("2026-12-31T00:00:00Z", { precision: "Year" }));
+    expect((await live()).item).toEqual(first.item); // no next try yet; the scrubbed try stays frozen
+    expect(await scrubFacts(first)).toHaveLength(1);
+
+    await h.observe("2026-12-06T12:00:00Z", ll2("2026-12-31T00:00:00Z", { precision: "Year" }));
+    expect((await live()).item.id).toBe(first.item.id);
+
+    await h.observe("2026-12-07T12:00:00Z", ll2("2026-12-20T14:00:00Z"));
+    const next = await live();
+    expect(next.item).toMatchObject({ targetTime: "2026-12-20T14:00:00Z", targetTimePrecision: "Minute" });
+    expect(await chainIds()).toEqual([next.item.id, first.item.id]);
+    expect(await scrubFacts(first)).toHaveLength(1);
+  });
+
+  it("a scrubbed try waiting for its next try does not keep polling hot", async () => {
+    const h = harness();
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    await h.observe("2026-12-05T07:30:00Z", ll2("2026-12-31T00:00:00Z", { precision: "Year" }));
+    expect((await h.tick("2026-12-05T12:00:00Z")).hot).toBe(false);
+  });
+
+  it("a coarser-than-Month move seen through a lookup by id scrubs the same way", async () => {
+    const h = harness({ LL2_SWEEP_INTERVAL_MINUTES: "1" });
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    const first = await live();
+    await h.lookUp("2026-12-05T07:30:00Z", ll2("2027-06-01T00:00:00Z", { precision: "Quarter 2" }));
+    expect((await live()).item).toEqual(first.item);
+    const [scrub] = await scrubFacts(first);
+    expect(scrub.provenance).toMatchObject({ class: "Derived", agent: { name: "scrub-inference", version: "1" } });
+    expect(scrub.item.evidence).toBe(
+      "Scrub inferred: moved to 2027 (Quarter 2), 2 h 29 min before the target of Dec 5 2026, 10:00 UTC",
+    );
+
+    await h.observe("2026-12-08T12:00:00Z", ll2("2026-12-21T09:00:00Z"));
+    const next = await live();
+    expect(next.item.targetTime).toBe("2026-12-21T09:00:00Z");
+    expect(await chainIds()).toEqual([next.item.id, first.item.id]);
+  });
+
+  it("an in-window move seen through a lookup by id forks the next try", async () => {
+    const h = harness({ LL2_SWEEP_INTERVAL_MINUTES: "1" });
+    await h.observe("2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z"));
+    const first = await live();
+    await h.lookUp("2026-12-05T07:30:00Z", ll2("2026-12-06T10:00:00Z"));
+    const next = await live();
+    expect(next.item.id).not.toBe(first.item.id);
+    expect(await chainIds()).toEqual([next.item.id, first.item.id]);
   });
 });
