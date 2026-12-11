@@ -11,6 +11,11 @@ It exposes one endpoint, and a scheduled poller keeps Launches and Pads current 
 | ------------- | ----------------------------------------------------- |
 | `GET /health` | `200` with `{"version": "<git sha>"}`, or `dev` locally |
 
+Every route is https only, rate limited per client (60 requests a minute), refuses
+unexpected methods and query parameters, sends no CORS headers and logs no personal data.
+See the [security baseline](../docs/security.md) for the threat checklist and the logging
+and abuse policy.
+
 ## Develop and test (no Cloudflare account needed)
 
 Requires Node 22.23.5 (see `.nvmrc`).
@@ -27,7 +32,7 @@ every file in `migrations/` is applied with Cloudflare's own migration mechanism
 
 ```bash
 npx wrangler d1 migrations apply DB --local   # apply migrations to the local dev database
-npm run dev                                    # run the Worker locally at http://localhost:8787
+npm run dev                                    # run the Worker locally at https://localhost:8787
 ```
 
 Add a migration with `npx wrangler d1 migrations create DB <name>`. If you change
@@ -53,6 +58,8 @@ Nothing in this repository contains an account ID, token or real database ID.
 
    Without `--var VERSION:...`, `/health` reports `dev`.
 7. Check it: `curl https://<your-worker>.workers.dev/health`.
+8. In the dashboard, confirm Workers Logs has invocation logs off and no Logpush job exists
+   (see the [security baseline](../docs/security.md)).
 
 CI only runs tests. It does not deploy and needs no secrets.
 
