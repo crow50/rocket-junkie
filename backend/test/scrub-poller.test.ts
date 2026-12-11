@@ -78,11 +78,13 @@ function harness(settingsEnv: Record<string, string> = {}) {
   };
 }
 
-beforeEach(async () => {
+/** Empty every table, children first, and restart ids so a replay gets the same ones. */
+async function reset() {
   const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
-  await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
-});
+  await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t}`)), db.prepare("DELETE FROM sqlite_sequence")]);
+}
+beforeEach(reset);
 
 const live = async () => (await liveLaunchForSource(db, SOURCE))!;
 const scrubFacts = async (launch: Stored<Launch>) =>
@@ -108,5 +110,139 @@ describe("an inferred scrub forks the next try (synthetic sequence)", () => {
       "Scrub inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
     );
     expect(await scrubFacts(next)).toEqual([]);
+  });
+});
+
+describe("the worked scenarios through polls (synthetic sequences)", () => {
+  const TARGET = "2026-12-05T10:00:00Z";
+
+  async function scenario(seenAt: string, movedTo: string, settingsEnv: Record<string, string> = {}) {
+    const h = harness(settingsEnv);
+    await h.observe("2026-11-30T12:00:00Z", ll2(TARGET));
+    const first = await live();
+    await h.observe(seenAt, ll2(movedTo));
+    return { first, now: await live() };
+  }
+
+  it.each([
+    ["a recycle", "2026-12-05T09:55:00Z", "2026-12-05T10:15:00Z"],
+    ["an early delay", "2026-12-01T10:00:00Z", "2026-12-08T10:00:00Z"],
+    ["a same-day short move", "2026-12-05T08:00:00Z", "2026-12-05T12:00:00Z"],
+  ])("%s moves the target time of the same Launch and forks nothing", async (_, seenAt, movedTo) => {
+    const { first, now } = await scenario(seenAt, movedTo);
+    expect(now.item.id).toBe(first.item.id);
+    expect(now.item.targetTime).toBe(movedTo);
+    expect(await scrubFacts(now)).toEqual([]);
+    expect(await chainIds()).toEqual([first.item.id]);
+  });
+
+  it.each([
+    ["an early call-off", "2026-12-05T07:30:00Z", "2026-12-06T10:00:00Z"],
+    ["an abort at T-0", "2026-12-05T10:05:00Z", "2026-12-06T10:20:00Z"],
+  ])("%s scrubs the held try and forks the next", async (_, seenAt, movedTo) => {
+    const { first, now } = await scenario(seenAt, movedTo);
+    expect(now.item.id).not.toBe(first.item.id);
+    expect(now.item.targetTime).toBe(movedTo);
+    expect(await scrubFacts(first)).toHaveLength(1);
+    expect(await chainIds()).toEqual([now.item.id, first.item.id]);
+  });
+
+  it("changing M changes the outcome of a borderline move", async () => {
+    // 8 h beyond the window end: a scrub with M at 6 h, a delay with M at 10 h.
+    expect((await scenario("2026-12-05T09:00:00Z", "2026-12-05T18:00:00Z")).now.item.targetTime).toBe("2026-12-05T18:00:00Z");
+    expect(await chainIds()).toHaveLength(2);
+    await reset();
+    const wider = await scenario("2026-12-05T09:00:00Z", "2026-12-05T18:00:00Z", { LL2_SCRUB_MARGIN_MINUTES: "600" });
+    expect(wider.now.item.id).toBe(wider.first.item.id);
+  });
+
+  it("a move seen while LL2 reports liftoff does not scrub", async () => {
+    const h = harness();
+    await h.observe("2026-11-30T12:00:00Z", ll2(TARGET));
+    const first = await live();
+    await h.observe("2026-12-05T10:01:00Z", ll2("2026-12-06T10:00:00Z", { status: "inFlight" }));
+    expect((await live()).item.id).toBe(first.item.id);
+    expect(await scrubFacts(first)).toEqual([]);
+  });
+
+  it("an overdue Launch with no move gets no scrub and no fork", async () => {
+    const h = harness();
+    await h.observe("2026-11-30T12:00:00Z", ll2(TARGET));
+    const first = await live();
+    await h.observe("2026-12-05T18:00:00Z", ll2(TARGET));
+    await h.observe("2026-12-06T18:00:00Z", ll2(TARGET));
+    expect((await live()).item.id).toBe(first.item.id);
+    expect(await scrubFacts(first)).toEqual([]);
+  });
+});
+
+const DATA_TABLES = ["prov_agent", "prov_activity", "prov_entity", "prov_derivation", "pad", "launch",
+  "launch_history", "launch_previous", "fact", "launch_poll_state"];
+async function snapshot() {
+  const out: Record<string, unknown[]> = {};
+  for (const t of DATA_TABLES) out[t] = (await db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results;
+  return out;
+}
+
+describe("chains, freezing and idempotency (synthetic sequences)", () => {
+  /** A scrubbed Dec 5, then B scrubbed Dec 6, then C. Each step is polled twice. */
+  const CHAIN: [string, ReturnType<typeof ll2>][] = [
+    ["2026-12-04T12:00:00Z", ll2("2026-12-05T10:00:00Z")],
+    ["2026-12-05T07:30:00Z", ll2("2026-12-06T10:00:00Z")],
+    ["2026-12-06T09:00:00Z", ll2("2026-12-07T10:00:00Z")],
+  ];
+
+  it("a chain of scrubs links every try back to the first, each earlier try frozen", async () => {
+    const h = harness();
+    const tries: Stored<Launch>[] = [];
+    for (const [at, launch] of CHAIN) {
+      await h.observe(at, launch);
+      tries.push(await live());
+    }
+    const [a, b, c] = tries;
+    expect(new Set([a.item.id, b.item.id, c.item.id]).size).toBe(3);
+    expect(await chainIds()).toEqual([c.item.id, b.item.id, a.item.id]);
+    expect(await scrubFacts(a)).toHaveLength(1);
+    expect(await scrubFacts(b)).toHaveLength(1);
+    expect(await scrubFacts(c)).toEqual([]);
+    expect((await liveLaunchForSource(db, SOURCE))!.item.targetTime).toBe("2026-12-07T10:00:00Z");
+    for (const t of [a, b]) {
+      const stored = await getPreviousChain(db, t.item.id);
+      expect(stored[0].item).toEqual(t.item); // frozen exactly as it was when scrubbed
+    }
+  });
+
+  it("polling the same LL2 state again changes nothing: no double fork, ids stable", async () => {
+    const h = harness();
+    for (const [at, launch] of CHAIN) {
+      await h.observe(at, launch);
+      const before = await snapshot();
+      await h.observe(new Date(Date.parse(at) + 60_000).toISOString(), launch);
+      await h.observe(new Date(Date.parse(at) + 120_000).toISOString(), launch);
+      expect(await snapshot()).toEqual(before);
+    }
+  });
+
+  it("replaying a sequence from empty yields an identical result", async () => {
+    const replay = async () => {
+      await reset();
+      const h = harness();
+      for (const [at, launch] of CHAIN) await h.observe(at, launch);
+      return snapshot();
+    };
+    expect(await replay()).toEqual(await replay());
+  });
+
+  it("after a fork, later LL2 updates apply only to the new try", async () => {
+    const h = harness();
+    await h.observe(CHAIN[0][0], CHAIN[0][1]);
+    const first = await live();
+    await h.observe(CHAIN[1][0], CHAIN[1][1]);
+    const next = await live();
+    await h.observe("2026-12-05T12:00:00Z", ll2("2026-12-06T10:30:00Z", { status: "hold", name: "Renamed" }));
+
+    expect((await live()).item).toMatchObject({ id: next.item.id, targetTime: "2026-12-06T10:30:00Z", status: "On Hold", name: "Renamed" });
+    const [, frozen] = await getPreviousChain(db, next.item.id);
+    expect(frozen.item).toEqual(first.item);
   });
 });
