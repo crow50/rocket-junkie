@@ -1,0 +1,281 @@
+// One tick of the scheduled LL2 poller (issue #4, ADR-0005). The Worker's cron runs a tick every
+// minute; the tick decides from the clock, the call budget and stored state what (if anything) is
+// due, and runs it in priority order: the incremental poll, then lookups by id, then the sweep.
+
+import { BudgetExhaustedError, Ll2Client, Ll2RequestError, Ll2UnavailableError } from "./client";
+import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalizer, type PollCounts, type PollOrigin } from "./normalizers";
+import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
+import type { Settings } from "./settings";
+import { validateLaunch, type Ll2Launch } from "./shape";
+import {
+  acquireTickLease,
+  countPendingLookups,
+  flagAbsent,
+  getLaunchPollState,
+  getPollState,
+  loadCalls,
+  pendingLookups,
+  releaseTickLease,
+  setLaunchPollState,
+  setPollState,
+  upcomingLaunches,
+  type PollState,
+} from "./state";
+
+const MINUTE = 60_000;
+const MAX_BACKOFF = 60 * MINUTE;
+/** Longer than any tick should take; a crashed tick's lease expires after this. */
+const TICK_LEASE = 10 * MINUTE;
+
+export interface PollerDeps {
+  db: D1Database;
+  settings: Settings;
+  fetch: typeof fetch;
+  /** Injected clock, in milliseconds. */
+  now: () => number;
+  normalizers?: Normalizer[];
+  log?: (event: string, data: Record<string, unknown>) => void;
+}
+
+/** `not-run`: planned, but an earlier step stopped the tick first. */
+export type Outcome = "ok" | "failed" | "budget" | "skipped" | "not-run";
+export interface TickReport {
+  /** Set when the tick did nothing because another tick holds the lease. */
+  skipped?: string;
+  plan: Plan;
+  hot: boolean;
+  incremental: Outcome;
+  sweep: Outcome;
+  lookupsDone: number;
+  absentFlagged: number;
+  counts: PollCounts;
+  error?: string;
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const ms = (s: string | null) => (s === null ? null : Date.parse(s));
+
+interface Run {
+  deps: PollerDeps;
+  client: Ll2Client;
+  budget: CallBudget;
+  normalizers: Normalizer[];
+  counts: PollCounts;
+}
+
+/** Hand each launch object in a response to every normalizer. Returns the LL2 ids seen. */
+async function ingest(run: Run, items: unknown[], origin: PollOrigin, requestUrl: string, receivedAt: number) {
+  const ctx: NormalizeContext = {
+    db: run.deps.db,
+    settings: run.deps.settings,
+    now: receivedAt,
+    origin,
+    retrievedAt: iso(receivedAt),
+    requestUrl,
+    counts: run.counts,
+  };
+  const valid: Ll2Launch[] = [];
+  for (const item of items) {
+    run.counts.received++;
+    const launch = validateLaunch(item);
+    if (launch) valid.push(launch);
+    else run.counts.malformed++;
+  }
+  for (const n of run.normalizers) await n.normalizePage(valid, ctx);
+  return new Set(valid.map((l) => l.id));
+}
+
+/** Fetch every page from `firstUrl`, ingesting each. Returns LL2 ids seen and the number of pages. */
+async function fetchPages(run: Run, firstUrl: string, origin: "incremental" | "sweep") {
+  const seen = new Set<string>();
+  let url: string | null = firstUrl;
+  let pages = 0;
+  while (url) {
+    const { status, body, receivedAt } = await run.client.get(url, origin);
+    if (status !== 200) throw new Ll2RequestError(status);
+    const page = body as { results?: unknown; next?: unknown; count?: unknown };
+    if (typeof page !== "object" || page === null || !Array.isArray(page.results)) {
+      throw new Ll2UnavailableError(status, null, "LL2 page has no results list");
+    }
+    pages++;
+    if (pages === 1 && origin === "sweep" && typeof page.count === "number") {
+      // Size the next sweep's budget check from LL2's own count, saved now so that a sweep that
+      // fails or runs out of budget part-way still teaches the planner how big the window is.
+      const estimate = Math.max(1, Math.ceil(page.count / Math.max(page.results.length, 1)));
+      await setPollState(run.deps.db, { sweepPages: estimate });
+      if (!run.budget.canSpend("sweep", run.deps.now(), estimate - 1)) {
+        throw new BudgetExhaustedError(`A sweep needs ${estimate} pages; not enough budget for the rest`);
+      }
+    }
+    for (const id of await ingest(run, page.results, origin, url, receivedAt)) seen.add(id);
+    const next = typeof page.next === "string" ? page.next : null;
+    if (next && !run.client.isTrustedUrl(next)) {
+      throw new Ll2RequestError(0, `LL2 pagination link is off the configured host or version: ${next}`);
+    }
+    url = next;
+  }
+  return { seen, pages };
+}
+
+async function runIncremental(run: Run, state: PollState): Promise<void> {
+  const { db, settings, now } = run.deps;
+  const start = now();
+  await setPollState(db, { lastIncrementalAttemptAt: iso(start) });
+  const cursor = iso(ms(state.cursorBase)! - settings.cursorOverlapMinutes * MINUTE);
+  const windowEnd = iso(start + settings.windowDays * 86_400_000);
+  await fetchPages(run, run.client.incrementalUrl(cursor, windowEnd), "incremental");
+  // Recorded only now that every write of this poll has completed.
+  await setPollState(db, {
+    cursorBase: iso(start),
+    lastIncrementalAt: iso(start),
+    consecutiveFailures: 0,
+    backoffUntil: null,
+  });
+}
+
+async function runLookups(run: Run, limit: number): Promise<number> {
+  const { db } = run.deps;
+  let done = 0;
+  for (const { launchId, sourceId } of await pendingLookups(db, limit)) {
+    const url = run.client.lookupUrl(sourceId);
+    const current = await getLaunchPollState(db, launchId);
+    const ended = { inWindow: current?.inWindow ?? false, upcoming: false, lookupPending: false };
+    let response: Awaited<ReturnType<Ll2Client["get"]>> | null = null;
+    try {
+      response = await run.client.get(url, "lookup");
+    } catch (e) {
+      // 429/5xx and budget stop the tick. Any other refusal concerns this id only: give up on it
+      // (a later sweep that misses it again flags it again) and carry on with the rest.
+      if (!(e instanceof Ll2RequestError)) throw e;
+      run.deps.log?.("ll2-lookup-refused", { sourceId, status: e.status });
+      await setLaunchPollState(db, launchId, { ...(current ?? ended), lookupPending: false });
+      done++;
+      continue;
+    }
+    if (response.status === 404) {
+      // Gone from LL2: no longer upcoming; it keeps the last status we saw.
+      await setLaunchPollState(db, launchId, ended);
+    } else {
+      await ingest(run, [response.body], "lookup", url, response.receivedAt);
+      if ((await getLaunchPollState(db, launchId))?.lookupPending) {
+        // Malformed or frozen, so the normalizer could not settle it. It is absent from the feed,
+        // so it drops out of upcoming lists with the last status we saw, and cannot keep polling hot.
+        await setLaunchPollState(db, launchId, ended);
+      }
+    }
+    done++;
+  }
+  return done;
+}
+
+async function runSweep(run: Run, state: PollState): Promise<number> {
+  const { db, settings, now } = run.deps;
+  const start = now();
+  const windowEnd = iso(start + settings.windowDays * 86_400_000);
+  const { seen, pages } = await fetchPages(run, run.client.sweepUrl(windowEnd), "sweep");
+  const absent = await flagAbsent(db, seen);
+  const base = ms(state.cursorBase);
+  await setPollState(db, {
+    lastSweepAt: iso(start),
+    sweepPages: pages,
+    cursorBase: base !== null && base > start ? state.cursorBase : iso(start),
+    consecutiveFailures: 0,
+    backoffUntil: null,
+  });
+  return absent;
+}
+
+export async function runTick(deps: PollerDeps): Promise<TickReport> {
+  const { db } = deps;
+  const log = deps.log ?? ((event, data) => console.log(JSON.stringify({ event, ...data })));
+  const now = deps.now();
+  if (!(await acquireTickLease(db, now, TICK_LEASE))) {
+    const report: TickReport = {
+      skipped: "another tick is running",
+      plan: { incremental: false, lookups: 0, sweep: false },
+      hot: false,
+      incremental: "skipped",
+      sweep: "skipped",
+      lookupsDone: 0,
+      absentFlagged: 0,
+      counts: emptyCounts(),
+    };
+    log("ll2-poll", { ...report });
+    return report;
+  }
+  try {
+    return await tick({ ...deps, log }, now);
+  } finally {
+    await releaseTickLease(db);
+  }
+}
+
+async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number): Promise<TickReport> {
+  const { db, settings, log } = deps;
+
+  const state = await getPollState(db);
+  const calls = await loadCalls(db, now);
+  const hot = isHot(await upcomingLaunches(db), now, settings);
+  const plan = planTick({
+    now,
+    settings,
+    hot,
+    lastIncrementalAttemptAt: ms(state.lastIncrementalAttemptAt),
+    lastSweepAt: ms(state.lastSweepAt),
+    hasCursor: state.cursorBase !== null,
+    backoffUntil: ms(state.backoffUntil),
+    pendingLookups: await countPendingLookups(db),
+    sweepPagesEstimate: state.sweepPages,
+    calls,
+  });
+
+  const budget = budgetFor({ settings, hot, calls });
+  const run: Run = {
+    deps,
+    client: new Ll2Client({ db, settings, fetch: deps.fetch, now: deps.now, budget }),
+    budget,
+    normalizers: deps.normalizers ?? DEFAULT_NORMALIZERS,
+    counts: emptyCounts(),
+  };
+  const report: TickReport = {
+    plan,
+    hot,
+    incremental: plan.incremental ? "not-run" : "skipped",
+    sweep: plan.sweep ? "not-run" : "skipped",
+    lookupsDone: 0,
+    absentFlagged: 0,
+    counts: run.counts,
+  };
+
+  try {
+    if (plan.incremental) {
+      report.incremental = "failed";
+      await runIncremental(run, state);
+      report.incremental = "ok";
+    }
+    if (plan.lookups > 0) report.lookupsDone = await runLookups(run, plan.lookups);
+    if (plan.sweep) {
+      report.sweep = "failed";
+      report.absentFlagged = await runSweep(run, state);
+      report.sweep = "ok";
+    }
+  } catch (e) {
+    report.error = (e as Error).message;
+    if (e instanceof BudgetExhaustedError) {
+      if (report.incremental === "failed") report.incremental = "budget";
+      if (report.sweep === "failed") report.sweep = "budget";
+    } else if (e instanceof Ll2UnavailableError || e instanceof Ll2RequestError) {
+      // Back off: stored data stays as it is and the freshness timestamps stop advancing. A request
+      // LL2 refuses (for example a 400) backs off too, rather than being repeated every minute.
+      const failures = (await getPollState(db)).consecutiveFailures + 1;
+      const retryAfter = e instanceof Ll2UnavailableError ? e.retryAfterMs : null;
+      const wait = retryAfter ?? Math.min(MAX_BACKOFF, MINUTE * 2 ** (failures - 1));
+      await setPollState(db, { consecutiveFailures: failures, backoffUntil: iso(deps.now() + wait) });
+    } else {
+      log("ll2-poll-error", { report: { ...report } });
+      throw e;
+    }
+  }
+  log("ll2-poll", { ...report });
+  return report;
+}

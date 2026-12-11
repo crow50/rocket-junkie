@@ -1,0 +1,191 @@
+// Normalizers turn LL2 launch objects into records, one concern each. A poll response is fetched
+// once and each page is handed to every normalizer, so later concerns (Streams #7, References #10,
+// images #30) plug in here without another LL2 call. No raw payloads are stored (ADR-0004).
+
+import {
+  DomainError,
+  launchPatchChanges,
+  liveLaunchesForSources,
+  padPatchChanges,
+  padsForSources,
+  recordAssertion,
+  updateLaunch,
+  updatePad,
+  type AssertedInput,
+  type ClearableLaunchField,
+  type LaunchPatch,
+} from "../domain";
+import { classifyPrecision, isMonthOrFiner } from "./precision";
+import { FINAL_STATUS_IDS } from "./schedule";
+import type { Settings } from "./settings";
+import type { Ll2Launch } from "./shape";
+import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
+
+export const SOURCE_NAME = "Launch Library 2";
+export type PollOrigin = "incremental" | "sweep" | "lookup";
+
+/** Counts of what a poll skipped or did, for the log. */
+export interface PollCounts {
+  received: number;
+  malformed: number;
+  coarsePrecision: number;
+  unrecognisedPrecision: number;
+  outsideWindow: number;
+  created: number;
+  updated: number;
+  frozen: number;
+}
+export const emptyCounts = (): PollCounts => ({
+  received: 0,
+  malformed: 0,
+  coarsePrecision: 0,
+  unrecognisedPrecision: 0,
+  outsideWindow: 0,
+  created: 0,
+  updated: 0,
+  frozen: 0,
+});
+
+export interface NormalizeContext {
+  db: D1Database;
+  settings: Settings;
+  now: number;
+  origin: PollOrigin;
+  /** When the response was received. */
+  retrievedAt: string;
+  /** The request URL, used when a record has no URL of its own. */
+  requestUrl: string;
+  counts: PollCounts;
+}
+
+export interface Normalizer {
+  name: string;
+  /** Handle one page of valid launch objects from a single response. */
+  normalizePage(launches: Ll2Launch[], ctx: NormalizeContext): Promise<void>;
+}
+
+function asserted(ctx: NormalizeContext, sourceUrl: string | null): AssertedInput {
+  return {
+    class: "Asserted",
+    source: SOURCE_NAME,
+    method: `ll2-${ctx.origin}`,
+    retrievedAt: ctx.retrievedAt,
+    sourceUrl: sourceUrl ?? ctx.requestUrl,
+  };
+}
+
+/** Inside the window ahead with precision Month or finer: the only Launches we keep. */
+export function isInWindow(l: Ll2Launch, now: number, settings: Settings): boolean {
+  if (!l.net || !isMonthOrFiner(l.netPrecision)) return false;
+  return Date.parse(l.net) <= now + settings.windowDays * 86_400_000;
+}
+
+/** Ended: a final outcome, or a target time that has passed (used only for lookups by id). */
+function hasEnded(l: Ll2Launch, now: number): boolean {
+  return FINAL_STATUS_IDS.has(l.status.id) || (l.net !== null && Date.parse(l.net) <= now);
+}
+
+function launchFields(l: Ll2Launch, padId: number | null): LaunchPatch {
+  return {
+    name: l.name,
+    targetTime: l.net,
+    targetTimePrecision: l.netPrecision,
+    status: l.status.name,
+    statusSourceId: l.status.id,
+    statusAbbrev: l.status.abbrev,
+    windowStart: l.windowStart,
+    windowEnd: l.windowEnd,
+    rocketName: l.rocketName,
+    agencyName: l.agency?.name ?? null,
+    agencySourceId: l.agency?.id ?? null,
+    missionName: l.mission?.name ?? null,
+    missionDescription: l.mission?.description ?? null,
+    padId,
+    sourceId: l.id,
+  };
+}
+
+/**
+ * Detail fields LL2 explicitly emptied (present and null), which are cleared. A field missing
+ * from the response (a lighter detail level may omit it) never retracts a value (ADR-0004).
+ */
+function explicitlyEmptied(l: Ll2Launch): ClearableLaunchField[] {
+  const raw = l.raw;
+  const isNull = (v: unknown) => v === null;
+  const out: ClearableLaunchField[] = [];
+  if (isNull(raw.window_start)) out.push("windowStart");
+  if (isNull(raw.window_end)) out.push("windowEnd");
+  if (isNull(raw.mission)) out.push("missionName", "missionDescription");
+  else if (l.mission && l.mission.description === null) out.push("missionDescription");
+  if (isNull(raw.launch_service_provider)) out.push("agencyName", "agencySourceId");
+  if (isNull(raw.rocket)) out.push("rocketName");
+  if (l.status.abbrev === null) out.push("statusAbbrev");
+  return out;
+}
+
+const sameState = (a: LaunchPollState | undefined, b: LaunchPollState) =>
+  a !== undefined && a.inWindow === b.inWindow && a.upcoming === b.upcoming && a.lookupPending === b.lookupPending;
+
+/**
+ * The Launch-and-Pad normalizer (issue #4). Held Launches, Pads and poll state for the page are
+ * loaded in a few queries, and an unchanged record costs no write.
+ */
+export const launchAndPad: Normalizer = {
+  name: "launch-and-pad",
+  async normalizePage(launches, ctx) {
+    const { db } = ctx;
+    const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
+    const pads = await padsForSources(db, launches.flatMap((l) => (l.pad ? [l.pad.id] : [])));
+    const states = await launchPollStates(db, [...held.values()].map((l) => l.id));
+
+    for (const l of launches) {
+      const inWindow = isInWindow(l, ctx.now, ctx.settings);
+      const current = held.get(l.id);
+      if (!current && !inWindow) {
+        const precision = classifyPrecision(l.netPrecision);
+        if (precision === "coarse") ctx.counts.coarsePrecision++;
+        else if (precision === "unrecognised") ctx.counts.unrecognisedPrecision++;
+        else ctx.counts.outsideWindow++;
+        continue;
+      }
+
+      let padId: number | null = null;
+      if (l.pad) {
+        const padFields = { name: l.pad.name, latitude: l.pad.latitude, longitude: l.pad.longitude };
+        const pad = pads.get(l.pad.id);
+        if (pad) {
+          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, asserted(ctx, l.pad.url));
+          padId = pad.id;
+        } else {
+          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, asserted(ctx, l.pad.url)));
+        }
+        pads.set(l.pad.id, { id: padId, sourceId: l.pad.id, ...padFields });
+      }
+
+      const fields = launchFields(l, padId);
+      const clear = explicitlyEmptied(l);
+      let launchId: number;
+      if (current) {
+        launchId = current.id;
+        if (launchPatchChanges(current, fields, clear)) {
+          try {
+            await updateLaunch(db, launchId, fields, asserted(ctx, l.url), { clear });
+            ctx.counts.updated++;
+          } catch (e) {
+            // A Scrubbed Launch is frozen; the next try is created by scrub handling (#6), not here.
+            if (!(e instanceof DomainError)) throw e;
+            ctx.counts.frozen++;
+            continue;
+          }
+        }
+      } else {
+        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, asserted(ctx, l.url)));
+        ctx.counts.created++;
+      }
+      const state = { inWindow, upcoming: ctx.origin === "lookup" ? !hasEnded(l, ctx.now) : true, lookupPending: false };
+      if (!sameState(states.get(launchId), state)) await setLaunchPollState(db, launchId, state);
+    }
+  },
+};
+
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad];

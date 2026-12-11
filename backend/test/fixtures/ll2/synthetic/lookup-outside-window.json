@@ -1,0 +1,144 @@
+{
+  "id": "00000000-0000-4000-8000-000000000004",
+  "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000004/",
+  "name": "Vulcan VC4S | Synthetic Failure",
+  "response_mode": "normal",
+  "slug": "vulcan-vc4s-synthetic-failure",
+  "launch_designator": null,
+  "status": {
+    "id": 2,
+    "name": "To Be Determined",
+    "abbrev": "TBD",
+    "description": "To Be Determined."
+  },
+  "last_updated": "2026-12-09T08:00:00Z",
+  "net": "2027-06-01T00:00:00Z",
+  "net_precision": {
+    "id": 7,
+    "name": "Month",
+    "abbrev": "M",
+    "description": "Month precision."
+  },
+  "window_end": "2027-06-01T00:00:00Z",
+  "window_start": "2027-06-01T00:00:00Z",
+  "image": {
+    "id": 1,
+    "name": "[AUTO] placeholder",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+    "credit": "Synthetic",
+    "license": {
+      "id": 1,
+      "name": "Unknown",
+      "priority": 9,
+      "link": null
+    },
+    "single_use": false,
+    "variants": []
+  },
+  "infographic": null,
+  "probability": null,
+  "weather_concerns": null,
+  "failreason": "",
+  "hashtag": null,
+  "launch_service_provider": {
+    "response_mode": "list",
+    "id": 124,
+    "url": "https://ll.thespacedevs.com/2.3.0/agencies/124/",
+    "name": "United Launch Alliance",
+    "abbrev": "Uni",
+    "type": {
+      "id": 3,
+      "name": "Commercial"
+    }
+  },
+  "rocket": {
+    "id": 9000,
+    "configuration": {
+      "response_mode": "list",
+      "id": 164,
+      "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+      "name": "Vulcan VC4S",
+      "families": [],
+      "full_name": "Vulcan VC4S",
+      "variant": ""
+    }
+  },
+  "mission": {
+    "id": 7000,
+    "name": "Starlink Group 12-1",
+    "type": "Communications",
+    "description": "A batch of satellites for the Starlink mega-constellation.",
+    "image": null,
+    "orbit": {
+      "id": 8,
+      "name": "Low Earth Orbit",
+      "abbrev": "LEO",
+      "celestial_body": {
+        "id": 1,
+        "name": "Earth"
+      }
+    },
+    "agencies": [],
+    "info_urls": [],
+    "vid_urls": []
+  },
+  "pad": {
+    "id": 87,
+    "url": "https://ll.thespacedevs.com/2.3.0/pads/87/",
+    "active": true,
+    "agencies": [],
+    "name": "Launch Complex 39A",
+    "image": null,
+    "description": null,
+    "info_url": null,
+    "wiki_url": null,
+    "map_url": null,
+    "latitude": 28.60822681,
+    "longitude": -80.60428186,
+    "country": {
+      "id": 2,
+      "name": "United States of America",
+      "alpha_2_code": "US",
+      "alpha_3_code": "USA"
+    },
+    "map_image": null,
+    "total_launch_count": 100,
+    "orbital_launch_attempt_count": 100,
+    "fastest_turnaround": "P2D",
+    "location": {
+      "response_mode": "normal",
+      "id": 12,
+      "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+      "name": "Cape Canaveral SFS, FL, USA",
+      "celestial_body": {
+        "id": 1,
+        "name": "Earth"
+      },
+      "active": true,
+      "country": {
+        "id": 2,
+        "name": "United States of America"
+      },
+      "description": null,
+      "image": null,
+      "map_image": null,
+      "longitude": -80.6,
+      "latitude": 28.5,
+      "timezone_name": "America/New_York",
+      "total_launch_count": 100,
+      "total_landing_count": 0
+    }
+  },
+  "webcast_live": false,
+  "program": [],
+  "orbital_launch_attempt_count": 1,
+  "location_launch_attempt_count": 1,
+  "pad_launch_attempt_count": 1,
+  "agency_launch_attempt_count": 1,
+  "orbital_launch_attempt_count_year": 1,
+  "location_launch_attempt_count_year": 1,
+  "pad_launch_attempt_count_year": 1,
+  "agency_launch_attempt_count_year": 1,
+  "_synthetic": "SYNTHETIC: hand-built from Launch Library 2 2.3.0's documented 'normal' shape, not captured from the live API. See ../README.md."
+}
