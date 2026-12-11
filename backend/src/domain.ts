@@ -365,7 +365,7 @@ export type LaunchPatch = { [K in keyof Omit<Launch, "id">]?: Launch[K] | null }
 /**
  * Apply an asserted update to a Launch. A missing (undefined or null) field never erases a stored
  * value; a detail field the source explicitly emptied is erased only when listed in `clear`. Target time (with its precision) and status keep the replaced value in history. Once a
- * Launch is Scrubbed its target time and status never change again.
+ * Launch is Scrubbed (as a status, or by an inferred fact) its target time and status never change again.
  */
 /** Detail fields a source can explicitly empty. Name, Pad, source id, target time and status cannot. */
 export type ClearableLaunchField = Exclude<LaunchDetailKey, "name" | "padId" | "sourceId">;
@@ -396,7 +396,7 @@ export async function updateLaunch(
   const otherChanged = detailKeys.some((k) => merged(k) !== row[LAUNCH_DETAIL_COLUMNS[k]]);
   if (!timeChanged && !statusChanged && !otherChanged) return;
 
-  if (row.status === FROZEN_STATUS && (timeChanged || statusChanged)) {
+  if ((timeChanged || statusChanged) && (row.status === FROZEN_STATUS || (await scrubbedAmong(db, [launchId])).has(launchId))) {
     throw new DomainError(`Launch ${launchId} is Scrubbed; its target time and status cannot change`);
   }
   const nextPad = merged("padId") as number | null;

@@ -372,6 +372,24 @@ describe("shared source identifier and Scrubbed Launches", () => {
     await expect(updateLaunch(db, id, { status: "Go" }, asserted())).rejects.toThrow(/scrubbed/i);
   });
 
+  it("freezes a Launch inferred Scrubbed (#6): it keeps its last status and target time", async () => {
+    const launch = await newLaunch({ status: "Go for Launch" });
+    await recordInferredFact(
+      db,
+      { type: "launch", id: launch.id },
+      { key: "status", value: "Scrubbed", evidence: "Scrub inferred: ..." },
+      derived([launch.entityId], { rule: "scrub-inference", ruleVersion: "1" }),
+    );
+    await expect(updateLaunch(db, launch.id, { status: "Hold" }, asserted())).rejects.toThrow(/scrubbed/i);
+    await expect(
+      updateLaunch(db, launch.id, { targetTime: "2027-01-01T00:00:00Z" }, asserted()),
+    ).rejects.toThrow(/scrubbed/i);
+    expect((await getItem(db, "launch", launch.id))?.item).toMatchObject({
+      status: "Go for Launch",
+      targetTime: "2026-12-20T14:00:00Z",
+    });
+  });
+
   it("rejects updating a Launch that does not exist", async () => {
     await expect(updateLaunch(db, 999999, { name: "x" }, asserted())).rejects.toThrow(/launch/i);
   });
