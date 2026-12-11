@@ -116,7 +116,15 @@ describe("an inferred scrub forks the next try (synthetic sequence)", () => {
     expect(await chainIds()).toEqual([next.item.id, first.item.id]);
 
     const [scrub] = await scrubFacts(first);
-    expect(scrub.provenance).toMatchObject({ class: "Derived", agent: { kind: "rule", name: "scrub-inference", version: "1" } });
+    // Derived from the stored try (its target and window), with the new LL2 assertion as its source.
+    expect(scrub.provenance).toEqual({
+      class: "Derived",
+      agent: { kind: "rule", name: "scrub-inference", version: "1" },
+      method: "target-time-moved",
+      retrievedAt: "2026-12-05T07:30:00.000Z",
+      sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${SOURCE}/`,
+      derivedFrom: [first.entityId],
+    });
     expect(scrub.item.evidence).toBe(
       "Scrub inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
     );
