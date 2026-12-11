@@ -1,0 +1,100 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { parseSettings, requestHeaders, SettingsError } from "../src/ll2/settings";
+
+const base = { APP_NAME: "RocketJunkie", VERSION: "abc123", CONTACT_URL: "https://example.org/contact" };
+
+describe("LL2 settings", () => {
+  it("defaults to the pinned API version, normal detail, a 90-day window and 15 calls an hour", () => {
+    const s = parseSettings(base);
+    expect(s).toMatchObject({
+      baseUrl: "https://ll.thespacedevs.com",
+      apiVersion: "2.3.0",
+      detailLevel: "normal",
+      windowDays: 90,
+      callsPerHour: 15,
+      hotIntervalMinutes: 5,
+      idleIntervalMinutes: 60,
+      sweepIntervalMinutes: 360,
+      hotLeadMinutes: 120,
+    });
+    expect(s.apiKey).toBeNull();
+  });
+
+  it("reads every tunable from the environment", () => {
+    const s = parseSettings({
+      ...base,
+      LL2_WINDOW_DAYS: "30",
+      LL2_CALLS_PER_HOUR: "200",
+      LL2_HOT_INTERVAL_MINUTES: "2",
+      LL2_IDLE_INTERVAL_MINUTES: "30",
+      LL2_SWEEP_INTERVAL_MINUTES: "120",
+      LL2_HOT_LEAD_MINUTES: "90",
+      LL2_CURSOR_OVERLAP_MINUTES: "10",
+      LL2_DETAIL_LEVEL: "detailed",
+    });
+    expect(s).toMatchObject({
+      windowDays: 30,
+      callsPerHour: 200,
+      hotIntervalMinutes: 2,
+      idleIntervalMinutes: 30,
+      sweepIntervalMinutes: 120,
+      hotLeadMinutes: 90,
+      cursorOverlapMinutes: 10,
+      detailLevel: "detailed",
+    });
+  });
+
+  it("does not raise the call budget just because an API key is set", () => {
+    expect(parseSettings({ ...base, LL2_API_KEY: "secret" }).callsPerHour).toBe(15);
+  });
+
+  it("rejects the lldev host, which serves stale data not meant for production", () => {
+    expect(() => parseSettings({ ...base, LL2_BASE_URL: "https://lldev.thespacedevs.com" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_BASE_URL: "https://lldev.thespacedevs.com" })).toThrow(/lldev/);
+  });
+
+  it("rejects any host outside the allow-list and plain http", () => {
+    expect(() => parseSettings({ ...base, LL2_BASE_URL: "https://example.com" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_BASE_URL: "http://ll.thespacedevs.com" })).toThrow(SettingsError);
+  });
+
+  it("requires the app name and contact URL the owner chooses", () => {
+    expect(() => parseSettings({ ...base, CONTACT_URL: "" })).toThrow(/CONTACT_URL/);
+    expect(() => parseSettings({ ...base, APP_NAME: undefined })).toThrow(/APP_NAME/);
+  });
+
+  it("rejects non-positive or non-numeric tunables and unknown detail levels", () => {
+    expect(() => parseSettings({ ...base, LL2_CALLS_PER_HOUR: "0" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_CALLS_PER_HOUR: "0.5" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_CALLS_PER_HOUR: "12.5" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_WINDOW_DAYS: "lots" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_DETAIL_LEVEL: "verbose" })).toThrow(SettingsError);
+  });
+
+  it("builds the User-Agent from settings and sends the API key as a token", () => {
+    expect(requestHeaders(parseSettings(base))).toEqual({
+      "User-Agent": "RocketJunkie/abc123 (https://example.org/contact)",
+      Accept: "application/json",
+    });
+    expect(requestHeaders(parseSettings({ ...base, LL2_API_KEY: "k" }))).toMatchObject({ Authorization: "Token k" });
+  });
+
+  it("never shows the API key when settings are logged", () => {
+    const s = parseSettings({ ...base, LL2_API_KEY: "super-secret" });
+    expect(JSON.stringify(s)).not.toContain("super-secret");
+    expect(String(s.apiKey)).not.toContain("super-secret");
+  });
+});
+
+describe("production configuration in wrangler.jsonc", () => {
+  const vars = env as unknown as Record<string, unknown>;
+  it("refuses to poll until the owner sets CONTACT_URL", () => {
+    expect(() => parseSettings(vars)).toThrow(/CONTACT_URL/);
+  });
+  it("is valid once CONTACT_URL is set, uses the production host and has no API key in vars", () => {
+    const s = parseSettings({ ...vars, CONTACT_URL: "https://example.org/contact" });
+    expect(s).toMatchObject({ baseUrl: "https://ll.thespacedevs.com", apiVersion: "2.3.0", detailLevel: "normal", callsPerHour: 15 });
+    expect(vars.LL2_API_KEY).toBeUndefined();
+  });
+});

@@ -1,0 +1,1927 @@
+{
+  "_synthetic": "SYNTHETIC: hand-built from Launch Library 2 2.3.0's documented 'normal' shape, not captured from the live API. See ../README.md.",
+  "count": 15,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+      "name": "Falcon 9 Block 5 | Starlink Group 12-1",
+      "response_mode": "normal",
+      "slug": "falcon-9-block-5-starlink-group-12-1",
+      "launch_designator": null,
+      "status": {
+        "id": 1,
+        "name": "Go for Launch",
+        "abbrev": "Go",
+        "description": "Go for Launch."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-12T03:15:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-12T07:45:00Z",
+      "window_start": "2026-12-12T03:15:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000002/",
+      "name": "Electron | Synthetic Payload A",
+      "response_mode": "normal",
+      "slug": "electron-synthetic-payload-a",
+      "launch_designator": null,
+      "status": {
+        "id": 2,
+        "name": "To Be Determined",
+        "abbrev": "TBD",
+        "description": "To Be Determined."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-20T00:00:00Z",
+      "net_precision": {
+        "id": 5,
+        "name": "Day",
+        "abbrev": "D",
+        "description": "Day precision."
+      },
+      "window_end": "2026-12-20T00:00:00Z",
+      "window_start": "2026-12-20T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 147,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/147/",
+        "name": "Rocket Lab",
+        "abbrev": "Roc",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Electron",
+          "families": [],
+          "full_name": "Electron",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Synthetic Payload A",
+        "type": "Communications",
+        "description": "A test payload.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 87,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/87/",
+        "active": true,
+        "agencies": [],
+        "name": "Launch Complex 39A",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.60822681,
+        "longitude": -80.60428186,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000003/",
+      "name": "Falcon 9 Block 5 | Synthetic Success",
+      "response_mode": "normal",
+      "slug": "falcon-9-block-5-synthetic-success",
+      "launch_designator": null,
+      "status": {
+        "id": 3,
+        "name": "Launch Successful",
+        "abbrev": "Success",
+        "description": "Launch Successful."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-10T06:00:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-10T06:00:00Z",
+      "window_start": "2026-12-10T06:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000004/",
+      "name": "Vulcan VC4S | Synthetic Failure",
+      "response_mode": "normal",
+      "slug": "vulcan-vc4s-synthetic-failure",
+      "launch_designator": null,
+      "status": {
+        "id": 4,
+        "name": "Launch Failure",
+        "abbrev": "Failure",
+        "description": "Launch Failure."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-10T05:00:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-10T05:00:00Z",
+      "window_start": "2026-12-10T05:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 124,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/124/",
+        "name": "United Launch Alliance",
+        "abbrev": "Uni",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Vulcan VC4S",
+          "families": [],
+          "full_name": "Vulcan VC4S",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 87,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/87/",
+        "active": true,
+        "agencies": [],
+        "name": "Launch Complex 39A",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.60822681,
+        "longitude": -80.60428186,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000005/",
+      "name": "Starship | Flight 12",
+      "response_mode": "normal",
+      "slug": "starship-flight-12",
+      "launch_designator": null,
+      "status": {
+        "id": 5,
+        "name": "On Hold",
+        "abbrev": "Hold",
+        "description": "On Hold."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-15T13:30:00Z",
+      "net_precision": {
+        "id": 2,
+        "name": "Hour",
+        "abbrev": "HR",
+        "description": "Hour precision."
+      },
+      "window_end": "2026-12-15T13:30:00Z",
+      "window_start": "2026-12-15T13:30:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Starship",
+          "families": [],
+          "full_name": "Starship",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Flight 12",
+        "type": "Communications",
+        "description": "Suborbital test flight.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 188,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/188/",
+        "active": true,
+        "agencies": [],
+        "name": "Orbital Launch Pad A",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 25.9967,
+        "longitude": -97.1544,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000006/",
+      "name": "Falcon 9 Block 5 | Synthetic In Flight",
+      "response_mode": "normal",
+      "slug": "falcon-9-block-5-synthetic-in-flight",
+      "launch_designator": null,
+      "status": {
+        "id": 6,
+        "name": "Launch in Flight",
+        "abbrev": "In Flight",
+        "description": "Launch in Flight."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-10T11:50:00Z",
+      "net_precision": {
+        "id": 0,
+        "name": "Second",
+        "abbrev": "SEC",
+        "description": "Second precision."
+      },
+      "window_end": "2026-12-10T11:50:00Z",
+      "window_start": "2026-12-10T11:50:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000007/",
+      "name": "Electron | Synthetic Partial",
+      "response_mode": "normal",
+      "slug": "electron-synthetic-partial",
+      "launch_designator": null,
+      "status": {
+        "id": 7,
+        "name": "Launch was a Partial Failure",
+        "abbrev": "Partial Failure",
+        "description": "Launch was a Partial Failure."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-10T04:00:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-10T04:00:00Z",
+      "window_start": "2026-12-10T04:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 147,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/147/",
+        "name": "Rocket Lab",
+        "abbrev": "Roc",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Electron",
+          "families": [],
+          "full_name": "Electron",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000008/",
+      "name": "Falcon Heavy | Synthetic TBC",
+      "response_mode": "normal",
+      "slug": "falcon-heavy-synthetic-tbc",
+      "launch_designator": null,
+      "status": {
+        "id": 8,
+        "name": "To Be Confirmed",
+        "abbrev": "TBC",
+        "description": "To Be Confirmed."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2027-01-15T00:00:00Z",
+      "net_precision": {
+        "id": 7,
+        "name": "Month",
+        "abbrev": "M",
+        "description": "Month precision."
+      },
+      "window_end": "2027-01-15T00:00:00Z",
+      "window_start": "2027-01-15T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon Heavy",
+          "families": [],
+          "full_name": "Falcon Heavy",
+          "variant": ""
+        }
+      },
+      "mission": null,
+      "pad": {
+        "id": 87,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/87/",
+        "active": true,
+        "agencies": [],
+        "name": "Launch Complex 39A",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.60822681,
+        "longitude": -80.60428186,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000009/",
+      "name": "Falcon 9 Block 5 | Synthetic Deployed",
+      "response_mode": "normal",
+      "slug": "falcon-9-block-5-synthetic-deployed",
+      "launch_designator": null,
+      "status": {
+        "id": 9,
+        "name": "Payload Deployed",
+        "abbrev": "Deployed",
+        "description": "Payload Deployed."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-10T02:00:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-10T02:00:00Z",
+      "window_start": "2026-12-10T02:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000010/",
+      "name": "Falcon 9 Block 5 | Synthetic Unknown Status",
+      "response_mode": "normal",
+      "slug": "falcon-9-block-5-synthetic-unknown-status",
+      "launch_designator": null,
+      "status": {
+        "id": 99,
+        "name": "Launch Postponed Indefinitely",
+        "abbrev": "PPI",
+        "description": "Launch Postponed Indefinitely."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-28T00:00:00Z",
+      "net_precision": {
+        "id": 6,
+        "name": "Week",
+        "abbrev": "W",
+        "description": "Week precision."
+      },
+      "window_end": "2026-12-28T00:00:00Z",
+      "window_start": "2026-12-28T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7000,
+        "name": "Starlink Group 12-1",
+        "type": "Communications",
+        "description": "A batch of satellites for the Starlink mega-constellation.",
+        "image": null,
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          }
+        },
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000020/",
+      "name": "New Glenn | Placeholder Year",
+      "response_mode": "normal",
+      "slug": "new-glenn-placeholder-year",
+      "launch_designator": null,
+      "status": {
+        "id": 2,
+        "name": "To Be Determined",
+        "abbrev": "TBD",
+        "description": "To Be Determined."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-31T00:00:00Z",
+      "net_precision": {
+        "id": 14,
+        "name": "Year",
+        "abbrev": "Y",
+        "description": "Year precision."
+      },
+      "window_end": "2026-12-31T00:00:00Z",
+      "window_start": "2026-12-31T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": null,
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000021/",
+      "name": "Neutron | Placeholder Quarter",
+      "response_mode": "normal",
+      "slug": "neutron-placeholder-quarter",
+      "launch_designator": null,
+      "status": {
+        "id": 2,
+        "name": "To Be Determined",
+        "abbrev": "TBD",
+        "description": "To Be Determined."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2027-03-01T00:00:00Z",
+      "net_precision": {
+        "id": 8,
+        "name": "Quarter 1",
+        "abbrev": "Q1",
+        "description": "Quarter 1 precision."
+      },
+      "window_end": "2027-03-01T00:00:00Z",
+      "window_start": "2027-03-01T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 147,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/147/",
+        "name": "Rocket Lab",
+        "abbrev": "Roc",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Neutron",
+          "families": [],
+          "full_name": "Neutron",
+          "variant": ""
+        }
+      },
+      "mission": null,
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000022/",
+      "name": "Ariane 64 | Placeholder Half",
+      "response_mode": "normal",
+      "slug": "ariane-64-placeholder-half",
+      "launch_designator": null,
+      "status": {
+        "id": 2,
+        "name": "To Be Determined",
+        "abbrev": "TBD",
+        "description": "To Be Determined."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2027-02-01T00:00:00Z",
+      "net_precision": {
+        "id": 12,
+        "name": "Half 1",
+        "abbrev": "H1",
+        "description": "Half 1 precision."
+      },
+      "window_end": "2027-02-01T00:00:00Z",
+      "window_start": "2027-02-01T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": null,
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000023/",
+      "name": "Vega C | Unrecognised Precision",
+      "response_mode": "normal",
+      "slug": "vega-c-unrecognised-precision",
+      "launch_designator": null,
+      "status": {
+        "id": 2,
+        "name": "To Be Determined",
+        "abbrev": "TBD",
+        "description": "To Be Determined."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2027-01-05T00:00:00Z",
+      "net_precision": {
+        "id": 77,
+        "name": "Sometime Soon",
+        "abbrev": "SS",
+        "description": "Sometime Soon precision."
+      },
+      "window_end": "2027-01-05T00:00:00Z",
+      "window_start": "2027-01-05T00:00:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "Spa",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9000,
+        "configuration": {
+          "response_mode": "list",
+          "id": 164,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+          "name": "Falcon 9",
+          "families": [],
+          "full_name": "Falcon 9 Block 5",
+          "variant": ""
+        }
+      },
+      "mission": null,
+      "pad": {
+        "id": 80,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+        "active": true,
+        "agencies": [],
+        "name": "Space Launch Complex 40",
+        "image": null,
+        "description": null,
+        "info_url": null,
+        "wiki_url": null,
+        "map_url": null,
+        "latitude": 28.56194122,
+        "longitude": -80.57735736,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000030",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000030/",
+      "name": null,
+      "status": "Go",
+      "net": 12345
+    }
+  ]
+}

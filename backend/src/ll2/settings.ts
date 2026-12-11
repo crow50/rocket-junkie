@@ -1,0 +1,128 @@
+// Settings for polling Launch Library 2 (issue #4, ADR-0005). Everything is read from the Worker's
+// environment: vars in wrangler.jsonc and the LL2_API_KEY secret. Nothing here is hardcoded per
+// deployment; the code only supplies defaults for tunables.
+
+export class SettingsError extends Error {
+  override name = "SettingsError";
+}
+
+/** Hosts the poller may call. lldev serves stale data and is not for production (Space Devs FAQ). */
+export const ALLOWED_HOSTS = ["ll.thespacedevs.com"] as const;
+export const DETAIL_LEVELS = ["list", "normal", "detailed"] as const;
+export type DetailLevel = (typeof DETAIL_LEVELS)[number];
+
+/** A secret that never shows up when logged or serialized. */
+export class Secret {
+  readonly #value: string;
+  constructor(value: string) {
+    this.#value = value;
+  }
+  reveal(): string {
+    return this.#value;
+  }
+  toString(): string {
+    return "[redacted]";
+  }
+  toJSON(): string {
+    return "[redacted]";
+  }
+}
+
+export interface Settings {
+  baseUrl: string;
+  /** Pinned so an upstream default can never change our payloads. */
+  apiVersion: string;
+  /** Named explicitly in every poll request. */
+  detailLevel: DetailLevel;
+  windowDays: number;
+  /** Sliding 60-minute budget of our own calls. An API key does not raise it; the owner does. */
+  callsPerHour: number;
+  hotIntervalMinutes: number;
+  idleIntervalMinutes: number;
+  sweepIntervalMinutes: number;
+  /** How long before an hour-or-better target time polling turns hot. */
+  hotLeadMinutes: number;
+  /** Subtracted from the last successful incremental poll's start to form the cursor. */
+  cursorOverlapMinutes: number;
+  appName: string;
+  appVersion: string;
+  contactUrl: string;
+  apiKey: Secret | null;
+}
+
+type Env = Record<string, unknown>;
+
+function text(env: Env, key: string, fallback?: string): string {
+  const raw = env[key];
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (value) return value;
+  if (fallback !== undefined) return fallback;
+  throw new SettingsError(`${key} must be set`);
+}
+
+function positive(env: Env, key: string, fallback: number): number {
+  const raw = env[key];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) throw new SettingsError(`${key} must be a positive number, got ${String(raw)}`);
+  return n;
+}
+
+function wholeNumber(env: Env, key: string, fallback: number): number {
+  const n = positive(env, key, fallback);
+  if (!Number.isInteger(n)) throw new SettingsError(`${key} must be a whole number of at least 1`);
+  return n;
+}
+
+function baseUrl(env: Env): string {
+  const value = text(env, "LL2_BASE_URL", "https://ll.thespacedevs.com");
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new SettingsError(`LL2_BASE_URL is not a URL: ${value}`);
+  }
+  if (url.hostname.startsWith("lldev.")) {
+    throw new SettingsError("LL2_BASE_URL must not use lldev: it serves stale data and is not for production");
+  }
+  if (url.protocol !== "https:" || !(ALLOWED_HOSTS as readonly string[]).includes(url.hostname)) {
+    throw new SettingsError(`LL2_BASE_URL must be https on one of ${ALLOWED_HOSTS.join(", ")}`);
+  }
+  return url.origin;
+}
+
+export function parseSettings(env: Env): Settings {
+  const detailLevel = text(env, "LL2_DETAIL_LEVEL", "normal");
+  if (!(DETAIL_LEVELS as readonly string[]).includes(detailLevel)) {
+    throw new SettingsError(`LL2_DETAIL_LEVEL must be one of ${DETAIL_LEVELS.join(", ")}`);
+  }
+  const apiVersion = text(env, "LL2_API_VERSION", "2.3.0");
+  if (!/^\d+\.\d+\.\d+$/.test(apiVersion)) throw new SettingsError(`LL2_API_VERSION must look like 2.3.0`);
+  const key = typeof env.LL2_API_KEY === "string" ? env.LL2_API_KEY.trim() : "";
+  return {
+    baseUrl: baseUrl(env),
+    apiVersion,
+    detailLevel: detailLevel as DetailLevel,
+    windowDays: positive(env, "LL2_WINDOW_DAYS", 90),
+    callsPerHour: wholeNumber(env, "LL2_CALLS_PER_HOUR", 15),
+    hotIntervalMinutes: positive(env, "LL2_HOT_INTERVAL_MINUTES", 5),
+    idleIntervalMinutes: positive(env, "LL2_IDLE_INTERVAL_MINUTES", 60),
+    sweepIntervalMinutes: positive(env, "LL2_SWEEP_INTERVAL_MINUTES", 360),
+    hotLeadMinutes: positive(env, "LL2_HOT_LEAD_MINUTES", 120),
+    cursorOverlapMinutes: positive(env, "LL2_CURSOR_OVERLAP_MINUTES", 5),
+    appName: text(env, "APP_NAME"),
+    appVersion: text(env, "VERSION", "dev"),
+    contactUrl: text(env, "CONTACT_URL"),
+    apiKey: key ? new Secret(key) : null,
+  };
+}
+
+/** Headers for every LL2 request: a User-Agent built from settings, and the API key if set. */
+export function requestHeaders(s: Settings): Record<string, string> {
+  const headers: Record<string, string> = {
+    "User-Agent": `${s.appName}/${s.appVersion} (${s.contactUrl})`,
+    Accept: "application/json",
+  };
+  if (s.apiKey) headers.Authorization = `Token ${s.apiKey.reveal()}`;
+  return headers;
+}

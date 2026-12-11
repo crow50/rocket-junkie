@@ -42,8 +42,10 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   `vars` (which are plain text and shown in the dashboard) or in CI. A secret is set with
   `npx wrangler secret put <NAME>`; local values go in `backend/.dev.vars`, which is
   git-ignored. CI needs no secrets and does not deploy.
-- [ ] **The Space Devs API key** goes in as a Worker secret. Ticketed in
-  [#24](https://github.com/crow50/rocket-junkie/issues/24) and
+- [x] **The Space Devs API key is read only from a Worker secret.** The poller (#4) takes it
+  from the `LL2_API_KEY` secret, never from `vars`, and never logs it.
+- [ ] **Set the API key on the live account** with `npx wrangler secret put LL2_API_KEY`.
+  Ticketed in [#24](https://github.com/crow50/rocket-junkie/issues/24) and
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
 - [ ] **FCM service credentials** go in as a Worker secret. Ticketed in
   [#17](https://github.com/crow50/rocket-junkie/issues/17).
@@ -76,9 +78,14 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 
 ### Outbound calls
 
-- [ ] **Launch Library 2 responses are untrusted input.** The poller must validate and
-  normalize them before storing, and treat unknown values as data, never as code or markup.
-  Ticketed in [#4](https://github.com/crow50/rocket-junkie/issues/4).
+- [x] **Launch Library 2 responses are untrusted input.** The poller (#4) checks each launch
+  object against the shape its normalizers rely on (`src/ll2/shape.ts`). One that fails is
+  skipped and counted, and the rest of the poll goes on. Normalizers write through the domain
+  module, unknown status and precision values pass through as data, and no raw payloads are
+  stored (ADR-0004).
+- [x] **Outbound calls are budgeted.** The poller records each LL2 call before making it and
+  stays within `LL2_CALLS_PER_HOUR`, backing off when LL2 refuses or is unavailable, so a
+  fault on either side cannot turn into a flood of calls.
 
 ## Logging policy
 
@@ -94,12 +101,17 @@ The Worker writes one log line per request, as JSON:
 - `status` is the response status, including `403`, `404`, `405`, `400` and `429`, so refused
   and rate-limited traffic shows up as a pattern without saying who sent it.
 
+The poller (#4) writes its own lines, `ll2-poll` and `ll2-poll-error`, with what each tick
+planned and did and how many records it counted. They come from a cron trigger, not from a
+client, so they hold no client data. On a failure they include the error's message, which
+comes from LL2 or D1, not from a request.
+
 It never logs the client IP, user agent or other headers, the query string, the raw path,
 a request body, or anything else that could locate or identify a person or device.
 
 ### Errors
 
-An unexpected error is caught at the entry point. The client gets a bare `500` with no
+An unexpected error while answering a request is caught at the entry point. The client gets a bare `500` with no
 detail, and the log line adds the error's class only:
 
 ```json
