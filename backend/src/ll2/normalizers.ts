@@ -27,7 +27,14 @@ import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
 import type { Ll2Launch } from "./shape";
-import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
+import {
+  launchPollStates,
+  setLaunchPollState,
+  setStreamLookupState,
+  streamLookupStates,
+  type LaunchPollState,
+} from "./state";
+import { NEW_LOOKUP_STATE, observeTarget } from "./stream-lookups";
 
 export const SOURCE_NAME = "Launch Library 2";
 export type PollOrigin = "incremental" | "sweep" | "lookup";
@@ -250,4 +257,19 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad];
+/** The Stream normalizer (issue #7). Runs after `launchAndPad`, on the Launches that one holds. */
+export const launchStreams: Normalizer = {
+  name: "streams",
+  async normalizePage(launches, ctx) {
+    const { db } = ctx;
+    const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
+    const states = await streamLookupStates(db, [...held.values()].map((l) => l.id));
+    for (const launch of held.values()) {
+      const before = states.get(launch.id);
+      const after = observeTarget(before ?? NEW_LOOKUP_STATE, launch);
+      if (!before || before.targetTime !== after.targetTime) await setStreamLookupState(db, launch.id, after);
+    }
+  },
+};
+
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, launchStreams];

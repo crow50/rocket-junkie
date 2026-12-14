@@ -7,6 +7,7 @@ import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalize
 import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
 import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
+import { dueLookups } from "./stream-lookups";
 import {
   acquireTickLease,
   countPendingLookups,
@@ -18,6 +19,8 @@ import {
   releaseTickLease,
   setLaunchPollState,
   setPollState,
+  setStreamLookupState,
+  streamLookupCandidates,
   upcomingLaunches,
   type PollState,
 } from "./state";
@@ -47,6 +50,8 @@ export interface TickReport {
   incremental: Outcome;
   sweep: Outcome;
   lookupsDone: number;
+  /** Detailed lookups made for a Launch's Streams (#7). */
+  streamLookupsDone: number;
   absentFlagged: number;
   counts: PollCounts;
   error?: string;
@@ -168,6 +173,21 @@ async function runLookups(run: Run, limit: number): Promise<number> {
   return done;
 }
 
+/** One detailed lookup by id per Launch, to fetch its Streams (#7, ADR-0006). */
+async function runStreamLookups(run: Run, limit: number): Promise<number> {
+  let done = 0;
+  // Read now, not when the tick was planned: this tick's sweep may have flagged Launches as missing.
+  const due = dueLookups(await streamLookupCandidates(run.deps.db)).spare.slice(0, limit);
+  for (const { launchId, sourceId, state } of due) {
+    const url = run.client.lookupUrl(sourceId, "detailed");
+    const response = await run.client.get(url, "lookup");
+    await ingest(run, [response.body], "lookup", url, response.receivedAt);
+    await setStreamLookupState(run.deps.db, launchId, { ...state, firstDone: true });
+    done++;
+  }
+  return done;
+}
+
 async function runSweep(run: Run, state: PollState): Promise<number> {
   const { db, settings, now } = run.deps;
   const start = now();
@@ -192,11 +212,12 @@ export async function runTick(deps: PollerDeps): Promise<TickReport> {
   if (!(await acquireTickLease(db, now, TICK_LEASE))) {
     const report: TickReport = {
       skipped: "another tick is running",
-      plan: { incremental: false, lookups: 0, sweep: false },
+      plan: { incremental: false, lookups: 0, sweep: false, spare: 0 },
       hot: false,
       incremental: "skipped",
       sweep: "skipped",
       lookupsDone: 0,
+      streamLookupsDone: 0,
       absentFlagged: 0,
       counts: emptyCounts(),
     };
@@ -216,6 +237,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
   const state = await getPollState(db);
   const calls = await loadCalls(db, now);
   const hot = isHot(await upcomingLaunches(db), now, settings);
+  const due = dueLookups(await streamLookupCandidates(db));
   const plan = planTick({
     now,
     settings,
@@ -226,6 +248,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     backoffUntil: ms(state.backoffUntil),
     pendingLookups: await countPendingLookups(db),
     sweepPagesEstimate: state.sweepPages,
+    spareLookups: due.spare.length,
     calls,
   });
 
@@ -243,6 +266,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     incremental: plan.incremental ? "not-run" : "skipped",
     sweep: plan.sweep ? "not-run" : "skipped",
     lookupsDone: 0,
+    streamLookupsDone: 0,
     absentFlagged: 0,
     counts: run.counts,
   };
@@ -259,6 +283,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       report.absentFlagged = await runSweep(run, state);
       report.sweep = "ok";
     }
+    if (plan.spare > 0) report.streamLookupsDone += await runStreamLookups(run, plan.spare);
   } catch (e) {
     report.error = (e as Error).message;
     if (e instanceof BudgetExhaustedError) {

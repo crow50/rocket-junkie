@@ -100,12 +100,15 @@ export interface PlanInput {
   pendingLookups: number;
   /** Pages the last complete sweep took; a sweep starts only if that many calls fit. */
   sweepPagesEstimate: number;
+  /** Lookups that wait for budget nothing else wants (#7). */
+  spareLookups: number;
   calls: CallRecord[];
 }
 export interface Plan {
   incremental: boolean;
   lookups: number;
   sweep: boolean;
+  spare: number;
 }
 
 export function budgetFor(input: Pick<PlanInput, "settings" | "hot" | "calls">): CallBudget {
@@ -113,10 +116,13 @@ export function budgetFor(input: Pick<PlanInput, "settings" | "hot" | "calls">):
   return new CallBudget(input.settings.callsPerHour, incrementalPerHour(interval), input.calls);
 }
 
-/** What is due on this tick and fits the budget, in priority order: incremental, lookups, sweep. */
+/** Calls a spare lookup leaves free, beyond a sweep's pages, for lookups that have a deadline. */
+const SPARE_HEADROOM = 2;
+
+/** What is due on this tick and fits the budget, in priority order: incremental, lookups, sweep, spare. */
 export function planTick(input: PlanInput): Plan {
   const { now, settings } = input;
-  const none: Plan = { incremental: false, lookups: 0, sweep: false };
+  const none: Plan = { incremental: false, lookups: 0, sweep: false, spare: 0 };
   if (input.backoffUntil !== null && now < input.backoffUntil) return none;
 
   const budget = budgetFor(input);
@@ -133,6 +139,10 @@ export function planTick(input: PlanInput): Plan {
   }
   plan.lookups = Math.min(input.pendingLookups, budget.available("lookup", now));
   for (let i = 0; i < plan.lookups; i++) budget.record("lookup", now);
-  plan.sweep = sweepDue && budget.canSpend("sweep", now, Math.max(1, input.sweepPagesEstimate));
+  const sweepPages = Math.max(1, input.sweepPagesEstimate);
+  plan.sweep = sweepDue && budget.canSpend("sweep", now, sweepPages);
+  if (plan.sweep) for (let i = 0; i < sweepPages; i++) budget.record("sweep", now);
+  const free = budget.available("lookup", now) - sweepPages - SPARE_HEADROOM;
+  plan.spare = Math.max(0, Math.min(input.spareLookups, free));
   return plan;
 }

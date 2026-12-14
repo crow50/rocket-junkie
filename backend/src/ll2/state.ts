@@ -2,6 +2,7 @@
 // Launch's in/outside-window and upcoming state. Not provenance: nothing here is asserted by a source.
 
 import type { CallKind, CallRecord, HeldLaunch } from "./schedule";
+import type { LookupCandidate, StreamLookupState } from "./stream-lookups";
 
 export interface PollState {
   /** Start of the last successful incremental poll (or sweep); the cursor is this minus the overlap. */
@@ -193,4 +194,54 @@ export async function releaseTickLease(db: D1Database): Promise<void> {
 export async function countPendingLookups(db: D1Database): Promise<number> {
   const r = await db.prepare("SELECT COUNT(*) AS n FROM launch_poll_state WHERE lookup_pending = 1").first<{ n: number }>();
   return r?.n ?? 0;
+}
+
+interface StreamLookupRow {
+  launch_id: number;
+  target_time: string | null;
+  first_done: number;
+}
+const lookupState = (r: StreamLookupRow): StreamLookupState => ({
+  targetTime: r.target_time,
+  firstDone: r.first_done === 1,
+});
+
+/** The Stream lookup state of each of the given Launches that has one. */
+export async function streamLookupStates(db: D1Database, launchIds: number[]): Promise<Map<number, StreamLookupState>> {
+  const out = new Map<number, StreamLookupState>();
+  for (let i = 0; i < launchIds.length; i += 90) {
+    const chunk = launchIds.slice(i, i + 90);
+    const { results } = await db
+      .prepare(`SELECT * FROM stream_lookup WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .bind(...chunk)
+      .all<StreamLookupRow>();
+    for (const r of results) out.set(r.launch_id, lookupState(r));
+  }
+  return out;
+}
+
+export async function setStreamLookupState(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO stream_lookup (launch_id, target_time, first_done) VALUES (?, ?, ?)
+       ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, first_done = excluded.first_done`,
+    )
+    .bind(launchId, s.targetTime, s.firstDone ? 1 : 0)
+    .run();
+}
+
+/**
+ * Live Launches still upcoming and in the window: the ones whose Streams we may look up. One
+ * missing from the last sweep waits for its own lookup, which settles what became of it.
+ */
+export async function streamLookupCandidates(db: D1Database): Promise<LookupCandidate[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT sl.*, l.source_id FROM stream_lookup sl
+       JOIN launch l ON l.id = sl.launch_id JOIN launch_poll_state s ON s.launch_id = l.id
+       WHERE s.upcoming = 1 AND s.in_window = 1 AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
+       ORDER BY l.target_time, l.id`,
+    )
+    .all<StreamLookupRow & { source_id: string }>();
+  return results.map((r) => ({ launchId: r.launch_id, sourceId: r.source_id, state: lookupState(r) }));
 }
