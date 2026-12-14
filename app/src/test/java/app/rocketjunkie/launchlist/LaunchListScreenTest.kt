@@ -1,0 +1,228 @@
+package app.rocketjunkie.launchlist
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.time.Instant
+
+/** Seam: what the user sees on the list screen, driven by fixtures. Expected strings are literals. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h5000dp") // tall enough that every row of the fixture list is on screen
+class LaunchListScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val moment = Moment(NOW, elapsedMillis = 5_000)
+
+    private fun loaded(
+        fixture: String = "launches-synthetic.json",
+        offline: Boolean = false,
+        refreshFailed: Boolean = false,
+        fetchedAt: Long = 5_000,
+    ): LaunchListState.Loaded {
+        val parsed = parsedFixture(fixture)
+        return LaunchListState.Loaded(
+            launches = parsed.launches,
+            freshness = DataFreshness(parsed.dataAsOf, parsed.serverTime, fetchedAt, NOW),
+            offline = offline,
+            refreshFailed = refreshFailed,
+        )
+    }
+
+    private fun show(
+        state: LaunchListState,
+        moment: Moment = this.moment,
+        settings: LaunchListSettings = LaunchListSettings(),
+        onOpen: (String) -> Unit = {},
+        onRefresh: () -> Unit = {},
+    ) = composeRule.setContent {
+        LaunchListScreen(state, refreshing = false, moment = moment, settings = settings, onRefresh = onRefresh, onOpen = onOpen)
+    }
+
+    /** The texts of one row, merged as a user would read them. */
+    private fun rowTexts(id: String): List<String> =
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + id).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun assertNoCountdown(id: String) {
+        val texts = rowTexts(id)
+        assertEquals("row $id: $texts", emptyList<String>(), texts.filter { it.startsWith("T-") })
+    }
+
+    private fun text(s: String) = composeRule.onAllNodes(hasText(s, substring = true)).onFirst()
+
+    @Test
+    fun showsTheThreeGroupsInOrder() {
+        show(loaded())
+        for (header in listOf("Next up", "Date TBD", "Recent")) text(header).assertIsDisplayed()
+        // "Date TBD" also appears as a header only once: the Month row says "NET March 2027".
+        text("NET March 2027").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowShowsNameRocketPadStatusAndACountdown() {
+        show(loaded())
+        text("Hour precision, Go").assertIsDisplayed()
+        text("Falcon 9 Block 5 · Space Launch Complex 40").assertIsDisplayed()
+        text("Go for Launch").assertIsDisplayed()
+        text("T-03:00:00").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTimeTbdRowShowsTheUtcDateAndNoCountdown() {
+        show(loaded())
+        text("Dec 20, 2026 · time TBD").assertIsDisplayed()
+        for (id in listOf("3", "4", "5", "6", "7")) assertNoCountdown(id)
+    }
+
+    @Test
+    fun aHeldRowShowsOnHoldAndNoCountdown() {
+        show(loaded())
+        text("On hold").assertIsDisplayed()
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "2").assertIsDisplayed()
+        assertNoCountdown("2")
+    }
+
+    @Test
+    fun anUnknownStatusIsShownAsGiven() {
+        show(loaded())
+        text("Payload Spinning Up").assertIsDisplayed()
+    }
+
+    @Test
+    fun overdueAndAwaitingUpdateReplaceANegativeCountdown() {
+        // The phone's clock is 45 minutes ahead of the data: launch 16 (12:30) has passed.
+        show(loaded(), moment = Moment(NOW.plus(Duration.ofMinutes(45)), elapsedMillis = 5_000))
+        text("Awaiting update").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Overdue")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("T--", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun recentRowsShowTheirOutcome() {
+        show(loaded())
+        text("Launch Successful").assertIsDisplayed()
+        text("Launch Failure").assertIsDisplayed()
+        text("Scrubbed").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsHowOldTheDataIs() {
+        show(loaded())
+        text("Updated 12 min ago").assertIsDisplayed()
+    }
+
+    @Test
+    fun theStaleWarningAppearsAboveTheThresholdAndNotBelow() {
+        show(loaded(), settings = LaunchListSettings(staleAfter = Duration.ofMinutes(10)))
+        text("This data may be out of date").assertIsDisplayed()
+    }
+
+    @Test
+    fun noStaleWarningBelowTheThreshold() {
+        show(loaded())
+        composeRule.onAllNodes(hasText("This data may be out of date")).assertCountEquals(0)
+    }
+
+    @Test
+    fun theAgeKeepsGrowingAsTimeElapses() {
+        show(loaded(), moment = Moment(NOW, elapsedMillis = 5_000 + 20 * 60_000))
+        text("Updated 32 min ago").assertIsDisplayed()
+        text("This data may be out of date").assertIsDisplayed()
+    }
+
+    @Test
+    fun beforeTheFirstPollItWaitsAndIsNotAnError() {
+        show(loaded("launches-before-first-poll.json"))
+        composeRule.onAllNodes(hasText("Waiting for first update")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("Couldn't", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun anEmptyListSaysSo() {
+        show(loaded("launches-empty.json"))
+        text("No upcoming launches").assertIsDisplayed()
+        text("Updated").assertIsDisplayed()
+    }
+
+    @Test
+    fun loadingHasItsOwnState() {
+        show(LaunchListState.Loading)
+        text("Loading launches…").assertIsDisplayed()
+    }
+
+    @Test
+    fun noCacheAndNoConnectionIsTheOfflineState() {
+        show(LaunchListState.Failed(offline = true))
+        text("You're offline").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Couldn't load launches")).assertCountEquals(0)
+    }
+
+    @Test
+    fun anErrorIsDistinctFromOfflineAndOffersRetry() {
+        var retried = 0
+        show(LaunchListState.Failed(offline = false), onRefresh = { retried++ })
+        text("Couldn't load launches").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("You're offline")).assertCountEquals(0)
+        composeRule.onNodeWithText("Retry").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun offlineWithACacheShowsTheListABannerAndTheAge() {
+        show(loaded(offline = true, refreshFailed = true))
+        text("Offline").assertIsDisplayed()
+        text("Couldn't refresh").assertIsDisplayed()
+        text("Hour precision, Go").assertIsDisplayed()
+        text("Updated 12 min ago").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingARowOpensItByItsId() {
+        var opened: String? = null
+        show(loaded(), onOpen = { opened = it })
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "6").performClick()
+        assertEquals("6", opened)
+    }
+
+    @Test
+    fun theCountdownTicksEachSecondAndKeepsTickingOffline() {
+        val wall = MutableClock(NOW)
+        val elapsed = MutableElapsed(5_000)
+        val environment = LaunchListEnvironment(
+            source = FakeSource(FetchResult.Unavailable(offline = true)),
+            cache = MemoryCache(),
+            settings = { LaunchListSettings() },
+            wallClock = wall,
+            elapsedRealtime = elapsed,
+        )
+        composeRule.setContent {
+            val now = rememberMoment(environment)
+            LaunchListScreen(loaded(offline = true, refreshFailed = true), false, now, LaunchListSettings(), {}, {})
+        }
+        composeRule.waitForIdle()
+        assertEquals(true, rowTexts("1").contains("T-03:00:00"))
+        // The phone's clock moves on one second (the source is unreachable the whole time).
+        wall.now = NOW.plusSeconds(1)
+        composeRule.waitUntil(5_000) { rowTexts("1").contains("T-02:59:59") }
+        wall.now = NOW.plusSeconds(61)
+        composeRule.waitUntil(5_000) { rowTexts("1").contains("T-02:58:59") }
+        text("Offline").assertIsDisplayed()
+    }
+
+    private fun Instant.plusSeconds(n: Long): Instant = plus(Duration.ofSeconds(n))
+}

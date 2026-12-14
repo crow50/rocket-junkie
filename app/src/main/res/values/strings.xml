@@ -1,8 +1,40 @@
 <resources>
     <string name="app_name">Rocket Junkie</string>
-    <string name="placeholder_subtitle">Scaffold build. Real features coming soon.</string>
     <!-- Visibility chip (issue #15): always labeled as an estimate, never a promise. -->
     <string name="visibility_likely">Visibility: Likely (estimate)</string>
     <string name="visibility_possible">Visibility: Possible (estimate)</string>
     <string name="visibility_unlikely">Visibility: Unlikely (estimate)</string>
+
+    <!-- Launch list (issue #11) -->
+    <string name="list_loading">Loading launches…</string>
+    <string name="list_offline_title">You\'re offline</string>
+    <string name="list_offline_body">No saved launches yet. Connect to the internet and try again.</string>
+    <string name="list_error_title">Couldn\'t load launches</string>
+    <string name="list_error_body">Something went wrong. Try again in a moment.</string>
+    <string name="list_retry">Retry</string>
+    <string name="list_empty">No upcoming launches</string>
+    <string name="list_waiting_first_update">Waiting for first update</string>
+    <string name="banner_offline">Offline</string>
+    <string name="banner_refresh_failed">Couldn\'t refresh</string>
+    <string name="banner_stale">This data may be out of date</string>
+    <string name="updated_just_now">Updated just now</string>
+    <string name="updated_minutes_ago">Updated %1$d min ago</string>
+    <string name="updated_hours_ago">Updated %1$d h ago</string>
+    <string name="updated_days_ago">Updated %1$d d ago</string>
+    <string name="group_next_up">Next up</string>
+    <string name="group_date_tbd">Date TBD</string>
+    <string name="group_recent">Recent</string>
+    <string name="chip_on_hold">On hold</string>
+    <string name="outcome_success">Success</string>
+    <string name="outcome_failure">Failure</string>
+    <string name="outcome_scrubbed">Scrubbed</string>
+    <string name="timing_overdue">Overdue</string>
+    <string name="timing_awaiting_update">Awaiting update</string>
+    <string name="timing_time_tbd">%1$s · time TBD</string>
+    <string name="timing_countdown">T-%1$s</string>
+    <string name="timing_date_tbd">Date TBD</string>
+    <string name="status_unknown">Unknown status</string>
+    <string name="launch_placeholder_title">Launch %1$s</string>
+    <string name="launch_placeholder_body">The launch page is coming soon.</string>
+    <string name="back">Back</string>
 </resources>
