@@ -6,11 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -144,5 +146,49 @@ class LaunchListScreenTest {
         show(now = dataAsOf.plusSeconds(59))
 
         composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
+    }
+
+    @Test
+    fun whileLoadingSaysSo() {
+        show(state = LaunchListState.Loading)
+
+        composeRule.onNodeWithText("Loading launches…").assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyListSaysThereAreNoUpcomingLaunches() {
+        show(state = LaunchListState.Loaded(LaunchList(dataAsOf, emptyList()), offline = false))
+
+        composeRule.onNodeWithText("No upcoming launches right now.").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated 5 min ago").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailureWithNothingSavedOffersARetry() {
+        var retries = 0
+        composeRule.setContent {
+            LaunchListScreen(LaunchListState.Failed(offline = false), dataAsOf, ZoneId.of("UTC"), Locale.US, onRetry = { retries++ })
+        }
+
+        composeRule.onNodeWithText("Couldn't load launches.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun offlineWithNothingSavedSaysSo() {
+        show(state = LaunchListState.Failed(offline = true))
+
+        composeRule.onNodeWithText("You're offline. Launches will appear once you're connected.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").assertIsDisplayed()
+    }
+
+    @Test
+    fun offlineShowsTheSavedLaunchesAndSaysTheyAreSaved() {
+        show(state = LaunchListState.Loaded(example, offline = true))
+
+        composeRule.onNodeWithText("You're offline. Showing saved launches.").assertIsDisplayed()
+        composeRule.onNodeWithText("Falcon 9 Block 5 | Starlink Group 12-1").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated 5 min ago").assertIsDisplayed()
     }
 }

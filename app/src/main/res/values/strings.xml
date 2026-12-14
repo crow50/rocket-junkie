@@ -13,4 +13,10 @@
     <string name="launch_list_updated_minutes">Updated %1$d min ago</string>
     <string name="launch_list_updated_hours">Updated %1$d h ago</string>
     <string name="launch_list_stale">This data may be out of date.</string>
+    <string name="launch_list_loading">Loading launches…</string>
+    <string name="launch_list_empty">No upcoming launches right now.</string>
+    <string name="launch_list_failed">Couldn\'t load launches.</string>
+    <string name="launch_list_offline_nothing_saved">You\'re offline. Launches will appear once you\'re connected.</string>
+    <string name="launch_list_offline_saved">You\'re offline. Showing saved launches.</string>
+    <string name="launch_list_retry">Retry</string>
 </resources>

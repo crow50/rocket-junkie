@@ -1,5 +1,6 @@
 package app.rocketjunkie.launches
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,12 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import java.time.Duration
@@ -29,10 +34,54 @@ import java.util.Locale
  */
 @Composable
 fun LaunchListScreen(state: LaunchListState, now: Instant, zone: ZoneId, locale: Locale, onRetry: () -> Unit) {
-    if (state !is LaunchListState.Loaded) return
+    when (state) {
+        LaunchListState.Loading -> Centered {
+            CircularProgressIndicator()
+            Text(stringResource(R.string.launch_list_loading), modifier = Modifier.padding(top = 16.dp))
+        }
+        is LaunchListState.Failed -> Centered {
+            Text(
+                text = stringResource(if (state.offline) R.string.launch_list_offline_nothing_saved else R.string.launch_list_failed),
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.launch_list_retry)) }
+        }
+        is LaunchListState.Loaded -> Launches(state, now, zone, locale)
+    }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
+}
+
+@Composable
+private fun Launches(state: LaunchListState.Loaded, now: Instant, zone: ZoneId, locale: Locale) {
     val (dateTbd, nextUp) = state.list.launches.partition { it.dateTbd }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        if (state.offline) {
+            item(key = "offline") {
+                Text(
+                    text = stringResource(R.string.launch_list_offline_saved),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         state.list.dataAsOf?.let { dataAsOf -> item(key = "freshness") { Freshness(dataAsOf, now) } }
+        if (state.list.launches.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    text = stringResource(R.string.launch_list_empty),
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
         group(R.string.launch_list_next_up, nextUp, now, zone, locale)
         group(R.string.launch_list_date_tbd, dateTbd, now, zone, locale)
     }
