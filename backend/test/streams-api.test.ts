@@ -253,3 +253,22 @@ describe("a Stream LL2 no longer lists", () => {
     expect(urls(await streams())).toEqual([A]);
   });
 });
+
+describe("live", () => {
+  it("is false whenever the Launch's webcast is not on, whatever LL2 last said of the Stream", async () => {
+    const record = { ...launch(T0 + 30 * HOUR, { webcastLive: true }), vid_urls: [vid(A, { live: true }), vid(B)] };
+    const ll2 = await looked(record);
+    expect((await streams()).map((s) => s.live)).toEqual([true, false]);
+
+    // A normal poll says the webcast is over; LL2's stream list still says A is live.
+    ll2.show(launch(T0 + 30 * HOUR));
+    ll2.showById({ ...record, webcast_live: false });
+    await ll2.tickAt(T0 + 2 * HOUR);
+    expect((await streams()).map((s) => s.live)).toEqual([false, false]);
+  });
+
+  it("puts the live Stream first among equals", async () => {
+    await looked({ ...launch(T0 + 30 * HOUR, { webcastLive: true }), vid_urls: [vid(A), vid(B, { live: true })] });
+    expect((await streams()).map((s) => [s.url, s.live])).toEqual([[B, true], [A, false]]);
+  });
+});

@@ -19,6 +19,7 @@ interface LaunchRow extends ProvenanceRow {
   agency_name: string | null;
   mission_name: string | null;
   mission_description: string | null;
+  webcast_live: number | null;
   pad_name: string | null;
   pad_latitude: number | null;
   pad_longitude: number | null;
@@ -122,7 +123,7 @@ const referenceJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provena
 const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.priority, i.language, i.live,
   i.start_time, i.end_time, i.hidden_reason`;
 
-function streamJson(r: StreamRow) {
+function streamJson(r: StreamRow, webcastLive: boolean) {
   return {
     id: String(r.id),
     url: r.url,
@@ -134,7 +135,8 @@ function streamJson(r: StreamRow) {
     playbackKind: playbackKind(r.url),
     hidden: r.hidden_reason !== null,
     hiddenReason: r.hidden_reason,
-    live: r.live === 1,
+    // LL2's per-Stream flag is only refreshed by a detailed lookup, so it counts only while on.
+    live: webcastLive && r.live === 1,
     startTime: r.start_time,
     endTime: r.end_time,
     provenance: provenance(r),
@@ -203,9 +205,9 @@ interface Related {
 }
 
 /** A Launch's Streams as listed: in ranked order. Priority only decides the order. */
-function ranked(rows: StreamRow[], ranking: StreamRanking) {
+function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean) {
   const rankable = rows.map((row) => {
-    const json = streamJson(row);
+    const json = streamJson(row, webcastLive);
     return { json, typeName: row.type_name, publisher: row.publisher, priority: row.priority, live: json.live, startTime: row.start_time };
   });
   return rankStreams(rankable, ranking).map((s) => s.json);
@@ -227,7 +229,7 @@ function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, r
     mission: r.mission_name,
     missionDescription: r.mission_description,
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
-    streams: ranked(streams.get(r.id) ?? [], ranking),
+    streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1),
     references: references.get(r.id) ?? [],
     scrub: scrubs.get(r.id) ?? null,
     previousLaunchId: idOrNull(links.previous.get(r.id)),
