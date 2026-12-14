@@ -4,8 +4,8 @@ A Cloudflare Worker with a D1 database, per
 [ADR-0002](../docs/adr/0002-single-poller-backend-phone-side-alerts.md). It is the only
 component that talks to Launch Library 2. Terms follow [`CONTEXT.md`](../CONTEXT.md).
 
-It serves the read API for upcoming Launches, and a scheduled poller keeps Launches and Pads
-current (see [Polling Launch Library 2](#polling-launch-library-2)):
+It serves the read API for upcoming Launches, and a scheduled poller keeps Launches, Pads and
+their Streams current (see [Polling Launch Library 2](#polling-launch-library-2)):
 
 | Route               | Response                                                        |
 | ------------------- | --------------------------------------------------------------- |
@@ -92,6 +92,7 @@ module writes; it checks attachment subjects and derivation sources, which the d
 | `launch_previous` | a Launch's link to its previous try, with its own entity |
 | `fact` | an inferred fact such as status `Scrubbed`, with optional `evidence` text; always Derived |
 | `launch_history` | earlier target time and status values only |
+| `stream_lookup` | poller bookkeeping, not provenance: which Stream lookups a Launch has had |
 
 Classes never change: a stronger match is a new record. Default reads exclude Unverified by class
 alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen, whether
@@ -110,10 +111,11 @@ whether anything is due. Most ticks make no call.
 | `schedule.ts` | Holds the cadence (hot, idle and sweep), the sliding 60-minute call budget and the priorities. These are pure functions of an injected clock. |
 | `client.ts` | Makes HTTP calls. Every call is checked against the budget and logged. It throws on 429 and 5xx and reads `Retry-After`. |
 | `shape.ts` | Validates the shape of an LL2 launch object. A malformed launch object is skipped and counted. |
-| `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. This issue adds the Launch-and-Pad normalizer; Streams, References and images will add their own. |
+| `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer: Launch-and-Pad, then Streams. References and images will add their own. |
+| `stream-lookups.ts` | Decides which detailed lookups for [Streams](#streams) are due. Pure functions of an injected clock. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
 | `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |
-| `poller.ts` | Runs one tick: the incremental poll first, then lookups by id, then the sweep. A lease in `poll_state` keeps ticks from overlapping. |
+| `poller.ts` | Runs one tick: the incremental poll, Stream lookups with a deadline, lookups of missing Launches, the sweep, then Stream lookups that can wait. A lease in `poll_state` keeps ticks from overlapping. |
 
 **What is kept.** A Launch is kept if its target time is inside the window and its precision is Month
 or finer. LL2's status (id, name, abbreviation) and its precision name are stored as given. A held
@@ -132,7 +134,32 @@ Paid. The normalizer loads a page's held Launches, Pads and poll state in a few 
 unchanged Launch costs no write. A new Launch costs about ten queries, though, so the first sweep of
 a full window needs the Paid plan's limit. On the Free plan it fails part-way through, and each
 retry keeps what the earlier attempts stored. This is not yet measured against real data
-(ADR-0005).
+(ADR-0005). A Stream lookup has the same limit: in tests, a tick with a first lookup issued about 32
+statements plus 12 for each new Stream, so two or more new Streams pass the Free plan's 50. The
+lookup then stays owed, and each retry costs another LL2 call.
+
+### Streams
+
+[Issue #7](https://github.com/crow50/rocket-junkie/issues/7) and
+[ADR-0006](../docs/adr/0006-stream-details-fetched-at-milestones.md). Regular polls stay at
+`normal`, which carries no stream list, so a Launch gets `detailed` lookups by id:
+
+| Lookup | When | Priority |
+| --- | --- | --- |
+| First | Once, when the target time is first known to the hour | Waits for spare budget |
+| Early and late | About 24 hours and 1 hour before liftoff, once for each target time. One already past when the target time is first seen or moves is not made. | Before sweeps |
+| Event | `webcast_live` turns true or false, or the Launch reaches an outcome | Before sweeps |
+
+One lookup settles everything due for its Launch. A throttled lookup is retried after backing off; a
+refused one (for example a 400) is dropped. A Scrubbed try gets no more lookups. "Spare budget" keeps
+free, where the budget allows, enough calls for a sweep and two deadline lookups. Lookups are not
+batched.
+
+Each distinct URL in a Launch's list is one Stream, attached with Asserted Provenance. Only a
+`detailed` response can **withdraw** one that is no longer listed: it is kept, and never served. A
+list in which no entry has an `http` or `https` URL is ignored. Images are not stored
+([#30](https://github.com/crow50/rocket-junkie/issues/30)). Playback kind, hiding and ranking are
+the pure rules in `src/streams.ts`; the [read API](../docs/api.md#stream-fields) describes them.
 
 ### Scrub inference
 
@@ -175,16 +202,23 @@ All settings are vars in `wrangler.jsonc`, except the API key.
 | `LL2_CURSOR_OVERLAP_MINUTES` | `5` | Subtracted from the last successful incremental poll's start time to form the changed-since cursor |
 | `LL2_SCRUB_LEAD_MINUTES` | `360` | Scrub inference, L: a try is under way from this long before its target time |
 | `LL2_SCRUB_MARGIN_MINUTES` | `360` | Scrub inference, M: a move is a scrub only if the new target is more than this beyond the stored window end |
+| `LL2_STREAM_EARLY_LOOKUP_MINUTES` | `1440` | Streams: how long before liftoff the early lookup is made |
+| `LL2_STREAM_LATE_LOOKUP_MINUTES` | `60` | Streams: how long before liftoff the late lookup is made |
+| `LL2_STREAM_TYPE_ORDER` | *(the eight LL2 types)* | Comma-separated LL2 type names, best first |
+| `LL2_STREAM_LAST_TYPES` | `Recap` | Types ranked last |
+| `LL2_STREAM_LAST_PUBLISHERS` | `The Space Devs` | Publishers ranked last, matched exactly |
+| `LL2_STREAM_PRIORITY` | `higher-first` | Which way LL2's priority runs: `higher-first` or `lower-first`. Unconfirmed until real captures. |
 | `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
 
-When the budget runs short, sweeps give way first, then lookups. Incremental polls slow down last.
-Incremental polls can use the whole budget, while sweeps and lookups only share what is left after
-reserving the incremental polls the current cadence needs.
+When the budget runs short, Stream lookups that can wait give way first, then sweeps, then the other
+lookups. Incremental polls slow down last. Incremental polls can use the whole budget, while sweeps
+and lookups only share what is left after reserving the incremental polls the current cadence needs.
 
 ### Owner's steps
 
 1. Choose the contact URL and set `CONTACT_URL` in `wrangler.jsonc`.
-2. Capture real LL2 responses and commit them as fixtures. The commands are in
+2. Capture real LL2 responses, including the `detailed` ones for Streams, and commit them as
+   fixtures. The commands and what to check are in
    [`test/fixtures/ll2/README.md`](test/fixtures/ll2/README.md). The tests currently use
    synthetic fixtures.
 3. After [#24](https://github.com/crow50/rocket-junkie/issues/24), set the API key with

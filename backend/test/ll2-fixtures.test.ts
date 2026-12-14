@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classifyPrecision } from "../src/ll2/precision";
-import { validateLaunch } from "../src/ll2/shape";
+import { streamList, validateLaunch } from "../src/ll2/shape";
+import { DEFAULT_RANKING } from "../src/streams";
 
 // Real responses the owner captured from LL2 (see test/fixtures/ll2/README.md). Until some are
 // committed these tests are skipped; once they are, they check our assumptions about LL2's shape.
@@ -31,6 +32,16 @@ describe.skipIf(Object.keys(captured).length === 0)("captured LL2 responses", ()
   it("contain launch objects that pass shape validation", () => {
     for (const [file, body] of Object.entries(captured)) {
       for (const launch of launchesIn(body)) expect(validateLaunch(launch), file).not.toBeNull();
+    }
+  });
+  it("use only stream type names the ranking knows", () => {
+    const known = [...DEFAULT_RANKING.typeOrder, ...DEFAULT_RANKING.lastTypes];
+    for (const [file, body] of Object.entries(captured)) {
+      for (const launch of launchesIn(body)) {
+        for (const { typeName } of streamList(launch as Record<string, unknown>) ?? []) {
+          if (typeName !== null) expect(known, `${file}: ${typeName}`).toContain(typeName);
+        }
+      }
     }
   });
   it("use only precision names we recognise", () => {

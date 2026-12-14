@@ -353,15 +353,47 @@ countdown. The names are kept in `backend/src/ll2/precision.ts`.
 
 ### Streams and References
 
-Each item is `{ "url", "title", "provenance" }`. `title` may be null. Items keep the order in which
-they were attached. The `provenance` is that of the attachment: how the item came to be attached to
-this Launch, which is what the "Why am I seeing this?" sheet explains. An item is left out when
-its attachment or the item itself is Unverified (ADR-0004).
+Each item has a `url`, a `title` (which may be null) and a `provenance`. The `provenance` is that of
+the attachment: how the item came to be attached to this Launch, which is what the "Why am I seeing
+this?" sheet explains. An item is left out when its attachment or the item itself is Unverified
+(ADR-0004). References keep the order in which they were attached.
 
-The poller does not ingest these yet, so the lists stay empty in production until the issues that
-fill them land: Streams in [#7](https://github.com/crow50/rocket-junkie/issues/7) and References in
-[#10](https://github.com/crow50/rocket-junkie/issues/10). This contract already covers them, so
-clients can be built against it now.
+The poller does not ingest References yet, so that list stays empty in production until
+[#10](https://github.com/crow50/rocket-junkie/issues/10) lands. This contract already covers them,
+so clients can be built against it now.
+
+#### Stream fields
+
+Streams come from LL2's stream list, which the poller reads at set moments (see the
+[backend README](../backend/README.md#streams)), so they can lag LL2. A Stream that LL2 stops
+listing is withdrawn and no longer appears here.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Our id for this Stream. Use it as an opaque string. |
+| `url` | string | As LL2 gives it. Always `http` or `https` for a Stream from LL2. |
+| `title` | string or null | As LL2 gives it. |
+| `publisher` | string or null | As LL2 gives it. |
+| `ll2Type` | object or null | LL2's own classification, `{ "id", "name" }`, for example `Official Webcast`. Show it as LL2's: we make no claim of our own that a Stream is official. Names not seen before pass through. |
+| `language` | string or null | LL2's name for the language. |
+| `playbackKind` | string | `youtube`: a video id can be read from the URL (`watch?v=`, `youtu.be/`, `/live/`, `/embed/`), so it can be embedded. `open_link`: open the URL. `direct` is reserved and not produced yet. |
+| `hidden` | boolean | Hide this Stream by default. |
+| `hiddenReason` | string or null | Why it is hidden, to show as is. Set for links to X (`x.com`, `twitter.com`). |
+| `live` | boolean | LL2 says this Stream is live. Always `false` when LL2 says the Launch's webcast is not on, and on a scrubbed try. |
+| `startTime`, `endTime` | string or null | As LL2 gives them, ISO 8601. |
+| `provenance` | object | See above. |
+
+#### Stream order
+
+The array is ranked, best first. Hidden Streams are ranked like the rest, so a client that shows
+only unhidden ones keeps the order.
+
+1. By LL2 type: Official Webcast, Official Re-stream, Unofficial Webcast, Unofficial Re-stream,
+   Technical Webcast, 24/7 Live Feed, Web Conference, Video, then any other or no type.
+2. Always last: type Recap, and publisher exactly `The Space Devs` (their post-launch summaries).
+3. Within a group: LL2's priority (higher first), then live first, then the earlier start time.
+
+The type order, the sort-last types and publishers, and the priority direction are backend settings.
 
 ### Scrubbed tries
 
