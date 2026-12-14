@@ -17,6 +17,7 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   backoffUntil: null,
   pendingLookups: 0,
   sweepPagesEstimate: 1,
+  urgentLookups: 0,
   spareLookups: 0,
   calls: [],
   ...over,
@@ -73,7 +74,7 @@ describe("planning a tick", () => {
   });
   it("does nothing while backing off", () => {
     const plan = planTick(input({ backoffUntil: T0 + MIN, lastSweepAt: null, pendingLookups: 3 }));
-    expect(plan).toEqual({ incremental: false, lookups: 0, sweep: false, spare: 0 });
+    expect(plan).toEqual({ incremental: false, urgent: 0, lookups: 0, sweep: false, spare: 0 });
   });
   it("runs pending lookups when budget allows", () => {
     expect(planTick(input({ pendingLookups: 4 })).lookups).toBe(4);
@@ -85,17 +86,19 @@ describe("planning a tick", () => {
   it("when budget is short, sweeps give way first, then lookups, then incremental polls", () => {
     const due = { lastSweepAt: T0 - 400 * MIN, pendingLookups: 2, hot: true, lastIncrementalAttemptAt: T0 - 10 * MIN };
     // Hot: 12 incremental polls an hour are reserved, so other calls share the remaining 3.
-    expect(planTick(input({ ...due, calls: calls(1, "lookup") }))).toEqual({ incremental: true, lookups: 2, sweep: false, spare: 0 });
-    expect(planTick(input({ ...due, calls: calls(2, "lookup") }))).toEqual({ incremental: true, lookups: 1, sweep: false, spare: 0 });
-    expect(planTick(input({ ...due, calls: calls(3, "lookup") }))).toEqual({ incremental: true, lookups: 0, sweep: false, spare: 0 });
+    expect(planTick(input({ ...due, calls: calls(1, "lookup") }))).toEqual({ incremental: true, urgent: 0, lookups: 2, sweep: false, spare: 0 });
+    expect(planTick(input({ ...due, calls: calls(2, "lookup") }))).toEqual({ incremental: true, urgent: 0, lookups: 1, sweep: false, spare: 0 });
+    expect(planTick(input({ ...due, calls: calls(3, "lookup") }))).toEqual({ incremental: true, urgent: 0, lookups: 0, sweep: false, spare: 0 });
     expect(planTick(input({ ...due, calls: [...calls(3, "lookup"), ...calls(11, "incremental")] }))).toEqual({
       incremental: true,
+      urgent: 0,
       lookups: 0,
       sweep: false,
       spare: 0,
     });
     expect(planTick(input({ ...due, calls: [...calls(3, "lookup"), ...calls(12, "incremental")] }))).toEqual({
       incremental: false,
+      urgent: 0,
       lookups: 0,
       sweep: false,
       spare: 0,
@@ -103,7 +106,7 @@ describe("planning a tick", () => {
   });
   it("sweeps when there is room after lookups", () => {
     const plan = planTick(input({ lastSweepAt: T0 - 400 * MIN, pendingLookups: 2 }));
-    expect(plan).toEqual({ incremental: true, lookups: 2, sweep: true, spare: 0 });
+    expect(plan).toEqual({ incremental: true, urgent: 0, lookups: 2, sweep: true, spare: 0 });
   });
 });
 

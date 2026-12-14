@@ -48,6 +48,9 @@ export interface Settings {
   scrubLeadMinutes: number;
   /** Scrub inference (#6), M: a move is a scrub only if it lands this far beyond the window end. */
   scrubMarginMinutes: number;
+  /** Streams (#7): how long before liftoff each of the two milestone lookups is made. */
+  streamEarlyLookupMinutes: number;
+  streamLateLookupMinutes: number;
   appName: string;
   appVersion: string;
   contactUrl: string;
@@ -116,6 +119,8 @@ export function parseSettings(env: Env): Settings {
     cursorOverlapMinutes: positive(env, "LL2_CURSOR_OVERLAP_MINUTES", 5),
     scrubLeadMinutes: positive(env, "LL2_SCRUB_LEAD_MINUTES", 360),
     scrubMarginMinutes: positive(env, "LL2_SCRUB_MARGIN_MINUTES", 360),
+    streamEarlyLookupMinutes: positive(env, "LL2_STREAM_EARLY_LOOKUP_MINUTES", 1440),
+    streamLateLookupMinutes: positive(env, "LL2_STREAM_LATE_LOOKUP_MINUTES", 60),
     appName: text(env, "APP_NAME"),
     appVersion: text(env, "VERSION", "dev"),
     contactUrl: text(env, "CONTACT_URL"),

@@ -2,7 +2,7 @@
 // Launch's in/outside-window and upcoming state. Not provenance: nothing here is asserted by a source.
 
 import type { CallKind, CallRecord, HeldLaunch } from "./schedule";
-import type { LookupCandidate, StreamLookupState } from "./stream-lookups";
+import type { LookupCandidate, Milestone, StreamLookupState } from "./stream-lookups";
 
 export interface PollState {
   /** Start of the last successful incremental poll (or sweep); the cursor is this minus the overlap. */
@@ -199,11 +199,18 @@ export async function countPendingLookups(db: D1Database): Promise<number> {
 interface StreamLookupRow {
   launch_id: number;
   target_time: string | null;
+  target_since: string | null;
   first_done: number;
+  done: string | null;
 }
+// The milestones already looked up for the current target time, comma-separated.
+const LOOKUP_COLUMNS = `sl.*, (SELECT group_concat(m.milestone) FROM stream_milestone m
+  WHERE m.launch_id = sl.launch_id AND m.target_time = sl.target_time) AS done`;
 const lookupState = (r: StreamLookupRow): StreamLookupState => ({
   targetTime: r.target_time,
+  targetSince: r.target_since,
   firstDone: r.first_done === 1,
+  done: (r.done?.split(",") ?? []) as Milestone[],
 });
 
 /** The Stream lookup state of each of the given Launches that has one. */
@@ -212,7 +219,7 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
   for (let i = 0; i < launchIds.length; i += 90) {
     const chunk = launchIds.slice(i, i + 90);
     const { results } = await db
-      .prepare(`SELECT * FROM stream_lookup WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT ${LOOKUP_COLUMNS} FROM stream_lookup sl WHERE sl.launch_id IN (${chunk.map(() => "?").join(", ")})`)
       .bind(...chunk)
       .all<StreamLookupRow>();
     for (const r of results) out.set(r.launch_id, lookupState(r));
@@ -220,14 +227,30 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
   return out;
 }
 
-export async function setStreamLookupState(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
+/** Record the target time a poll showed. */
+export async function setStreamTarget(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO stream_lookup (launch_id, target_time, first_done) VALUES (?, ?, ?)
-       ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, first_done = excluded.first_done`,
+      `INSERT INTO stream_lookup (launch_id, target_time, target_since) VALUES (?, ?, ?)
+       ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, target_since = excluded.target_since`,
     )
-    .bind(launchId, s.targetTime, s.firstDone ? 1 : 0)
+    .bind(launchId, s.targetTime, s.targetSince)
     .run();
+}
+
+/**
+ * A lookup happened. It settles the first lookup and the milestones that were due, for the target
+ * time they were due for: the response itself may have shown the target move.
+ */
+export async function markLookupDone(db: D1Database, launchId: number, targetTime: string | null, milestones: Milestone[]): Promise<void> {
+  await db.batch([
+    db.prepare("UPDATE stream_lookup SET first_done = 1 WHERE launch_id = ?").bind(launchId),
+    ...milestones.map((m) =>
+      db
+        .prepare("INSERT OR IGNORE INTO stream_milestone (launch_id, target_time, milestone) VALUES (?, ?, ?)")
+        .bind(launchId, targetTime, m),
+    ),
+  ]);
 }
 
 /**
@@ -237,7 +260,7 @@ export async function setStreamLookupState(db: D1Database, launchId: number, s: 
 export async function streamLookupCandidates(db: D1Database): Promise<LookupCandidate[]> {
   const { results } = await db
     .prepare(
-      `SELECT sl.*, l.source_id FROM stream_lookup sl
+      `SELECT ${LOOKUP_COLUMNS}, l.source_id FROM stream_lookup sl
        JOIN launch l ON l.id = sl.launch_id JOIN launch_poll_state s ON s.launch_id = l.id
        WHERE s.upcoming = 1 AND s.in_window = 1 AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
        ORDER BY l.target_time, l.id`,

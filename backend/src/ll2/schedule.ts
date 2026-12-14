@@ -100,12 +100,15 @@ export interface PlanInput {
   pendingLookups: number;
   /** Pages the last complete sweep took; a sweep starts only if that many calls fit. */
   sweepPagesEstimate: number;
+  /** Lookups with a deadline (#7): ahead of lookups of missing Launches and of sweeps. */
+  urgentLookups: number;
   /** Lookups that wait for budget nothing else wants (#7). */
   spareLookups: number;
   calls: CallRecord[];
 }
 export interface Plan {
   incremental: boolean;
+  urgent: number;
   lookups: number;
   sweep: boolean;
   spare: number;
@@ -119,10 +122,13 @@ export function budgetFor(input: Pick<PlanInput, "settings" | "hot" | "calls">):
 /** Calls a spare lookup leaves free, beyond a sweep's pages, for lookups that have a deadline. */
 const SPARE_HEADROOM = 2;
 
-/** What is due on this tick and fits the budget, in priority order: incremental, lookups, sweep, spare. */
+/**
+ * What is due on this tick and fits the budget, in priority order: incremental, urgent lookups,
+ * lookups of missing Launches, sweep, spare lookups.
+ */
 export function planTick(input: PlanInput): Plan {
   const { now, settings } = input;
-  const none: Plan = { incremental: false, lookups: 0, sweep: false, spare: 0 };
+  const none: Plan = { incremental: false, urgent: 0, lookups: 0, sweep: false, spare: 0 };
   if (input.backoffUntil !== null && now < input.backoffUntil) return none;
 
   const budget = budgetFor(input);
@@ -137,6 +143,8 @@ export function planTick(input: PlanInput): Plan {
     plan.incremental = true;
     budget.record("incremental", now);
   }
+  plan.urgent = Math.min(input.urgentLookups, budget.available("lookup", now));
+  for (let i = 0; i < plan.urgent; i++) budget.record("lookup", now);
   plan.lookups = Math.min(input.pendingLookups, budget.available("lookup", now));
   for (let i = 0; i < plan.lookups; i++) budget.record("lookup", now);
   const sweepPages = Math.max(1, input.sweepPagesEstimate);
