@@ -123,6 +123,7 @@ describe("an inferred scrub forks the next try (synthetic sequence)", () => {
       method: "target-time-moved",
       retrievedAt: "2026-12-05T07:30:00.000Z",
       sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${SOURCE}/`,
+      sourceField: null,
       derivedFrom: [first.entityId],
     });
     expect(scrub.item.evidence).toBe(

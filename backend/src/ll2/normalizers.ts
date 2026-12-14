@@ -26,10 +26,11 @@ import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
-import type { Ll2Launch } from "./shape";
+import { SOURCE_NAME, type Ll2Launch } from "./shape";
+import { references } from "./references";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
-export const SOURCE_NAME = "Launch Library 2";
+export { SOURCE_NAME };
 export type PollOrigin = "incremental" | "sweep" | "lookup";
 
 /** Counts of what a poll skipped or did, for the log. */
@@ -250,4 +251,4 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, references];

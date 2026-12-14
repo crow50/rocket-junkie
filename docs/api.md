@@ -95,14 +95,16 @@ countdown, using the flags below.
             },
             "method": "channel+window+mission",
             "retrievedAt": "2026-12-11T02:30:00.000Z",
-            "sourceUrl": null
+            "sourceUrl": null,
+            "field": null
           }
         }
       ],
       "references": [
         {
-          "url": "https://www.spacex.com/launches/",
-          "title": "SpaceX launches",
+          "url": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_40",
+          "title": "Space Launch Complex 40",
+          "kind": "wikipedia",
           "provenance": {
             "class": "Asserted",
             "agent": {
@@ -110,9 +112,27 @@ countdown, using the flags below.
               "name": "Launch Library 2",
               "version": null
             },
-            "method": "info_urls",
+            "method": "ll2-sweep",
             "retrievedAt": "2026-12-10T12:00:00.000Z",
-            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+            "field": "pad.wiki_url"
+          }
+        },
+        {
+          "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+          "title": "Space Launch Complex 40",
+          "kind": "map",
+          "provenance": {
+            "class": "Asserted",
+            "agent": {
+              "kind": "source",
+              "name": "Launch Library 2",
+              "version": null
+            },
+            "method": "ll2-sweep",
+            "retrievedAt": "2026-12-10T12:00:00.000Z",
+            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+            "field": "pad.map_url"
           }
         }
       ],
@@ -128,7 +148,8 @@ countdown, using the flags below.
         },
         "method": "ll2-sweep",
         "retrievedAt": "2026-12-10T12:00:00.000Z",
-        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+        "field": null
       }
     },
     {
@@ -165,7 +186,8 @@ countdown, using the flags below.
         },
         "method": "ll2-sweep",
         "retrievedAt": "2026-12-10T12:00:00.000Z",
-        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000002/"
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000002/",
+        "field": null
       }
     },
     {
@@ -202,7 +224,8 @@ countdown, using the flags below.
         },
         "method": "ll2-sweep",
         "retrievedAt": "2026-12-10T12:00:00.000Z",
-        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000008/"
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000008/",
+        "field": null
       }
     }
   ]
@@ -253,14 +276,16 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
           },
           "method": "channel+window+mission",
           "retrievedAt": "2026-12-11T02:30:00.000Z",
-          "sourceUrl": null
+          "sourceUrl": null,
+          "field": null
         }
       }
     ],
     "references": [
       {
-        "url": "https://www.spacex.com/launches/",
-        "title": "SpaceX launches",
+        "url": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_40",
+        "title": "Space Launch Complex 40",
+        "kind": "wikipedia",
         "provenance": {
           "class": "Asserted",
           "agent": {
@@ -268,9 +293,27 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
             "name": "Launch Library 2",
             "version": null
           },
-          "method": "info_urls",
+          "method": "ll2-sweep",
           "retrievedAt": "2026-12-10T12:00:00.000Z",
-          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+          "field": "pad.wiki_url"
+        }
+      },
+      {
+        "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+        "title": "Space Launch Complex 40",
+        "kind": "map",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-10T12:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+          "field": "pad.map_url"
         }
       }
     ],
@@ -286,7 +329,8 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
       },
       "method": "ll2-sweep",
       "retrievedAt": "2026-12-10T12:00:00.000Z",
-      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+      "field": null
     }
   }
 }
@@ -333,15 +377,42 @@ countdown. The names are kept in `backend/src/ll2/precision.ts`.
 
 ### Streams and References
 
-Each item is `{ "url", "title", "provenance" }`. `title` may be null. Items keep the order in which
-they were attached. The `provenance` is that of the attachment: how the item came to be attached to
-this Launch, which is what the "Why am I seeing this?" sheet explains. An item is left out when
-its attachment or the item itself is Unverified (ADR-0004).
+A Stream is `{ "url", "title", "provenance" }`; a Reference is `{ "url", "title", "kind",
+"provenance" }`. `title` may be null. Items keep the order in which they were attached. The
+`provenance` is that of the attachment: how the item came to be attached to this Launch, which is
+what the "Why am I seeing this?" sheet explains. An item is left out when its attachment or the item
+itself is Unverified (ADR-0004).
 
-The poller does not ingest these yet, so the lists stay empty in production until the issues that
-fill them land: Streams in [#7](https://github.com/crow50/rocket-junkie/issues/7) and References in
-[#10](https://github.com/crow50/rocket-junkie/issues/10). This contract already covers them, so
+The poller does not ingest Streams yet, so that list stays empty in production until
+[#7](https://github.com/crow50/rocket-junkie/issues/7) lands. This contract already covers them, so
 clients can be built against it now.
+
+#### References from LL2
+
+The poller attaches the links LL2 asserts about a Launch and what it involves ([#10](https://github.com/crow50/rocket-junkie/issues/10)).
+Each is Asserted by `Launch Library 2`, and its `provenance.field` names the LL2 field it came from:
+
+| `provenance.field` | `kind` | `title` |
+| --- | --- | --- |
+| `info_urls` | `wikipedia` for a `wikipedia.org` page, otherwise `official` | LL2's title for the link |
+| `rocket.configuration.info_url`, `rocket.configuration.wiki_url` | `official`, `wikipedia` | The rocket's name |
+| `pad.wiki_url`, `pad.map_url` | `wikipedia`, `map` | The Pad's name |
+| `launch_service_provider.info_url`, `launch_service_provider.wiki_url` | `official`, `wikipedia` | The agency's name |
+| `program.info_url`, `program.wiki_url` | `official`, `wikipedia` | The program's name |
+
+They are listed in that order. A page asserted more than once (the same URL up to a trailing slash
+or fragment) is listed once, with the first field that asserted it. Social media links and anything
+that is not an `http` or `https` address are never ingested. LL2 gives no Wikipedia article for the
+mission itself.
+
+`kind` may be `null` for a Reference from elsewhere. A client should show an unknown `kind` as a
+plain link.
+
+At the `normal` detail level the poller uses, LL2 carries only the pad and program links. The
+Launch's `info_urls` and the rocket's and agency's links arrive with `detailed` responses
+([ADR-0006](adr/0006-stream-details-fetched-at-milestones.md)), so until the detailed lookups of #7
+run, most Launches list only their pad's and program's References. A link that LL2 later stops
+listing stays attached (ADR-0004).
 
 ### Scrubbed tries
 
@@ -367,7 +438,8 @@ through `GET /launches/:id`.
     "agent": { "kind": "rule", "name": "scrub-inference", "version": "1" },
     "method": "target-time-moved",
     "retrievedAt": "2026-12-05T07:30:00.000Z",
-    "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+    "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+    "field": null
   }
 }
 ```
@@ -388,12 +460,14 @@ response that showed the move.
 | `method` | string | How it was obtained: for a Launch, the poll that last changed it (`ll2-sweep`, `ll2-incremental` or `ll2-lookup`); for an attachment, how it was attached. |
 | `retrievedAt` | string | When, ISO 8601 UTC. For a Launch: when the poll that last changed it received LL2's response. |
 | `sourceUrl` | string or null | The source's page or API URL for it, if there is one. |
+| `field` | string or null | The source's own field it came from, such as `pad.wiki_url`, when it is one field of a larger record; otherwise `null`. |
 
 ## How the examples are made
 
 The examples above come from the hand-built LL2 fixtures in
 [`backend/test/fixtures/ll2/`](../backend/test/fixtures/ll2/). Launches 1, 2 and 8 of
-`upcoming-normal.json` are polled at `2026-12-10T12:00:00Z`, and Launch 1 gets one Derived Stream
-and one Asserted Reference.
+`upcoming-normal.json` are polled at `2026-12-10T12:00:00Z`. Launch 1's pad is given a
+`wiki_url` and a `map_url`, which the poller ingests as two References, and Launch 1 gets one
+Derived Stream.
 `backend/test/api-contract.test.ts` makes the same requests and fails if a response differs from
 the example in this file. So if the contract changes, this document must change with it.

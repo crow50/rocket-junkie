@@ -18,6 +18,8 @@ use a clock of `2026-12-10T12:00:00Z`, so the 90-day window ends `2027-03-10T12:
 | `lookup-ended.json` | A lookup by id: Launch 3 has ended (Launch Successful, past its target time). |
 | `lookup-outside-window.json` | A lookup by id: Launch 4 has moved beyond the window. |
 | `lookup-not-found.json` | A lookup by id: Launch 9 is gone (LL2 answers 404). |
+| `references-spacex-detailed.json` | References (#10): Launch 40, a SpaceX Launch in the `detailed` shape with every field References come from: `info_urls` (with an X post and a repeated page), the rocket's and agency's links, the pad's Wikipedia page and map, and a program. The rocket's `wiki_url` repeats a page in `info_urls` with a trailing slash. |
+| `references-other-normal.json` | References (#10): Launch 41, a Rocket Lab Launch in the `normal` shape, where only the pad carries links. |
 
 Scrub inference (#6) uses synthetic *sequences* rather than files: `test/scrub-poller.test.ts` and
 the "Scrubbed tries" tests in `test/read-api.test.ts` take Launch 1 of `upcoming-normal.json` and

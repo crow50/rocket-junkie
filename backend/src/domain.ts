@@ -11,6 +11,8 @@ interface ActivityInput {
   method: string;
   retrievedAt: string;
   sourceUrl?: string;
+  /** The source's own field this came from (such as "pad.wiki_url"), when it is one field of a larger record. */
+  sourceField?: string;
 }
 export interface AssertedInput extends ActivityInput {
   class: "Asserted";
@@ -35,6 +37,7 @@ export interface Provenance {
   retrievedAt: string;
   method: string;
   sourceUrl: string | null;
+  sourceField: string | null;
   derivedFrom: number[];
 }
 
@@ -100,10 +103,14 @@ export interface Stream {
   url: string;
   title: string | null;
 }
+/** What a Reference links to: an official page, a Wikipedia article, or a map (of a Pad). */
+export type ReferenceKind = "official" | "wikipedia" | "map";
 export interface Reference {
   id: number;
   url: string;
   title: string | null;
+  /** Null when the source did not say. */
+  kind: ReferenceKind | null;
 }
 export interface Fact {
   id: number;
@@ -119,7 +126,7 @@ export type NewItem =
   | NewLaunch
   | { type: "pad"; name: string; latitude?: number | null; longitude?: number | null; sourceId?: string | null }
   | { type: "stream"; url: string; title?: string | null }
-  | { type: "reference"; url: string; title?: string | null };
+  | { type: "reference"; url: string; title?: string | null; kind?: ReferenceKind | null };
 
 type ItemMap = { launch: Launch; pad: Pad; stream: Stream; reference: Reference };
 export type ItemType = keyof ItemMap;
@@ -189,9 +196,9 @@ async function writeActivity(db: D1Database, prov: ProvenanceInput): Promise<num
     .first<{ id: number }>();
   const activity = await db
     .prepare(
-      "INSERT INTO prov_activity (agent_id, method, retrieved_at, source_url) VALUES (?, ?, ?, ?) RETURNING id",
+      "INSERT INTO prov_activity (agent_id, method, retrieved_at, source_url, source_field) VALUES (?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(agent!.id, prov.method, prov.retrievedAt, prov.sourceUrl ?? null)
+    .bind(agent!.id, prov.method, prov.retrievedAt, prov.sourceUrl ?? null, prov.sourceField ?? null)
     .first<{ id: number }>();
   return activity!.id;
 }
@@ -205,11 +212,13 @@ interface ProvRow {
   p_retrieved_at: string;
   p_method: string;
   p_source_url: string | null;
+  p_source_field: string | null;
 }
 const PROV_COLUMNS = `
   e.id AS p_entity_id, e.class AS p_class,
   ag.kind AS p_agent_kind, ag.name AS p_agent_name, ag.version AS p_agent_version,
-  ac.retrieved_at AS p_retrieved_at, ac.method AS p_method, ac.source_url AS p_source_url`;
+  ac.retrieved_at AS p_retrieved_at, ac.method AS p_method, ac.source_url AS p_source_url,
+  ac.source_field AS p_source_field`;
 const PROV_JOINS = `
   JOIN prov_entity e ON e.id = X.entity_id
   JOIN prov_activity ac ON ac.id = e.activity_id
@@ -223,6 +232,7 @@ async function toProvenance(db: D1Database, r: ProvRow): Promise<Provenance> {
     retrievedAt: r.p_retrieved_at,
     method: r.p_method,
     sourceUrl: r.p_source_url,
+    sourceField: r.p_source_field,
     derivedFrom: await derivedFrom(db, r.p_entity_id),
   };
 }
@@ -275,10 +285,15 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
         .first();
       break;
     case "stream":
+      row = await db
+        .prepare("INSERT INTO stream (entity_id, url, title) VALUES (?, ?, ?) RETURNING id")
+        .bind(entityId, item.url, item.title ?? null)
+        .first();
+      break;
     case "reference":
       row = await db
-        .prepare(`INSERT INTO ${item.type} (entity_id, url, title) VALUES (?, ?, ?) RETURNING id`)
-        .bind(entityId, item.url, item.title ?? null)
+        .prepare("INSERT INTO reference (entity_id, url, title, kind) VALUES (?, ?, ?, ?) RETURNING id")
+        .bind(entityId, item.url, item.title ?? null, item.kind ?? null)
         .first();
       break;
   }
@@ -461,7 +476,7 @@ const ITEM_SQL: Record<ItemType, string> = {
     .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
   stream: "t.id, t.url, t.title",
-  reference: "t.id, t.url, t.title",
+  reference: "t.id, t.url, t.title, t.kind",
 };
 
 type Row = Record<string, unknown> & ProvRow;
@@ -475,6 +490,8 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
       ) as unknown as ItemMap[K];
     case "pad":
       return { id, name: r.name, latitude: r.latitude, longitude: r.longitude, sourceId: r.source_id } as ItemMap[K];
+    case "reference":
+      return { id, url: r.url, title: r.title, kind: r.kind ?? null } as ItemMap[K];
     default:
       return { id, url: r.url, title: r.title } as ItemMap[K];
   }
@@ -611,6 +628,24 @@ export interface StoredAttachment {
   item: { type: "stream" | "reference"; id: number; item: Stream | Reference };
   provenance: Provenance;
   entityId: number;
+}
+
+/** The URLs of the References attached to each of `launchIds` (any class), for skipping repeats. */
+export async function attachedReferenceUrls(db: D1Database, launchIds: number[]): Promise<Map<number, string[]>> {
+  const out = new Map<number, string[]>();
+  for (let i = 0; i < launchIds.length; i += 90) {
+    const chunk = launchIds.slice(i, i + 90);
+    const { results } = await db
+      .prepare(
+        `SELECT a.subject_id, r.url FROM attachment a JOIN reference r ON r.id = a.item_id
+         WHERE a.subject_type = 'launch' AND a.item_type = 'reference'
+           AND a.subject_id IN (${chunk.map(() => "?").join(", ")})`,
+      )
+      .bind(...chunk)
+      .all<{ subject_id: number; url: string }>();
+    for (const r of results) out.set(r.subject_id, [...(out.get(r.subject_id) ?? []), r.url]);
+  }
+  return out;
 }
 
 /** Attachments of a subject. Hidden when the attachment or its item is Unverified, unless requested. */

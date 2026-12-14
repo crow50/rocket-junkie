@@ -1,6 +1,9 @@
 // The parts of a Launch Library 2 launch object (2.3.0, `normal` level) that normalizers rely on.
 // A launch object that fails this check is skipped and counted; the rest of the poll proceeds.
 
+/** The source name LL2 assertions are recorded under. */
+export const SOURCE_NAME = "Launch Library 2";
+
 export interface Ll2Named {
   id: string;
   name: string;

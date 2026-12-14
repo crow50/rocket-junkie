@@ -45,10 +45,12 @@ interface ProvenanceRow {
   p_method: string;
   p_retrieved_at: string;
   p_source_url: string | null;
+  p_source_field: string | null;
 }
 const PROVENANCE_COLUMNS = (entity: string) => `
   ${entity}.class AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name, ag.version AS p_agent_version,
-  ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url`;
+  ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url,
+  ac.source_field AS p_source_field`;
 const PROVENANCE_JOINS = (entity: string) => `
   JOIN prov_activity ac ON ac.id = ${entity}.activity_id
   JOIN prov_agent ag ON ag.id = ac.agent_id`;
@@ -61,6 +63,7 @@ function provenance(r: ProvenanceRow) {
     method: r.p_method,
     retrievedAt: r.p_retrieved_at,
     sourceUrl: r.p_source_url,
+    field: r.p_source_field,
   };
 }
 
@@ -68,6 +71,7 @@ interface AttachedRow extends ProvenanceRow {
   launch_id: number;
   url: string;
   title: string | null;
+  kind?: string | null;
 }
 
 type Attached = Map<number, ReturnType<typeof attachedJson>[]>;
@@ -80,7 +84,7 @@ type Attached = Map<number, ReturnType<typeof attachedJson>[]>;
 async function attached(db: D1Database, type: "stream" | "reference", scope: Scope): Promise<Attached> {
   const { results } = await db
     .prepare(
-      `SELECT a.subject_id AS launch_id, i.url, i.title, ${PROVENANCE_COLUMNS("e")}
+      `SELECT a.subject_id AS launch_id, i.url, i.title${type === "reference" ? ", i.kind" : ""}, ${PROVENANCE_COLUMNS("e")}
        FROM attachment a
        JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
        JOIN ${type} i ON i.id = a.item_id
@@ -97,7 +101,8 @@ async function attached(db: D1Database, type: "stream" | "reference", scope: Sco
 }
 
 function attachedJson(r: AttachedRow) {
-  return { url: r.url, title: r.title, provenance: provenance(r) };
+  const kind = r.kind === undefined ? {} : { kind: r.kind };
+  return { url: r.url, title: r.title, ...kind, provenance: provenance(r) };
 }
 
 interface ScrubRow extends ProvenanceRow {
