@@ -36,3 +36,13 @@ export function playbackKind(url: string): PlaybackKind {
   const parsed = parse(url);
   return parsed && youtubeVideoId(parsed) ? "youtube" : "open_link";
 }
+
+const X_DOMAINS = ["x.com", "twitter.com"];
+const HIDDEN_X = "Links to X (x.com, twitter.com) are hidden by default";
+
+/** Why a Stream is hidden by default, or null if it is not. Matched by host, never publisher. */
+export function hiddenReason(url: string): string | null {
+  const host = parse(url)?.hostname;
+  if (host && X_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) return HIDDEN_X;
+  return null;
+}

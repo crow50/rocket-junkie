@@ -190,7 +190,8 @@ describe("Streams, References and Provenance", () => {
 
     // Attached through the domain module without any of LL2's Stream fields.
     const bare = {
-      id: expect.any(String), publisher: null, ll2Type: null, language: null, playbackKind: "open_link", live: false,
+      id: expect.any(String), publisher: null, ll2Type: null, language: null, playbackKind: "open_link", hidden: false, hiddenReason: null,
+      live: false,
       startTime: null, endTime: null,
     };
     const listed = await launchNamed("Falcon 9 Block 5 | Starlink Group 12-1");

@@ -10,6 +10,8 @@ ALTER TABLE stream ADD COLUMN language TEXT;
 ALTER TABLE stream ADD COLUMN live INTEGER;
 ALTER TABLE stream ADD COLUMN start_time TEXT;
 ALTER TABLE stream ADD COLUMN end_time TEXT;
+-- Ours, not the source's: why the Stream is hidden by default, or NULL if it is not.
+ALTER TABLE stream ADD COLUMN hidden_reason TEXT;
 
 -- Launch fields this adds to the Launch-and-Pad normalizer: whether LL2 says the webcast is on
 -- (1 or 0; NULL if never stated). A stored Stream counts as live only while this is 1.

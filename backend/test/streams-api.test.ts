@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nasa from "./fixtures/ll2/synthetic/lookup-detailed-nasa.json";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
+import xOnly from "./fixtures/ll2/synthetic/lookup-detailed-x-only.json";
 import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -137,5 +138,25 @@ describe("how a Stream can be played", () => {
       ["https://www.youtube.com/watch?v=synthetic05", "youtube"],
       ["https://plus.nasa.gov/scheduled-video/synthetic-launch/", "open_link"],
     ]);
+  });
+});
+
+describe("X Streams", () => {
+  it("are recorded but hidden by default, with the reason, as for a Falcon 9 with only an X webcast", async () => {
+    await looked(xOnly);
+    expect(await streams()).toEqual([
+      expect.objectContaining({
+        url: "https://x.com/i/broadcasts/1synthetic",
+        publisher: "X",
+        hidden: true,
+        hiddenReason: "Links to X (x.com, twitter.com) are hidden by default",
+        playbackKind: "open_link",
+      }),
+    ]);
+  });
+
+  it("are the only ones hidden", async () => {
+    await looked(nasa);
+    for (const s of await streams()) expect(s).toMatchObject({ hidden: false, hiddenReason: null });
   });
 });

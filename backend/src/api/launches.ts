@@ -77,6 +77,7 @@ interface StreamRow extends AttachedRow {
   type_id: string | null;
   type_name: string | null;
   language: string | null;
+  hidden_reason: string | null;
   live: number | null;
   start_time: string | null;
   end_time: string | null;
@@ -117,7 +118,7 @@ async function attached<Row extends AttachedRow, T>(
 const referenceJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provenance: provenance(r) });
 
 const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.language, i.live,
-  i.start_time, i.end_time`;
+  i.start_time, i.end_time, i.hidden_reason`;
 
 function streamJson(r: StreamRow) {
   return {
@@ -129,6 +130,8 @@ function streamJson(r: StreamRow) {
     ll2Type: r.type_name === null ? null : { id: r.type_id, name: r.type_name },
     language: r.language,
     playbackKind: playbackKind(r.url),
+    hidden: r.hidden_reason !== null,
+    hiddenReason: r.hidden_reason,
     live: r.live === 1,
     startTime: r.start_time,
     endTime: r.end_time,

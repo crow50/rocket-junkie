@@ -3,6 +3,8 @@
 // (attachment subjects, derivation sources, the frozen-Launch rule). Terms follow CONTEXT.md.
 // Writes are sequential statements, not one transaction: the single poller is the only writer.
 
+import { hiddenReason } from "./streams";
+
 export type ProvenanceClass = "Asserted" | "Derived" | "Unverified";
 export type SubjectType = "launch"; // Events join later without reshaping Streams
 export type Subject = { type: SubjectType; id: number };
@@ -304,10 +306,11 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
       const columns = STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k]);
       row = await db
         .prepare(
-          `INSERT INTO stream (entity_id, url, title, ${columns.join(", ")})
-           VALUES (?, ?, ?, ${columns.map(() => "?").join(", ")}) RETURNING id`,
+          `INSERT INTO stream (entity_id, url, title, hidden_reason, ${columns.join(", ")})
+           VALUES (?, ?, ?, ?, ${columns.map(() => "?").join(", ")}) RETURNING id`,
         )
-        .bind(entityId, item.url, item.title ?? null, ...STREAM_DETAIL_KEYS.map((k) => item[k] ?? null))
+        // The hide rule applies to every Stream, however it came to us.
+        .bind(entityId, item.url, item.title ?? null, hiddenReason(item.url), ...STREAM_DETAIL_KEYS.map((k) => item[k] ?? null))
         .first();
       break;
     }

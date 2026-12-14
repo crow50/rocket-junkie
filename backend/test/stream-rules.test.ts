@@ -1,7 +1,7 @@
 // The pure rules about Streams (#7): how one can be played, which are hidden, and their order.
 // Every URL and record here is synthetic.
 import { describe, expect, it } from "vitest";
-import { playbackKind } from "../src/streams";
+import { hiddenReason, playbackKind } from "../src/streams";
 
 describe("playback kind", () => {
   it.each([
@@ -37,5 +37,28 @@ describe("playback kind", () => {
     "not a url",
   ])("is open_link for %s", (url) => {
     expect(playbackKind(url)).toBe("open_link");
+  });
+});
+
+describe("hidden by default", () => {
+  it.each([
+    "https://x.com/i/broadcasts/1synthetic",
+    "https://www.x.com/SpaceX/status/1",
+    "https://twitter.com/SpaceX/status/1",
+    "https://mobile.twitter.com/SpaceX",
+    "HTTPS://X.COM/i/broadcasts/1synthetic",
+  ])("hides %s and records why", (url) => {
+    expect(hiddenReason(url)).toBe("Links to X (x.com, twitter.com) are hidden by default");
+  });
+
+  it.each([
+    "https://www.youtube.com/watch?v=synthetic01",
+    "https://plus.nasa.gov/scheduled-video/synthetic-launch/",
+    "https://notx.com/watch",
+    "https://x.com.example.org/watch",
+    "https://example.org/x.com",
+    "not a url",
+  ])("does not hide %s", (url) => {
+    expect(hiddenReason(url)).toBeNull();
   });
 });
