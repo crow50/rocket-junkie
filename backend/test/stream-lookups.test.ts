@@ -58,4 +58,33 @@ describe("lookups before liftoff", () => {
 
     expect(ll2.lookups.map((l) => l.at)).toEqual([T0 + MIN, sooner - HOUR]);
   });
+
+  it("are made once for each target time value", async () => {
+    const ll2 = fakeLl2();
+    const [first, second] = [T0 + 30 * HOUR, T0 + 32 * HOUR];
+    ll2.show(launch(first));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+    await ll2.tickAt(first - 24 * HOUR - 5 * MIN); // the 24-hour lookup for the first value
+    await ll2.runTo(first - 24 * HOUR + 5 * MIN);
+
+    ll2.show(launch(second));
+    await ll2.tickAt(first - 24 * HOUR + HOUR); // the hourly incremental poll picks up the move
+    await ll2.runTo(second - 24 * HOUR + 30 * MIN);
+
+    expect(ll2.lookups.map((l) => l.at)).toEqual([T0 + MIN, first - 24 * HOUR, second - 24 * HOUR]);
+  });
+
+  it("follow a move that the lookup itself is the first to show", async () => {
+    const ll2 = fakeLl2();
+    const [first, second] = [T0 + 30 * HOUR, T0 + 31 * HOUR];
+    ll2.show(launch(first));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+    await ll2.tickAt(first - 24 * HOUR - 5 * MIN);
+    ll2.show(launch(second)); // the next incremental poll is an hour away
+    await ll2.runTo(second - 24 * HOUR + 30 * MIN);
+
+    expect(ll2.lookups.map((l) => l.at)).toEqual([T0 + MIN, first - 24 * HOUR, second - 24 * HOUR]);
+  });
 });

@@ -201,16 +201,14 @@ interface StreamLookupRow {
   target_time: string | null;
   target_since: string | null;
   first_done: number;
-  done: string | null;
+  early_done: number;
+  late_done: number;
 }
-// The milestones already looked up for the current target time, comma-separated.
-const LOOKUP_COLUMNS = `sl.*, (SELECT group_concat(m.milestone) FROM stream_milestone m
-  WHERE m.launch_id = sl.launch_id AND m.target_time = sl.target_time) AS done`;
 const lookupState = (r: StreamLookupRow): StreamLookupState => ({
   targetTime: r.target_time,
   targetSince: r.target_since,
   firstDone: r.first_done === 1,
-  done: (r.done?.split(",") ?? []) as Milestone[],
+  done: [...(r.early_done ? (["early"] as const) : []), ...(r.late_done ? (["late"] as const) : [])],
 });
 
 /** The Stream lookup state of each of the given Launches that has one. */
@@ -219,7 +217,7 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
   for (let i = 0; i < launchIds.length; i += 90) {
     const chunk = launchIds.slice(i, i + 90);
     const { results } = await db
-      .prepare(`SELECT ${LOOKUP_COLUMNS} FROM stream_lookup sl WHERE sl.launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT * FROM stream_lookup WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
       .bind(...chunk)
       .all<StreamLookupRow>();
     for (const r of results) out.set(r.launch_id, lookupState(r));
@@ -227,12 +225,13 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
   return out;
 }
 
-/** Record the target time a poll showed. */
+/** Record the target time a poll showed. A new one starts its milestones afresh. */
 export async function setStreamTarget(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
   await db
     .prepare(
       `INSERT INTO stream_lookup (launch_id, target_time, target_since) VALUES (?, ?, ?)
-       ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, target_since = excluded.target_since`,
+       ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, target_since = excluded.target_since,
+         early_done = 0, late_done = 0`,
     )
     .bind(launchId, s.targetTime, s.targetSince)
     .run();
@@ -246,9 +245,7 @@ export async function markLookupDone(db: D1Database, launchId: number, targetTim
   await db.batch([
     db.prepare("UPDATE stream_lookup SET first_done = 1 WHERE launch_id = ?").bind(launchId),
     ...milestones.map((m) =>
-      db
-        .prepare("INSERT OR IGNORE INTO stream_milestone (launch_id, target_time, milestone) VALUES (?, ?, ?)")
-        .bind(launchId, targetTime, m),
+      db.prepare(`UPDATE stream_lookup SET ${m}_done = 1 WHERE launch_id = ? AND target_time = ?`).bind(launchId, targetTime),
     ),
   ]);
 }
@@ -260,7 +257,7 @@ export async function markLookupDone(db: D1Database, launchId: number, targetTim
 export async function streamLookupCandidates(db: D1Database): Promise<LookupCandidate[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${LOOKUP_COLUMNS}, l.source_id FROM stream_lookup sl
+      `SELECT sl.*, l.source_id FROM stream_lookup sl
        JOIN launch l ON l.id = sl.launch_id JOIN launch_poll_state s ON s.launch_id = l.id
        WHERE s.upcoming = 1 AND s.in_window = 1 AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
        ORDER BY l.target_time, l.id`,
