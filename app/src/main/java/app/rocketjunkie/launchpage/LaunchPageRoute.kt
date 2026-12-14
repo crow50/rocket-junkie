@@ -1,0 +1,70 @@
+package app.rocketjunkie.launchpage
+
+import android.os.SystemClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.rocketjunkie.launchlist.Clocks
+import app.rocketjunkie.launchlist.LaunchCache
+import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.Moment
+import app.rocketjunkie.launchlist.rememberMoment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Clock
+
+/** Everything a Launch page depends on, so a test can swap the network and the clocks for fixtures. */
+class LaunchPageEnvironment(
+    val source: LaunchDetailSource,
+    val cache: LaunchDetailCache,
+    val listCache: LaunchCache,
+    val settings: () -> LaunchListSettings,
+    val wallClock: Clock = Clock.systemUTC(),
+    val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+) : Clocks {
+    override fun now() = Moment(wallClock.instant(), elapsedRealtime())
+}
+
+/** The page of the Launch with [id]. It needs nothing else, so anything can link to it. */
+@Composable
+fun LaunchPageRoute(environment: LaunchPageEnvironment, id: String, onBack: () -> Unit, onOpenLaunch: (String) -> Unit) {
+    val controller = remember(environment, id) {
+        LaunchPageController(
+            id, environment.source, environment.cache, environment.listCache,
+            environment.wallClock, environment.elapsedRealtime,
+        )
+    }
+    val state by controller.state.collectAsState()
+    var settings by remember { mutableStateOf(LaunchListSettings()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    // Like the list: refresh on becoming visible, then on the interval, only while visible.
+    LaunchedEffect(controller, lifecycle) {
+        controller.restore()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                settings = withContext(Dispatchers.IO) { environment.settings() }
+                controller.refresh()
+                delay(settings.refreshEvery.toMillis())
+            }
+        }
+    }
+    LaunchPageScreen(
+        state = state,
+        moment = rememberMoment(environment),
+        settings = settings,
+        onBack = onBack,
+        onRetry = { scope.launch { controller.refresh() } },
+        onOpenLaunch = onOpenLaunch,
+    )
+}

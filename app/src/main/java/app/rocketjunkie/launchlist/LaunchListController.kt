@@ -128,6 +128,8 @@ class LaunchListController(
                 withContext(Dispatchers.IO) { cache.load()?.let { cache.save(it.copy(freshness = freshness)) } }
                 _state.value = current.copy(freshness = freshness, offline = false, refreshFailed = false)
             }
+            // The list has no "not found": a 404 here means something is wrong with the server.
+            FetchResult.NotFound -> failed(current, offline = false)
             is FetchResult.Unavailable -> failed(current, result.offline)
         }
     }

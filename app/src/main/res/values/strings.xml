@@ -34,7 +34,60 @@
     <string name="timing_countdown">T-%1$s</string>
     <string name="timing_date_tbd">Date TBD</string>
     <string name="status_unknown">Unknown status</string>
-    <string name="launch_placeholder_title">Launch %1$s</string>
-    <string name="launch_placeholder_body">The launch page is coming soon.</string>
     <string name="back">Back</string>
+
+    <!-- "Why am I seeing this?" (issue #12). The owner should check this wording on real data. -->
+    <string name="why_title">Why am I seeing this?</string>
+    <string name="why_about">Why am I seeing this? %1$s</string>
+    <string name="why_how">How it got here</string>
+    <string name="why_based_on">Based on</string>
+    <string name="why_when">When</string>
+    <string name="why_from_source">From %1$s</string>
+    <string name="why_matched_by_us">Matched by us</string>
+    <string name="why_source">Source: %1$s</string>
+    <string name="why_rule">Rule: %1$s</string>
+    <string name="why_rule_version">Rule: %1$s, version %2$s</string>
+    <string name="why_method">Method: %1$s</string>
+    <string name="why_fields">Source fields: %1$s</string>
+    <string name="why_source_page">Source page: %1$s</string>
+    <string name="why_not_given">Not given</string>
+    <string name="why_retrieved">Retrieved %1$s · %2$s</string>
+    <string name="why_retrieved_not_given">Retrieval time not given</string>
+    <string name="ago_just_now">just now</string>
+    <string name="ago_minutes">%1$d min ago</string>
+    <string name="ago_hours">%1$d h ago</string>
+    <string name="ago_days">%1$d d ago</string>
+
+    <!-- Launch page (issue #12) -->
+    <string name="page_target_time">Target time: %1$s</string>
+    <string name="page_precision">Precision: %1$s</string>
+    <string name="page_window">Window: %1$s – %2$s</string>
+    <string name="page_window_instant">Window: %1$s</string>
+    <string name="page_date_tbd">Date to be determined</string>
+    <string name="page_pad">Pad: %1$s</string>
+    <string name="page_rocket">Rocket: %1$s</string>
+    <string name="page_agency">Agency: %1$s</string>
+    <string name="page_mission">Mission: %1$s</string>
+    <string name="scrub_this_try">This try was scrubbed.</string>
+    <string name="scrub_next_try">Next try: %1$s ›</string>
+    <string name="scrub_next_try_undated">Next try ›</string>
+    <string name="scrub_no_new_date">No new date yet</string>
+    <string name="scrub_previous_try">Previous try scrubbed %1$s ›</string>
+    <string name="scrub_previous_try_undated">Previous try scrubbed ›</string>
+    <string name="section_streams">Streams</string>
+    <string name="stream_untitled">Untitled stream</string>
+    <string name="stream_live">Live</string>
+    <string name="stream_open_link">Open link</string>
+    <string name="section_references">References</string>
+    <string name="reference_official">Official page</string>
+    <string name="reference_wikipedia">Wikipedia</string>
+    <string name="reference_map">Map</string>
+    <string name="reference_page">Web page</string>
+    <string name="page_loading">Loading this launch…</string>
+    <string name="page_not_found">This Launch isn\'t available</string>
+    <string name="page_error_title">Couldn\'t load this launch</string>
+    <string name="page_offline_body">This Launch isn\'t saved on your phone. Connect to the internet and try again.</string>
+    <string name="scrub_previous_subject">Previous try scrubbed</string>
+    <string name="section_timing">Timing</string>
+    <string name="section_where_what">Where and what</string>
 </resources>

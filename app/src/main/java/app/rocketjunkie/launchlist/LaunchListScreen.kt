@@ -48,7 +48,7 @@ object LaunchListTags {
 
 /** The time on both clocks, refreshed every second so countdowns tick, online or not. */
 @Composable
-fun rememberMoment(environment: LaunchListEnvironment): Moment {
+fun rememberMoment(environment: Clocks): Moment {
     var moment by remember(environment) { mutableStateOf(environment.now()) }
     LaunchedEffect(environment) {
         while (true) {
@@ -114,7 +114,7 @@ fun LaunchListScreen(
 }
 
 @Composable
-private fun Centered(content: @Composable () -> Unit) {
+internal fun Centered(content: @Composable () -> Unit) {
     // Scrollable so pull-to-refresh still works on a full-screen message.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -131,7 +131,7 @@ private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: 
         LaunchTiming.rows(state.launches, moment.wall, settings.recentFor)
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
-        item(key = "status") { StatusBanners(state, moment, settings) }
+        item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // Before the first poll the status line already says "Waiting for first update".
         if (rows.isEmpty() && state.freshness.dataAsOf != null) {
             item(key = "empty") {
@@ -156,12 +156,17 @@ private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: 
 
 /** Offline banner, "Couldn't refresh", how old the data is, and the stale warning. */
 @Composable
-private fun StatusBanners(state: LaunchListState.Loaded, moment: Moment, settings: LaunchListSettings) {
-    val freshness = state.freshness
+internal fun StatusBanners(
+    freshness: DataFreshness,
+    offline: Boolean,
+    refreshFailed: Boolean,
+    moment: Moment,
+    settings: LaunchListSettings,
+) {
     val age = freshness.age(moment.elapsedMillis, moment.wall)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        if (state.offline) Banner(stringResource(R.string.banner_offline))
-        if (state.refreshFailed) Banner(stringResource(R.string.banner_refresh_failed))
+        if (offline) Banner(stringResource(R.string.banner_offline))
+        if (refreshFailed) Banner(stringResource(R.string.banner_refresh_failed))
         if (age == null) {
             Text(stringResource(R.string.list_waiting_first_update), style = MaterialTheme.typography.bodyMedium)
         } else {
@@ -216,21 +221,27 @@ private fun LaunchRowView(row: LaunchRow, display: TimeDisplay, onOpen: (String)
             Text(launch.name, style = MaterialTheme.typography.titleMedium)
             val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
             if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (launch.state != LaunchState.SCRUBBED) {
-                    Text(launch.status ?: stringResource(R.string.status_unknown), style = MaterialTheme.typography.labelLarge)
-                }
-                when (launch.state) {
-                    LaunchState.HOLD -> Chip(stringResource(R.string.chip_on_hold))
-                    LaunchState.SUCCESS -> Chip(stringResource(R.string.outcome_success))
-                    LaunchState.FAILURE -> Chip(stringResource(R.string.outcome_failure))
-                    LaunchState.SCRUBBED -> Chip(stringResource(R.string.outcome_scrubbed))
-                    else -> Unit
-                }
-            }
+            StatusLine(launch)
             TimingText(row.timing, display)
         }
         HorizontalDivider()
+    }
+}
+
+/** The status as Launch Library 2 gives it, with a chip for a hold or an outcome. */
+@Composable
+internal fun StatusLine(launch: ApiLaunch) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (launch.state != LaunchState.SCRUBBED) {
+            Text(launch.status ?: stringResource(R.string.status_unknown), style = MaterialTheme.typography.labelLarge)
+        }
+        when (launch.state) {
+            LaunchState.HOLD -> Chip(stringResource(R.string.chip_on_hold))
+            LaunchState.SUCCESS -> Chip(stringResource(R.string.outcome_success))
+            LaunchState.FAILURE -> Chip(stringResource(R.string.outcome_failure))
+            LaunchState.SCRUBBED -> Chip(stringResource(R.string.outcome_scrubbed))
+            else -> Unit
+        }
     }
 }
 
@@ -242,7 +253,7 @@ private fun Chip(text: String) {
 }
 
 @Composable
-private fun TimingText(timing: RowTiming, display: TimeDisplay) {
+internal fun TimingText(timing: RowTiming, display: TimeDisplay) {
     when (timing) {
         is RowTiming.Countdown -> {
             Text(
@@ -267,7 +278,7 @@ private fun TimingText(timing: RowTiming, display: TimeDisplay) {
 }
 
 @Composable
-private fun currentLocale(): Locale {
+internal fun currentLocale(): Locale {
     val configuration = LocalConfiguration.current
     return configuration.locales[0] ?: Locale.getDefault()
 }

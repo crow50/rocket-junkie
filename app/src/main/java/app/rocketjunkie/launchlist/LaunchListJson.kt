@@ -26,7 +26,8 @@ object LaunchListJson {
         return LaunchListResponse(dataAsOf = instant(root, "dataAsOf"), serverTime = serverTime, launches = launches)
     }
 
-    private fun launch(o: JSONObject, serverTime: Instant): ApiLaunch? {
+    /** One Launch object, as it appears in the list and under `launch` in the detail response. */
+    internal fun launch(o: JSONObject, serverTime: Instant): ApiLaunch? {
         val id = text(o, "id") ?: return null
         val name = text(o, "name") ?: return null
         val status = text(o, "status")
@@ -74,10 +75,10 @@ object LaunchListJson {
         return if (targetTime == null) true to false else dateTbd to (timeTbd && !dateTbd)
     }
 
-    private fun text(o: JSONObject, key: String): String? =
+    internal fun text(o: JSONObject, key: String): String? =
         if (o.isNull(key)) null else o.optString(key).takeIf { it.isNotEmpty() }
 
-    private fun instant(o: JSONObject, key: String): Instant? {
+    internal fun instant(o: JSONObject, key: String): Instant? {
         val s = text(o, key) ?: return null
         return try {
             Instant.parse(s)

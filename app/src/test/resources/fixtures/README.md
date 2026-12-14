@@ -32,3 +32,17 @@ The tests use a clock of `2026-12-14T12:00:00Z`.
 | 15 | Target time passed, with `state` and `overdue: true` as the brief says the API will serve them |
 | 16 | Target 30 minutes ahead: becomes "Awaiting update" if the phone's clock passes it before a refresh |
 | 17 | A success older than the recent period: not listed |
+
+# Launch page fixtures
+
+Bodies of `GET /launches/:id`, also **synthetic**, with `dataAsOf` 5 minutes before the clock. Their
+ids match Launches in `launches-synthetic.json`, so a row in the list opens its page.
+
+| File | Launch | Case |
+| --- | --- | --- |
+| `launch-detail-normal.json` | 1 | Mission summary, Streams (one hidden, one Derived) and References |
+| `launch-detail-time-tbd.json` | 3 | Time TBD: no countdown |
+| `launch-detail-date-tbd.json` | 6 | Date TBD: no countdown |
+| `launch-detail-scrubbed.json` | 11 | A Scrubbed try; its next try is 12 |
+| `launch-detail-retry.json` | 12 | The try after the scrub of 11 |
+| `launch-detail-scrubbed-no-next.json` | 18 | A Scrubbed try with no next try yet (not in the list fixture) |

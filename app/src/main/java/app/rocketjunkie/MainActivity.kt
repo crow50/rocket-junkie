@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -14,7 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
-import app.rocketjunkie.launchlist.LaunchPlaceholderScreen
+import app.rocketjunkie.launchpage.LaunchPageRoute
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -38,16 +39,27 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+        val pages = (application as RocketJunkieApp).launchPageEnvironment()
         setContent {
             MaterialTheme {
-                // Only one destination so far, so a saved id stands in for a navigation library.
-                var openLaunchId by rememberSaveable { mutableStateOf<String?>(null) }
-                val id = openLaunchId
+                // Only two kinds of screen, so a saved stack of ids stands in for a navigation library.
+                var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+                // A page already open is returned to, so following a scrub chain back and forth
+                // does not pile up copies.
+                fun open(id: String) {
+                    val at = openPages.indexOf(id)
+                    openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
+                }
+                fun back() {
+                    openPages = ArrayList(openPages.dropLast(1))
+                }
+                val id = openPages.lastOrNull()
                 if (id == null) {
-                    LaunchListRoute(viewModel, onOpen = { openLaunchId = it })
+                    LaunchListRoute(viewModel, onOpen = ::open)
                 } else {
-                    BackHandler { openLaunchId = null }
-                    LaunchPlaceholderScreen(id, onBack = { openLaunchId = null })
+                    BackHandler(onBack = ::back)
+                    // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
+                    key(id) { LaunchPageRoute(pages, id, onBack = ::back, onOpenLaunch = ::open) }
                 }
             }
         }
