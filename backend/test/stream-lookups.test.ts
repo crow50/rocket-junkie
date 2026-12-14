@@ -2,7 +2,7 @@
 // by id it sends to a fake LL2 under an injected clock. All data is synthetic (see support/fake-ll2).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPollState } from "../src/ll2/state";
-import { db, fakeLl2, HOUR, launch, MIN, resetDb, T0 } from "./support/fake-ll2";
+import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
 
 // Each test steps the cron minute by minute over hours of simulated time.
 vi.setConfig({ testTimeout: 30_000 });
@@ -173,5 +173,22 @@ describe("a lookup that fails", () => {
 
     expect(ll2.lookups.map((l) => l.n)).toEqual([1, 2]);
     expect((await getPollState(db)).backoffUntil).toBeNull();
+  });
+});
+
+describe("a Stream lookup", () => {
+  it("leaves an overdue Launch, whose target time has passed with no outcome, in the upcoming list", async () => {
+    const liftoff = T0 + 2 * HOUR;
+    const ll2 = fakeLl2();
+    ll2.show(launch(liftoff, { webcastLive: true }));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+
+    await ll2.tickAt(liftoff + HOUR);
+    ll2.show(launch(liftoff)); // the webcast ends, with no liftoff reported
+    await ll2.runTo(liftoff + HOUR + 10 * MIN);
+    expect(ll2.lookups.at(-1)!.at).toBeGreaterThan(liftoff + HOUR);
+
+    expect((await read("/launches")).launches).toHaveLength(1);
   });
 });

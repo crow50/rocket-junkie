@@ -69,12 +69,20 @@ interface Run {
 }
 
 /** Hand each launch object in a response to every normalizer. Returns the LL2 ids seen. */
-async function ingest(run: Run, items: unknown[], origin: PollOrigin, requestUrl: string, receivedAt: number) {
+async function ingest(
+  run: Run,
+  items: unknown[],
+  origin: PollOrigin,
+  requestUrl: string,
+  receivedAt: number,
+  { absent = false } = {},
+) {
   const ctx: NormalizeContext = {
     db: run.deps.db,
     settings: run.deps.settings,
     now: receivedAt,
     origin,
+    absent,
     retrievedAt: iso(receivedAt),
     requestUrl,
     counts: run.counts,
@@ -161,7 +169,7 @@ async function runLookups(run: Run, limit: number): Promise<number> {
       // Gone from LL2: no longer upcoming; it keeps the last status we saw.
       await setLaunchPollState(db, launchId, ended);
     } else {
-      await ingest(run, [response.body], "lookup", url, response.receivedAt);
+      await ingest(run, [response.body], "lookup", url, response.receivedAt, { absent: true });
       if ((await getLaunchPollState(db, launchId))?.lookupPending) {
         // Malformed or frozen, so the normalizer could not settle it. It is absent from the feed,
         // so it drops out of upcoming lists with the last status we saw, and cannot keep polling hot.

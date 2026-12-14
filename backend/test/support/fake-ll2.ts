@@ -1,7 +1,7 @@
 // A fake Launch Library 2 for the Stream tests (#7): it serves whatever launch objects a test says
 // LL2 currently holds, records every request and makes no live calls. Everything built here is
 // SYNTHETIC, from the synthetic `upcoming-normal.json` Launch 1. No LL2 response was captured.
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { runTick } from "../../src/ll2/poller";
 import { parseSettings } from "../../src/ll2/settings";
 import upcoming from "../fixtures/ll2/synthetic/upcoming-normal.json";
@@ -118,4 +118,16 @@ export async function resetDb() {
     ...results.map((r) => db.prepare(`DELETE FROM ${r.name}`)),
     db.prepare("DELETE FROM sqlite_sequence"),
   ]);
+}
+
+// Each request gets its own client IP (RFC 5737 range) so the per-client rate limit never trips.
+let client = 0;
+/** The body of a read API response, through the Worker's fetch handler. */
+export async function read<T = Record<string, any>>(path: string): Promise<T> {
+  client++;
+  const res = await exports.default.fetch(`https://example.com${path}`, {
+    headers: { "CF-Connecting-IP": `198.51.100.${client % 250}` },
+  });
+  if (res.status !== 200) throw new Error(`${path} answered ${res.status}`);
+  return (await res.json()) as T;
 }
