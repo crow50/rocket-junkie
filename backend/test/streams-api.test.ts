@@ -1,11 +1,12 @@
 // Streams as the app sees them (#7): a detailed lookup of a synthetic LL2 record, read back through
 // the Worker's read API. No LL2 response was captured; every fixture here is synthetic.
 import { env } from "cloudflare:workers";
+import { attach, listAttachments, liveLaunchForSource, recordDerivation, type DerivedInput } from "../src/domain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nasa from "./fixtures/ll2/synthetic/lookup-detailed-nasa.json";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
 import xOnly from "./fixtures/ll2/synthetic/lookup-detailed-x-only.json";
-import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
+import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0, U } from "./support/fake-ll2";
 
 vi.setConfig({ testTimeout: 30_000 });
 beforeEach(resetDb);
@@ -181,5 +182,74 @@ describe("the order Streams are listed in", () => {
     } finally {
       vars.LL2_STREAM_TYPE_ORDER = before;
     }
+  });
+});
+
+describe("a Stream LL2 no longer lists", () => {
+  const urls = (list: Record<string, any>[]) => list.map((s) => s.url);
+  /** Every Stream URL stored for the Launch, listed or not. */
+  const stored = async () => {
+    const [{ id }] = (await read("/launches")).launches;
+    const attached = await listAttachments(db, { type: "launch", id: Number(id) });
+    return attached.map((a) => a.item.item.url).sort();
+  };
+
+  it("is withdrawn: no longer listed, but kept", async () => {
+    const { after } = await lookedTwice([vid(A), vid(B)], [vid(A)]);
+    expect(urls(after)).toEqual([A]);
+    expect(await stored()).toEqual([A, B]);
+  });
+
+  it("is every Stream when the list comes back empty", async () => {
+    const { after } = await lookedTwice([vid(A), vid(B)], []);
+    expect(after).toEqual([]);
+  });
+
+  it("and a changed URL is one withdrawn Stream plus a new one", async () => {
+    const { before, after } = await lookedTwice([vid(A)], [vid(B)]);
+    expect(urls(after)).toEqual([B]);
+    expect(after[0].id).not.toBe(before[0].id);
+    expect(await stored()).toEqual([A, B]);
+  });
+
+  it("comes back as the same Stream if LL2 lists it again", async () => {
+    const { ll2, before } = await lookedTwice([vid(A), vid(B)], [vid(A)]);
+    ll2.showById({ ...launch(T0 + 30 * HOUR), vid_urls: [vid(A), vid(B)] });
+    await ll2.tickAt(T0 + 29 * HOUR - MIN);
+    await ll2.tickAt(T0 + 29 * HOUR); // the 1-hour lookup
+    expect((await streams()).map((s) => [s.id, s.url])).toEqual(before.map((s) => [s.id, s.url]));
+  });
+
+  it("never takes with it a Stream we matched ourselves", async () => {
+    const record = launch(T0 + 30 * HOUR);
+    const ll2 = await looked({ ...record, vid_urls: [vid(A)] });
+    const held = (await liveLaunchForSource(db, U(1)))!;
+    const matched: DerivedInput = {
+      class: "Derived", rule: "stream-match", ruleVersion: "1", derivedFrom: [held.entityId],
+      method: "channel+window+mission", retrievedAt: "2026-12-10T13:00:00.000Z",
+    };
+    const { id } = await recordDerivation(db, { type: "stream", url: B }, matched);
+    await attach(db, { type: "launch", id: held.item.id }, { type: "stream", id }, matched);
+
+    ll2.showById({ ...record, vid_urls: [] });
+    await ll2.tickAt(T0 + 6 * HOUR);
+    await ll2.tickAt(T0 + 6 * HOUR + MIN);
+    expect(urls(await streams())).toEqual([B]);
+  });
+
+  it("is never one a response without the stream list, or a normal-level poll, left out", async () => {
+    const record = launch(T0 + 30 * HOUR);
+    const ll2 = await looked({ ...record, vid_urls: [vid(A)] });
+    // A normal poll carries no stream list; even an empty one there would not count.
+    ll2.show({ ...record, name: "Renamed", vid_urls: [] });
+    await ll2.tickAt(T0 + 2 * HOUR);
+    expect((await read("/launches")).launches[0].name).toBe("Renamed");
+    expect(urls(await streams())).toEqual([A]);
+
+    ll2.showById(record); // a detailed response that omits the list
+    await ll2.tickAt(T0 + 6 * HOUR);
+    await ll2.tickAt(T0 + 6 * HOUR + MIN);
+    expect(ll2.lookups).toHaveLength(2);
+    expect(urls(await streams())).toEqual([A]);
   });
 });

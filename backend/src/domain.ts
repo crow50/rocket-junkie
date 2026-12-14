@@ -127,6 +127,8 @@ export interface Stream extends StreamDetail {
   id: number;
   url: string;
   title: string | null;
+  /** When its source stopped listing it; null while listed. */
+  withdrawnAt: string | null;
 }
 export interface Reference {
   id: number;
@@ -520,7 +522,7 @@ const ITEM_SQL: Record<ItemType, string> = {
     .map((c) => `t.${c}`)
     .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
-  stream: ["t.id", "t.url", "t.title", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
+  stream: ["t.id", "t.url", "t.title", "t.withdrawn_at", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
   reference: "t.id, t.url, t.title",
 };
 
@@ -540,6 +542,7 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
         id,
         url: r.url,
         title: r.title,
+        withdrawnAt: r.withdrawn_at ?? null,
         ...Object.fromEntries(STREAM_DETAIL_KEYS.map((k) => [k, r[STREAM_DETAIL_COLUMNS[k]] ?? null])),
       } as ItemMap[K];
     default:
@@ -774,14 +777,27 @@ export async function getLaunchHistory(db: D1Database, launchId: number): Promis
   }));
 }
 
-/** The Streams attached to a Launch, by URL. */
-export async function streamsOfLaunch(db: D1Database, launchId: number): Promise<Map<string, Stream>> {
+/** The Streams a source asserts for a Launch, withdrawn ones included, by URL. */
+export async function assertedStreams(db: D1Database, launchId: number, source: string): Promise<Map<string, Stream>> {
   const { results } = await db
     .prepare(
       `SELECT ${ITEM_SQL.stream} FROM attachment a JOIN stream t ON t.id = a.item_id
-       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream' ORDER BY t.id`,
+       JOIN prov_entity e ON e.id = a.entity_id
+       JOIN prov_activity ac ON ac.id = e.activity_id
+       JOIN prov_agent ag ON ag.id = ac.agent_id
+       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'
+         AND e.class = 'Asserted' AND ag.name = ?
+       ORDER BY t.id`,
     )
-    .bind(launchId)
+    .bind(launchId, source)
     .all<Row>();
   return new Map(results.map((r) => [r.url as string, mapItem("stream", r)]));
+}
+
+/** Mark Streams as no longer listed by their source (with when), or listed again (null). */
+export async function setStreamsWithdrawn(db: D1Database, streamIds: number[], withdrawnAt: string | null): Promise<void> {
+  if (!streamIds.length) return;
+  await db.batch(
+    streamIds.map((id) => db.prepare("UPDATE stream SET withdrawn_at = ? WHERE id = ?").bind(withdrawnAt, id)),
+  );
 }

@@ -97,6 +97,7 @@ async function attached<Row extends AttachedRow, T>(
   scope: Scope,
   columns: string,
   json: (r: Row) => T,
+  also = "",
 ): Promise<Grouped<T>> {
   const { results } = await db
     .prepare(
@@ -106,7 +107,7 @@ async function attached<Row extends AttachedRow, T>(
        JOIN ${type} i ON i.id = a.item_id
        JOIN prov_entity ie ON ie.id = i.entity_id
        WHERE a.subject_type = 'launch' AND a.item_type = '${type}' AND a.subject_id IN (${scope.sql})
-         AND e.class != 'Unverified' AND ie.class != 'Unverified'
+         AND e.class != 'Unverified' AND ie.class != 'Unverified' ${also}
        ORDER BY a.id`,
     )
     .bind(...scope.binds)
@@ -262,7 +263,8 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
-    streams: await attached(db, "stream", scope, STREAM_COLUMNS, (row: StreamRow) => row),
+    // A withdrawn Stream is history: never served.
+    streams: await attached(db, "stream", scope, STREAM_COLUMNS, (row: StreamRow) => row, "AND i.withdrawn_at IS NULL"),
     references: await attached(db, "reference", scope, "i.url, i.title", referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),

@@ -3,6 +3,7 @@
 // images #30) plug in here without another LL2 call. No raw payloads are stored (ADR-0004).
 
 import {
+  assertedStreams,
   attach,
   DomainError,
   getItem,
@@ -15,7 +16,7 @@ import {
   recordInferredFact,
   scrubbedAmong,
   setPreviousLaunch,
-  streamsOfLaunch,
+  setStreamsWithdrawn,
   updateLaunch,
   updatePad,
   updateStream,
@@ -269,11 +270,14 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-/** Store a Launch's stream list: one Stream per distinct URL, holding what LL2 now says. */
+/**
+ * Store a Launch's whole stream list (ADR-0006): one Stream per distinct URL, holding what LL2 now
+ * says. One it asserted before and no longer lists is withdrawn.
+ */
 async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2Stream[], sourceUrl: string | null) {
   const { db } = ctx;
   const prov: AssertedInput = { ...asserted(ctx, sourceUrl), method: "vid_urls" };
-  const held = await streamsOfLaunch(db, launchId);
+  const held = await assertedStreams(db, launchId, SOURCE_NAME);
   // A URL listed twice is one Stream; the first entry stands.
   const byUrl = new Map<string, Ll2Stream>();
   for (const s of list) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
@@ -282,11 +286,14 @@ async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2St
     const stream = held.get(url);
     if (stream) {
       await updateStream(db, stream, fields, prov);
+      if (stream.withdrawnAt !== null) await setStreamsWithdrawn(db, [stream.id], null);
     } else {
       const { id } = await recordAssertion(db, { type: "stream", url, ...fields }, prov);
       await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
     }
   }
+  const gone = [...held.values()].filter((s) => !byUrl.has(s.url) && s.withdrawnAt === null);
+  await setStreamsWithdrawn(db, gone.map((s) => s.id), ctx.retrievedAt);
 }
 
 /** The Stream normalizer (issue #7). Runs after `launchAndPad`, on the Launches that one holds. */
