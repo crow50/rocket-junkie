@@ -1,7 +1,7 @@
 import { conditionalJson } from "./api/conditional";
 import { getLaunch, listUpcoming } from "./api/launches";
 import { runTick } from "./ll2/poller";
-import { parseSettings } from "./ll2/settings";
+import { parseSettings, parseStreamRanking } from "./ll2/settings";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
 // with method, matched route, status and (on failure) the error's class only. Never the IP,
@@ -47,14 +47,15 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
     return new Response("Unexpected query parameters", { status: 400 });
   }
 
+  const ranking = () => parseStreamRanking(env as unknown as Record<string, unknown>);
   switch (route) {
     case "/health":
       // VERSION is the git commit SHA injected at deploy time; `dev` locally.
       return Response.json({ version: env.VERSION || "dev" });
     case "/launches":
-      return conditionalJson(request, await listUpcoming(env.DB));
+      return conditionalJson(request, await listUpcoming(env.DB, ranking()));
     case "/launches/:id": {
-      const body = await getLaunch(env.DB, id!);
+      const body = await getLaunch(env.DB, id!, ranking());
       return body ? conditionalJson(request, body) : new Response("Not found", { status: 404 });
     }
   }

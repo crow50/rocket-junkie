@@ -264,8 +264,11 @@ describe("sweeps and Launches that disappear", () => {
     h.now += MIN;
     expect((await h.tick()).lookupsDone).toBe(3);
 
-    const lookups = h.requests.filter((r) => !r.url.pathname.endsWith("/upcoming/"));
-    expect(lookups.map((r) => r.url.pathname).sort()).toEqual([3, 4, 9].map((n) => `/2.3.0/launches/${U(n)}/`));
+    // Other Launches may be looked up for their Streams (#7); these three are the missing ones.
+    const missing = [3, 4, 9].map((n) => `/2.3.0/launches/${U(n)}/`);
+    const absentLookups = () => h.requests.filter((r) => missing.includes(r.url.pathname));
+    const lookups = absentLookups();
+    expect(lookups.map((r) => r.url.pathname).sort()).toEqual(missing);
     expect(lookups.every((r) => r.url.searchParams.get("mode") === "normal")).toBe(true);
 
     const ended = await live(3);
@@ -285,7 +288,7 @@ describe("sweeps and Launches that disappear", () => {
       h.now += 40 * MIN;
       await h.tick();
     }
-    expect(h.requests.filter((r) => !r.url.pathname.endsWith("/upcoming/"))).toHaveLength(3);
+    expect(absentLookups()).toHaveLength(3);
   });
 
   it("keep going when one lookup fails, and end a Launch whose lookup is malformed", async () => {

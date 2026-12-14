@@ -46,14 +46,17 @@ export class CallBudget {
   used(now: number): number {
     return this.#inWindow(now).length;
   }
+  /** What sweeps and lookups may use between them in any hour. */
+  get shared(): number {
+    return Math.max(0, this.callsPerHour - this.incrementalReserve);
+  }
   /** Calls left in the window for `kind`. */
   available(kind: CallKind, now: number): number {
     const calls = this.#inWindow(now);
     const remaining = this.callsPerHour - calls.length;
     if (kind === "incremental") return Math.max(0, remaining);
     const otherUsed = calls.filter((c) => c.kind !== "incremental").length;
-    const otherCap = Math.max(0, this.callsPerHour - Math.min(this.incrementalReserve, this.callsPerHour));
-    return Math.max(0, Math.min(remaining, otherCap - otherUsed));
+    return Math.max(0, Math.min(remaining, this.shared - otherUsed));
   }
   canSpend(kind: CallKind, now: number, n = 1): boolean {
     return this.available(kind, now) >= n;
@@ -100,12 +103,18 @@ export interface PlanInput {
   pendingLookups: number;
   /** Pages the last complete sweep took; a sweep starts only if that many calls fit. */
   sweepPagesEstimate: number;
+  /** Lookups with a deadline (#7): ahead of lookups of missing Launches and of sweeps. */
+  urgentLookups: number;
+  /** Lookups that wait for budget nothing else wants (#7). */
+  spareLookups: number;
   calls: CallRecord[];
 }
 export interface Plan {
   incremental: boolean;
+  urgent: number;
   lookups: number;
   sweep: boolean;
+  spare: number;
 }
 
 export function budgetFor(input: Pick<PlanInput, "settings" | "hot" | "calls">): CallBudget {
@@ -113,10 +122,16 @@ export function budgetFor(input: Pick<PlanInput, "settings" | "hot" | "calls">):
   return new CallBudget(input.settings.callsPerHour, incrementalPerHour(interval), input.calls);
 }
 
-/** What is due on this tick and fits the budget, in priority order: incremental, lookups, sweep. */
+/** Calls a spare lookup leaves free, beyond a sweep's pages, for lookups that have a deadline. */
+const SPARE_HEADROOM = 2;
+
+/**
+ * What is due on this tick and fits the budget, in priority order: incremental, urgent lookups,
+ * lookups of missing Launches, sweep, spare lookups.
+ */
 export function planTick(input: PlanInput): Plan {
   const { now, settings } = input;
-  const none: Plan = { incremental: false, lookups: 0, sweep: false };
+  const none: Plan = { incremental: false, urgent: 0, lookups: 0, sweep: false, spare: 0 };
   if (input.backoffUntil !== null && now < input.backoffUntil) return none;
 
   const budget = budgetFor(input);
@@ -131,8 +146,16 @@ export function planTick(input: PlanInput): Plan {
     plan.incremental = true;
     budget.record("incremental", now);
   }
+  plan.urgent = Math.min(input.urgentLookups, budget.available("lookup", now));
+  for (let i = 0; i < plan.urgent; i++) budget.record("lookup", now);
   plan.lookups = Math.min(input.pendingLookups, budget.available("lookup", now));
   for (let i = 0; i < plan.lookups; i++) budget.record("lookup", now);
-  plan.sweep = sweepDue && budget.canSpend("sweep", now, Math.max(1, input.sweepPagesEstimate));
+  const sweepPages = Math.max(1, input.sweepPagesEstimate);
+  plan.sweep = sweepDue && budget.canSpend("sweep", now, sweepPages);
+  if (plan.sweep) for (let i = 0; i < sweepPages; i++) budget.record("sweep", now);
+  // Never so much headroom that a small budget leaves spare lookups no call at all.
+  const headroom = Math.max(0, Math.min(sweepPages + SPARE_HEADROOM, budget.shared - 1));
+  const free = budget.available("lookup", now) - headroom;
+  plan.spare = Math.max(0, Math.min(input.spareLookups, free));
   return plan;
 }

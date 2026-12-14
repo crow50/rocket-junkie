@@ -18,18 +18,28 @@ use a clock of `2026-12-10T12:00:00Z`, so the 90-day window ends `2027-03-10T12:
 | `lookup-ended.json` | A lookup by id: Launch 3 has ended (Launch Successful, past its target time). |
 | `lookup-outside-window.json` | A lookup by id: Launch 4 has moved beyond the window. |
 | `lookup-not-found.json` | A lookup by id: Launch 9 is gone (LL2 answers 404). |
+| `lookup-detailed-streams.json` | A `detailed` lookup of Launch 1 (#7): four distinct stream URLs of three types, one listed twice, one published by The Space Devs, with `webcast_live` true. Listed in an order unlike the ranked one. |
+| `lookup-detailed-x-only.json` | A `detailed` lookup of a Falcon 9 with only an X webcast. |
+| `lookup-detailed-nasa.json` | A `detailed` lookup with a NASA YouTube stream and a `plus.nasa.gov` stream. |
 | `references-spacex-detailed.json` | References (#10): Launch 40, a SpaceX Launch in the `detailed` shape with every field References come from: `info_urls` (an official page listed twice, the program's page, and Wikipedia and X entries whose types are not allowed), the rocket's and agency's links, the pad's Wikipedia page and map, and a program. |
 | `references-other-normal.json` | References (#10): Launch 41, a Rocket Lab Launch in the `normal` shape, where only the pad carries links. |
+
+The stream URLs, video ids, publishers and priorities in the `lookup-detailed-*` files are made up. The type
+names and field names follow the #7 brief and LL2's documented shape, and none of them is confirmed.
 
 Scrub inference (#6) uses synthetic *sequences* rather than files: `test/scrub-poller.test.ts` and
 the "Scrubbed tries" tests in `test/read-api.test.ts` take Launch 1 of `upcoming-normal.json` and
 override its target time, window, precision and status for each poll. They are labelled synthetic in
 those files. There is no recorded LL2 history of a real scrub yet.
 
+Stream lookups and updates (#7) are sequences too: `test/support/fake-ll2.ts` builds synthetic
+records from Launch 1 and serves whatever a test says LL2 currently holds.
+
 ## `captured/`: the owner's real responses
 
 These capture steps are for the owner. Run them from your own machine, not from a Cloudflare
-Worker or a shared environment: the free limit is 15 calls an hour per IP. They make three calls.
+Worker or a shared environment: the free limit is 15 calls an hour per IP. The block below makes
+three calls; the one for [streams](#streams-7) makes one per launch.
 
 ```bash
 cd backend/test/fixtures/ll2/captured
@@ -61,3 +71,30 @@ Before you commit the files, check them:
 Then run `npm test`. `test/ll2-fixtures.test.ts` checks every launch object in `captured/`. It fails
 if one does not pass shape validation, or if its precision name is not listed in
 `src/ll2/precision.ts`. If a precision name is new, add it to `precision.ts`.
+
+### Streams (#7)
+
+The ranking, hiding and playback rules rest on facts that have only partly been verified. Capture a
+`detailed` lookup for each of these, taking the ids from `upcoming-normal.json` or from LL2's site:
+
+- a launch with several streams
+- a SpaceX launch whose only stream is on X
+- a launch after liftoff that has a post-launch summary video
+
+```bash
+for ID in <id-1> <id-2> <id-3>; do
+  curl -sS -A "$UA" "$BASE/launches/$ID/?mode=detailed" -o "lookup-detailed-$ID.json"
+done
+```
+
+Then check:
+
+- **Type names.** `npm test` fails if a capture holds a type name that is in neither
+  `LL2_STREAM_TYPE_ORDER` nor `LL2_STREAM_LAST_TYPES`.
+- **Priority direction.** Is the stream you would call the main one the higher number or the lower?
+  If lower, set `LL2_STREAM_PRIORITY` to `lower-first`.
+- **URL shapes.** Any YouTube URL that is not `watch?v=`, `youtu.be/`, `/live/` or `/embed/` is
+  treated as a plain link.
+- **The Space Devs' publisher string.** It must equal `LL2_STREAM_LAST_PUBLISHERS` exactly.
+- **`webcast_live`.** A lookup is triggered when this flag changes in a regular poll. While a launch
+  is webcasting, check that the changed-since request (capture 2 above) returns it.

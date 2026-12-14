@@ -42,6 +42,8 @@ export interface Ll2Launch {
   windowStart: string | null;
   windowEnd: string | null;
   status: Ll2Named;
+  /** Whether LL2 says the launch's webcast is on; null if the response does not say. */
+  webcastLive: boolean | null;
   rocketName: string | null;
   agency: { id: string; name: string } | null;
   mission: { name: string; description: string | null } | null;
@@ -125,10 +127,65 @@ export function validateLaunch(v: unknown): Ll2Launch | null {
     windowStart,
     windowEnd,
     status: { id: statusId, name: statusName, abbrev: str(v.status.abbrev) },
+    webcastLive: typeof v.webcast_live === "boolean" ? v.webcast_live : null,
     rocketName,
     agency,
     mission,
     pad: launchPad,
     raw: v,
   };
+}
+
+/** One entry of a `detailed` launch object's `vid_urls`. Its images are deliberately not read. */
+export interface Ll2Stream {
+  url: string;
+  title: string | null;
+  publisher: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  priority: number | null;
+  language: string | null;
+  live: boolean | null;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+/** A URL a client may safely open: http or https only. */
+function webUrl(v: unknown): string | null {
+  const url = str(v);
+  if (!url) return null;
+  try {
+    return ["http:", "https:"].includes(new URL(url).protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The stream list of a launch object, or null if it carries none. Only the URL is required of an
+ * entry; anything else missing or malformed is stored as not stated. A list with entries of which
+ * none can be read counts as no list: the shape has changed under us, and nothing should be withdrawn.
+ */
+export function streamList(raw: Record<string, unknown>): Ll2Stream[] | null {
+  if (!Array.isArray(raw.vid_urls)) return null;
+  const out: Ll2Stream[] = [];
+  for (const v of raw.vid_urls) {
+    if (!isObj(v)) continue;
+    const url = webUrl(v.url);
+    if (!url) continue;
+    const type = isObj(v.type) ? v.type : {};
+    out.push({
+      url,
+      title: str(v.title),
+      publisher: str(v.publisher),
+      typeId: id(type.id),
+      typeName: str(type.name),
+      priority: typeof v.priority === "number" && Number.isInteger(v.priority) ? v.priority : null,
+      language: isObj(v.language) ? str(v.language.name) : null,
+      live: typeof v.live === "boolean" ? v.live : null,
+      startTime: time(v.start_time) ?? null,
+      endTime: time(v.end_time) ?? null,
+    });
+  }
+  return out.length || !raw.vid_urls.length ? out : null;
 }

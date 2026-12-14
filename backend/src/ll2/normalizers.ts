@@ -27,6 +27,7 @@ import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
 import { ll2Assertion, type Ll2Launch } from "./shape";
 import { references } from "./references";
+import { streams } from "./streams";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
 export type PollOrigin = "incremental" | "sweep" | "lookup";
@@ -68,6 +69,8 @@ export interface NormalizeContext {
   settings: Settings;
   now: number;
   origin: PollOrigin;
+  /** A lookup of a Launch missing from the last sweep, which settles what became of it. */
+  absent: boolean;
   /** When the response was received. */
   retrievedAt: string;
   /** The request URL, used when a record has no URL of its own. */
@@ -87,7 +90,7 @@ export function isInWindow(l: Ll2Launch, now: number, settings: Settings): boole
   return Date.parse(l.net) <= now + settings.windowDays * 86_400_000;
 }
 
-/** Ended: a final outcome, or a target time that has passed (used only for lookups by id). */
+/** Ended: a final outcome, or a target time that has passed (used only for missing Launches). */
 function hasEnded(l: Ll2Launch, now: number): boolean {
   return FINAL_STATUS_IDS.has(l.status.id) || (l.net !== null && Date.parse(l.net) <= now);
 }
@@ -107,6 +110,7 @@ function launchFields(l: Ll2Launch, padId: number | null): LaunchPatch {
     agencySourceId: l.agency?.id ?? null,
     missionName: l.mission?.name ?? null,
     missionDescription: l.mission?.description ?? null,
+    webcastLive: l.webcastLive === null ? null : Number(l.webcastLive),
     padId,
     sourceId: l.id,
   };
@@ -240,10 +244,14 @@ export const launchAndPad: Normalizer = {
         ctx.counts.created++;
         if (scrubbedTry) await linkToScrubbed(ctx, launchId, scrubbedTry.id, l);
       }
-      const state = { inWindow, upcoming: ctx.origin === "lookup" ? !hasEnded(l, ctx.now) : true, lookupPending: false };
-      if (!sameState(states.get(launchId), state)) await setLaunchPollState(db, launchId, state);
+      const before = states.get(launchId);
+      // The feed lists upcoming Launches. A lookup of one missing from it decides for itself; any
+      // other lookup (for Streams, #7) says nothing either way, so an Overdue Launch stays listed.
+      const upcoming = ctx.origin !== "lookup" ? true : ctx.absent ? !hasEnded(l, ctx.now) : (before?.upcoming ?? true);
+      const state = { inWindow, upcoming, lookupPending: false };
+      if (!sameState(before, state)) await setLaunchPollState(db, launchId, state);
     }
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, references];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references];

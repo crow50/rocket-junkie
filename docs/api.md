@@ -84,8 +84,18 @@ countdown, using the flags below.
       },
       "streams": [
         {
-          "url": "https://www.youtube.com/watch?v=example",
+          "id": "1",
+          "url": "https://www.youtube.com/watch?v=exampleVid1",
           "title": "Starlink Mission",
+          "publisher": null,
+          "ll2Type": null,
+          "language": null,
+          "playbackKind": "youtube",
+          "hidden": false,
+          "hiddenReason": null,
+          "live": false,
+          "startTime": null,
+          "endTime": null,
           "provenance": {
             "class": "Derived",
             "agent": {
@@ -267,8 +277,18 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     },
     "streams": [
       {
-        "url": "https://www.youtube.com/watch?v=example",
+        "id": "1",
+        "url": "https://www.youtube.com/watch?v=exampleVid1",
         "title": "Starlink Mission",
+        "publisher": null,
+        "ll2Type": null,
+        "language": null,
+        "playbackKind": "youtube",
+        "hidden": false,
+        "hiddenReason": null,
+        "live": false,
+        "startTime": null,
+        "endTime": null,
         "provenance": {
           "class": "Derived",
           "agent": {
@@ -383,8 +403,8 @@ countdown. The names are kept in `backend/src/ll2/precision.ts`.
 
 ### Streams and References
 
-A Stream is `{ "url", "title", "provenance" }`. A Reference is `{ "id", "url", "title", "kind",
-"about", "aboutName", "provenance" }`:
+Each item has a `url`, a `title` (which may be null) and a `provenance`. A Stream's other fields are
+[below](#stream-fields). A Reference also has `id`, `kind`, `about` and `aboutName`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -395,16 +415,45 @@ A Stream is `{ "url", "title", "provenance" }`. A Reference is `{ "id", "url", "
 | `about` | string or null | What the page is about: `launch`, `rocket`, `agency`, `pad` or `program`. |
 | `aboutName` | string or null | That thing's name, so a client can label the page ("Falcon 9 · Wikipedia"). |
 
-Items keep the order in which they were attached. The `provenance` is that of the attachment: how
-the item came to be attached to this Launch, which is what the "Why am I seeing this?" sheet
+References keep the order in which they were attached; Streams are [ranked](#stream-order). The
+`provenance` is that of the attachment: how the item came to be attached to this Launch, which is what the "Why am I seeing this?" sheet
 explains. A Reference's `provenance` also has `fields`, an array naming every field of the source's
 record the page was seen in, alphabetically; it is empty for a source that is not such a record. An
 item is left out when its attachment or the item itself is Unverified (ADR-0004), or when it has been
 withdrawn.
 
-The poller does not ingest Streams yet, so that list stays empty in production until
-[#7](https://github.com/crow50/rocket-junkie/issues/7) lands. This contract already covers them, so
-clients can be built against it now.
+#### Stream fields
+
+Streams come from LL2's stream list, which the poller reads at set moments (see the
+[backend README](../backend/README.md#streams)), so they can lag LL2. A Stream that LL2 stops
+listing is withdrawn and no longer appears here.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Our id for this Stream. Use it as an opaque string. |
+| `url` | string | As LL2 gives it. Always `http` or `https` for a Stream from LL2. |
+| `title` | string or null | As LL2 gives it. |
+| `publisher` | string or null | As LL2 gives it. |
+| `ll2Type` | object or null | LL2's own classification, `{ "id", "name" }`, for example `Official Webcast`. Show it as LL2's: we make no claim of our own that a Stream is official. Names not seen before pass through. |
+| `language` | string or null | LL2's name for the language. |
+| `playbackKind` | string | `youtube`: a video id can be read from the URL (`watch?v=`, `youtu.be/`, `/live/`, `/embed/`), so it can be embedded. `open_link`: open the URL. `direct` is reserved and not produced yet. |
+| `hidden` | boolean | Hide this Stream by default. |
+| `hiddenReason` | string or null | Why it is hidden, to show as is. Set for links to X (`x.com`, `twitter.com`). |
+| `live` | boolean | LL2 says this Stream is live. Always `false` when LL2 says the Launch's webcast is not on, and on a scrubbed try. |
+| `startTime`, `endTime` | string or null | As LL2 gives them, ISO 8601. |
+| `provenance` | object | See above. |
+
+#### Stream order
+
+The array is ranked, best first. Hidden Streams are ranked like the rest, so a client that shows
+only unhidden ones keeps the order.
+
+1. By LL2 type: Official Webcast, Official Re-stream, Unofficial Webcast, Unofficial Re-stream,
+   Technical Webcast, 24/7 Live Feed, Web Conference, Video, then any other or no type.
+2. Always last: type Recap, and publisher exactly `The Space Devs` (their post-launch summaries).
+3. Within a group: LL2's priority (higher first), then live first, then the earlier start time.
+
+The type order, the sort-last types and publishers, and the priority direction are backend settings.
 
 #### References from LL2
 
@@ -428,9 +477,9 @@ Some links are never ingested: anything that is not `https`, social media and vi
 Wikipedia article for the mission itself.
 
 The Launch's `info_urls` arrive only with `detailed` responses
-([ADR-0006](adr/0006-stream-details-fetched-at-milestones.md)), so none are listed until the detailed
-lookups of #7 run. The other fields are read at the `normal` level the poller uses. Which of them LL2
-includes there is not yet confirmed from real responses.
+([ADR-0006](adr/0006-stream-details-fetched-at-milestones.md)), so they are listed once the Launch has
+had a detailed lookup, the same ones that fetch its Streams. The other fields are read at the `normal`
+level the poller uses. Which of them LL2 includes there is not yet confirmed from real responses.
 
 A page is withdrawn when a `detailed` response no longer lists it and includes every field it was
 seen in. A `normal` response never withdraws, nor does an absent object. A scrubbed try's References

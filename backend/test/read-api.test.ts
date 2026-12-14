@@ -188,9 +188,16 @@ describe("Streams, References and Provenance", () => {
       class: "Unverified", source: "YouTube search", method: "search", retrievedAt: "2026-12-11T03:10:00.000Z",
     });
 
+    // Attached through the domain module without any of LL2's Stream fields.
+    const bare = {
+      id: expect.any(String), publisher: null, ll2Type: null, language: null, playbackKind: "open_link", hidden: false, hiddenReason: null,
+      live: false,
+      startTime: null, endTime: null,
+    };
     const listed = await launchNamed("Falcon 9 Block 5 | Starlink Group 12-1");
     expect(listed.streams).toEqual([
       {
+        ...bare,
         url: "https://www.youtube.com/watch?v=official",
         title: "SpaceX webcast",
         provenance: {
@@ -202,6 +209,7 @@ describe("Streams, References and Provenance", () => {
         },
       },
       {
+        ...bare,
         url: "https://www.youtube.com/watch?v=thirdparty",
         title: null,
         provenance: {

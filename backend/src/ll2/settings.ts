@@ -2,6 +2,8 @@
 // environment: vars in wrangler.jsonc and the LL2_API_KEY secret. Nothing here is hardcoded per
 // deployment; the code only supplies defaults for tunables.
 
+import { DEFAULT_RANKING, type StreamRanking } from "../streams";
+
 export class SettingsError extends Error {
   override name = "SettingsError";
 }
@@ -48,6 +50,9 @@ export interface Settings {
   scrubLeadMinutes: number;
   /** Scrub inference (#6), M: a move is a scrub only if it lands this far beyond the window end. */
   scrubMarginMinutes: number;
+  /** Streams (#7): how long before liftoff each of the two milestone lookups is made. */
+  streamEarlyLookupMinutes: number;
+  streamLateLookupMinutes: number;
   /** The LL2 types of a Launch's `info_urls` entries that become References (#10). */
   referenceLinkTypes: string[];
   /** Social media and video hosts, never made References; subdomains included. */
@@ -132,6 +137,8 @@ export function parseSettings(env: Env): Settings {
     cursorOverlapMinutes: positive(env, "LL2_CURSOR_OVERLAP_MINUTES", 5),
     scrubLeadMinutes: positive(env, "LL2_SCRUB_LEAD_MINUTES", 360),
     scrubMarginMinutes: positive(env, "LL2_SCRUB_MARGIN_MINUTES", 360),
+    streamEarlyLookupMinutes: positive(env, "LL2_STREAM_EARLY_LOOKUP_MINUTES", 1440),
+    streamLateLookupMinutes: positive(env, "LL2_STREAM_LATE_LOOKUP_MINUTES", 60),
     referenceLinkTypes: list(env, "LL2_REFERENCE_LINK_TYPES", "Official Page"),
     socialHosts: list(env, "REFERENCE_SOCIAL_HOSTS", DEFAULT_SOCIAL_HOSTS).map((h) => h.toLowerCase()),
     appName: text(env, "APP_NAME"),
@@ -149,4 +156,23 @@ export function requestHeaders(s: Settings): Record<string, string> {
   };
   if (s.apiKey) headers.Authorization = `Token ${s.apiKey.reveal()}`;
   return headers;
+}
+
+const PRIORITY_DIRECTIONS = ["higher-first", "lower-first"];
+
+/**
+ * How Streams are ranked (#7). Read by the read API, so kept apart from `parseSettings`: listing
+ * Launches must not depend on what only the poller needs.
+ */
+export function parseStreamRanking(env: Env): StreamRanking {
+  const priority = text(env, "LL2_STREAM_PRIORITY", "higher-first");
+  if (!PRIORITY_DIRECTIONS.includes(priority)) {
+    throw new SettingsError(`LL2_STREAM_PRIORITY must be one of ${PRIORITY_DIRECTIONS.join(", ")}`);
+  }
+  return {
+    typeOrder: list(env, "LL2_STREAM_TYPE_ORDER", DEFAULT_RANKING.typeOrder.join(",")),
+    lastTypes: list(env, "LL2_STREAM_LAST_TYPES", DEFAULT_RANKING.lastTypes.join(",")),
+    lastPublishers: list(env, "LL2_STREAM_LAST_PUBLISHERS", DEFAULT_RANKING.lastPublishers.join(",")),
+    higherPriorityFirst: priority === "higher-first",
+  };
 }

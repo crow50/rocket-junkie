@@ -93,6 +93,7 @@ describe("asserted items", () => {
       agencySourceId: null,
       missionName: null,
       missionDescription: null,
+      webcastLive: null,
     });
     expect(got?.provenance).toMatchObject({
       class: "Asserted",

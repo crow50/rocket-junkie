@@ -3,6 +3,8 @@
 // (attachment subjects, derivation sources, the frozen-Launch rule). Terms follow CONTEXT.md.
 // Writes are sequential statements, not one transaction: the single poller is the only writer.
 
+import { hiddenReason } from "./streams";
+
 export type ProvenanceClass = "Asserted" | "Derived" | "Unverified";
 export type SubjectType = "launch"; // Events join later without reshaping Streams
 export type Subject = { type: SubjectType; id: number };
@@ -60,6 +62,8 @@ export interface Launch {
   agencySourceId: string | null;
   missionName: string | null;
   missionDescription: string | null;
+  /** 1 while the source says the webcast is on, 0 while it says not; null if never stated. */
+  webcastLive: number | null;
 }
 
 /**
@@ -79,6 +83,7 @@ const LAUNCH_DETAIL_COLUMNS = {
   agencySourceId: "agency_source_id",
   missionName: "mission_name",
   missionDescription: "mission_description",
+  webcastLive: "webcast_live",
 } as const;
 type LaunchDetailKey = keyof typeof LAUNCH_DETAIL_COLUMNS;
 const LAUNCH_COLUMNS: Record<keyof Launch, string> = {
@@ -95,7 +100,30 @@ export interface Pad {
   longitude: number | null;
   sourceId: string | null;
 }
-export interface Stream {
+/** A Stream's fields beyond its URL and title, as the source gives them. */
+export interface StreamDetail {
+  publisher: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  priority: number | null;
+  language: string | null;
+  /** 1 or 0 as the source says; trusted only while the Launch's webcast is on. */
+  live: number | null;
+  startTime: string | null;
+  endTime: string | null;
+}
+const STREAM_DETAIL_COLUMNS: Record<keyof StreamDetail, string> = {
+  publisher: "publisher",
+  typeId: "type_id",
+  typeName: "type_name",
+  priority: "priority",
+  language: "language",
+  live: "live",
+  startTime: "start_time",
+  endTime: "end_time",
+};
+const STREAM_DETAIL_KEYS = Object.keys(STREAM_DETAIL_COLUMNS) as (keyof StreamDetail)[];
+export interface Stream extends StreamDetail {
   id: number;
   url: string;
   title: string | null;
@@ -128,7 +156,7 @@ export type NewLaunch = { type: "launch"; name: string } & Partial<Omit<Launch, 
 export type NewItem =
   | NewLaunch
   | { type: "pad"; name: string; latitude?: number | null; longitude?: number | null; sourceId?: string | null }
-  | { type: "stream"; url: string; title?: string | null }
+  | ({ type: "stream"; url: string; title?: string | null } & Partial<StreamDetail>)
   | ({ type: "reference"; url: string } & Partial<ReferenceDetails>);
 
 type ItemMap = { launch: Launch; pad: Pad; stream: Stream; reference: Reference };
@@ -284,12 +312,18 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
         .bind(entityId, item.name, item.latitude ?? null, item.longitude ?? null, item.sourceId ?? null)
         .first();
       break;
-    case "stream":
+    case "stream": {
+      const columns = STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k]);
       row = await db
-        .prepare("INSERT INTO stream (entity_id, url, title) VALUES (?, ?, ?) RETURNING id")
-        .bind(entityId, item.url, item.title ?? null)
+        .prepare(
+          `INSERT INTO stream (entity_id, url, title, hidden_reason, ${columns.join(", ")})
+           VALUES (?, ?, ?, ?, ${columns.map(() => "?").join(", ")}) RETURNING id`,
+        )
+        // The hide rule applies to every Stream, however it came to us.
+        .bind(entityId, item.url, item.title ?? null, hiddenReason(item.url), ...STREAM_DETAIL_KEYS.map((k) => item[k] ?? null))
         .first();
       break;
+    }
     case "reference":
       row = await db
         .prepare(
@@ -363,6 +397,11 @@ export async function withdrawAttachment(db: D1Database, attachmentId: number, p
     .prepare("UPDATE attachment SET withdrawn_activity_id = ? WHERE id = ? AND withdrawn_activity_id IS NULL")
     .bind(activityId, attachmentId)
     .run();
+}
+
+/** A withdrawn attachment its source lists again is current again. */
+export async function reinstateAttachment(db: D1Database, attachmentId: number): Promise<void> {
+  await db.prepare("UPDATE attachment SET withdrawn_activity_id = NULL WHERE id = ?").bind(attachmentId).run();
 }
 
 /** Record an inferred fact about a subject (for example status "Scrubbed"). Always Derived. */
@@ -497,6 +536,27 @@ export async function updatePad(db: D1Database, padId: number, patch: PadPatch, 
     .run();
 }
 
+export type StreamFields = { title: string | null } & StreamDetail;
+
+/**
+ * Replace a Stream's fields with what the source now says; they hold only their latest value.
+ * Nothing is written when nothing changed.
+ */
+export async function updateStream(db: D1Database, stream: Stream, next: StreamFields, prov: AssertedInput): Promise<void> {
+  const keys = ["title", ...STREAM_DETAIL_KEYS] as const;
+  if (keys.every((k) => stream[k] === next[k])) return;
+  const activityId = await writeActivity(db, prov);
+  await db
+    .prepare("UPDATE prov_entity SET activity_id = ? WHERE id = (SELECT entity_id FROM stream WHERE id = ?)")
+    .bind(activityId, stream.id)
+    .run();
+  const columns = ["title", ...STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k])];
+  await db
+    .prepare(`UPDATE stream SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+    .bind(...keys.map((k) => next[k]), stream.id)
+    .run();
+}
+
 /** Apply an asserted change to what a Reference says about its page. */
 export async function updateReference(
   db: D1Database,
@@ -524,7 +584,7 @@ const ITEM_SQL: Record<ItemType, string> = {
     .map((c) => `t.${c}`)
     .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
-  stream: "t.id, t.url, t.title",
+  stream: ["t.id", "t.url", "t.title", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
   reference: "t.id, t.url, t.title, t.kind, t.about, t.about_name",
 };
 
@@ -539,6 +599,13 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
       ) as unknown as ItemMap[K];
     case "pad":
       return { id, name: r.name, latitude: r.latitude, longitude: r.longitude, sourceId: r.source_id } as ItemMap[K];
+    case "stream":
+      return {
+        id,
+        url: r.url,
+        title: r.title,
+        ...Object.fromEntries(STREAM_DETAIL_KEYS.map((k) => [k, r[STREAM_DETAIL_COLUMNS[k]] ?? null])),
+      } as ItemMap[K];
     case "reference":
       return { id, url: r.url, title: r.title, kind: r.kind, about: r.about, aboutName: r.about_name } as ItemMap[K];
     default:
@@ -753,6 +820,40 @@ export async function referencesAssertedBy(
   const out = new Map<number, AssertedReference[]>();
   for (const { launchId, ref } of found.values()) out.set(launchId, [...(out.get(launchId) ?? []), ref]);
   return out;
+}
+
+/** A Stream attached to a Launch by a source's own assertion. */
+export interface AssertedStream {
+  attachmentId: number;
+  withdrawn: boolean;
+  stream: Stream;
+}
+
+/**
+ * The Streams `source` asserts for a Launch, by URL. Withdrawn ones are included: a URL listed again
+ * is the same Stream. Attachments of any other origin are not the source's to change.
+ */
+export async function streamsAssertedBy(db: D1Database, launchId: number, source: string): Promise<Map<string, AssertedStream>> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${ITEM_SQL.stream}, a.id AS attachment_id, a.withdrawn_activity_id
+       FROM attachment a
+       JOIN prov_entity e ON e.id = a.entity_id
+       JOIN prov_activity ac ON ac.id = e.activity_id
+       JOIN prov_agent ag ON ag.id = ac.agent_id
+       JOIN stream t ON t.id = a.item_id
+       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'
+         AND e.class = 'Asserted' AND ag.kind = 'source' AND ag.name = ?
+       ORDER BY a.id`,
+    )
+    .bind(launchId, source)
+    .all<Row & { attachment_id: number; withdrawn_activity_id: number | null }>();
+  return new Map(
+    results.map((r) => [
+      r.url as string,
+      { attachmentId: r.attachment_id, withdrawn: r.withdrawn_activity_id !== null, stream: mapItem("stream", r) },
+    ]),
+  );
 }
 
 /**
