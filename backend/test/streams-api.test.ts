@@ -1,5 +1,6 @@
 // Streams as the app sees them (#7): a detailed lookup of a synthetic LL2 record, read back through
 // the Worker's read API. No LL2 response was captured; every fixture here is synthetic.
+import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nasa from "./fixtures/ll2/synthetic/lookup-detailed-nasa.json";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
@@ -167,5 +168,18 @@ describe("the order Streams are listed in", () => {
   it("is the ranked order, not the order LL2 lists them in", async () => {
     await looked(detailedStreams);
     expect(await ids()).toEqual(["synthetic01", "synthetic02", "synthetic03", "synthetic04"]);
+  });
+
+  it("follows the ranking settings", async () => {
+    const vars = env as unknown as Record<string, string>;
+    const before = vars.LL2_STREAM_TYPE_ORDER;
+    vars.LL2_STREAM_TYPE_ORDER = "Unofficial Re-stream,Unofficial Webcast,Official Webcast";
+    try {
+      await looked(detailedStreams);
+      // The Space Devs' video stays last whatever the order of types.
+      expect(await ids()).toEqual(["synthetic03", "synthetic02", "synthetic01", "synthetic04"]);
+    } finally {
+      vars.LL2_STREAM_TYPE_ORDER = before;
+    }
   });
 });

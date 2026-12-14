@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { parseSettings, requestHeaders, SettingsError } from "../src/ll2/settings";
+import { DEFAULT_RANKING } from "../src/streams";
+import { parseSettings, parseStreamRanking, requestHeaders, SettingsError } from "../src/ll2/settings";
 
 const base = { APP_NAME: "RocketJunkie", VERSION: "abc123", CONTACT_URL: "https://example.org/contact" };
 
@@ -95,6 +96,34 @@ describe("LL2 settings", () => {
   });
 });
 
+describe("Stream settings (#7)", () => {
+  it("make the lookups about 24 hours and 1 hour before liftoff unless told otherwise", () => {
+    expect(parseSettings(base)).toMatchObject({ streamEarlyLookupMinutes: 1440, streamLateLookupMinutes: 60 });
+    const s = parseSettings({ ...base, LL2_STREAM_EARLY_LOOKUP_MINUTES: "720", LL2_STREAM_LATE_LOOKUP_MINUTES: "30" });
+    expect(s).toMatchObject({ streamEarlyLookupMinutes: 720, streamLateLookupMinutes: 30 });
+    expect(() => parseSettings({ ...base, LL2_STREAM_LATE_LOOKUP_MINUTES: "0" })).toThrow(SettingsError);
+  });
+
+  it("rank by the type order, sort-last lists and priority direction, needing no poller settings", () => {
+    // The read API reads these, and must not fail for want of the poller's CONTACT_URL.
+    expect(parseStreamRanking({})).toEqual(DEFAULT_RANKING);
+    expect(
+      parseStreamRanking({
+        LL2_STREAM_TYPE_ORDER: "Video, Official Webcast",
+        LL2_STREAM_LAST_TYPES: "Recap,Highlights",
+        LL2_STREAM_LAST_PUBLISHERS: "Someone Else",
+        LL2_STREAM_PRIORITY: "lower-first",
+      }),
+    ).toEqual({
+      typeOrder: ["Video", "Official Webcast"],
+      lastTypes: ["Recap", "Highlights"],
+      lastPublishers: ["Someone Else"],
+      higherPriorityFirst: false,
+    });
+    expect(() => parseStreamRanking({ LL2_STREAM_PRIORITY: "sideways" })).toThrow(/LL2_STREAM_PRIORITY/);
+  });
+});
+
 describe("production configuration in wrangler.jsonc", () => {
   const vars = env as unknown as Record<string, unknown>;
   it("refuses to poll until the owner sets CONTACT_URL", () => {
@@ -105,6 +134,10 @@ describe("production configuration in wrangler.jsonc", () => {
     expect(s).toMatchObject({ baseUrl: "https://ll.thespacedevs.com", apiVersion: "2.3.0", detailLevel: "normal", callsPerHour: 15 });
     expect(s).toMatchObject({ scrubLeadMinutes: 360, scrubMarginMinutes: 360 });
     expect(vars.LL2_SCRUB_LEAD_MINUTES).toBe("360");
+    expect(s).toMatchObject({ streamEarlyLookupMinutes: 1440, streamLateLookupMinutes: 60 });
+    expect(vars.LL2_STREAM_EARLY_LOOKUP_MINUTES).toBe("1440");
+    expect(vars.LL2_STREAM_PRIORITY).toBe("higher-first");
+    expect(parseStreamRanking(vars)).toEqual(DEFAULT_RANKING);
     expect(vars.LL2_API_KEY).toBeUndefined();
   });
 });

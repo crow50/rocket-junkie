@@ -2,6 +2,8 @@
 // environment: vars in wrangler.jsonc and the LL2_API_KEY secret. Nothing here is hardcoded per
 // deployment; the code only supplies defaults for tunables.
 
+import { DEFAULT_RANKING, type StreamRanking } from "../streams";
+
 export class SettingsError extends Error {
   override name = "SettingsError";
 }
@@ -136,4 +138,29 @@ export function requestHeaders(s: Settings): Record<string, string> {
   };
   if (s.apiKey) headers.Authorization = `Token ${s.apiKey.reveal()}`;
   return headers;
+}
+
+/** A comma-separated list, or the fallback when unset. */
+function list(env: Env, key: string, fallback: string[]): string[] {
+  const value = text(env, key, "");
+  return value ? value.split(",").map((v) => v.trim()).filter(Boolean) : fallback;
+}
+
+const PRIORITY_DIRECTIONS = ["higher-first", "lower-first"];
+
+/**
+ * How Streams are ranked (#7). Read by the read API, so kept apart from `parseSettings`: listing
+ * Launches must not depend on what only the poller needs.
+ */
+export function parseStreamRanking(env: Env): StreamRanking {
+  const priority = text(env, "LL2_STREAM_PRIORITY", "higher-first");
+  if (!PRIORITY_DIRECTIONS.includes(priority)) {
+    throw new SettingsError(`LL2_STREAM_PRIORITY must be one of ${PRIORITY_DIRECTIONS.join(", ")}`);
+  }
+  return {
+    typeOrder: list(env, "LL2_STREAM_TYPE_ORDER", DEFAULT_RANKING.typeOrder),
+    lastTypes: list(env, "LL2_STREAM_LAST_TYPES", DEFAULT_RANKING.lastTypes),
+    lastPublishers: list(env, "LL2_STREAM_LAST_PUBLISHERS", DEFAULT_RANKING.lastPublishers),
+    higherPriorityFirst: priority === "higher-first",
+  };
 }

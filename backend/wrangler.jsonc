@@ -31,7 +31,16 @@
     "LL2_CURSOR_OVERLAP_MINUTES": "5",
     // Scrub inference (issue #6): lead time L and margin M. Starting guesses; tune after real scrubs.
     "LL2_SCRUB_LEAD_MINUTES": "360",
-    "LL2_SCRUB_MARGIN_MINUTES": "360"
+    "LL2_SCRUB_MARGIN_MINUTES": "360",
+    // Streams (issue #7). How long before liftoff the two milestone lookups are made.
+    "LL2_STREAM_EARLY_LOOKUP_MINUTES": "1440",
+    "LL2_STREAM_LATE_LOOKUP_MINUTES": "60",
+    // Ranking: LL2 type names best first, then what always comes last (matched exactly), and which
+    // way LL2's priority runs ("higher-first" or "lower-first"; confirm on real captures).
+    "LL2_STREAM_TYPE_ORDER": "Official Webcast,Official Re-stream,Unofficial Webcast,Unofficial Re-stream,Technical Webcast,24/7 Live Feed,Web Conference,Video",
+    "LL2_STREAM_LAST_TYPES": "Recap",
+    "LL2_STREAM_LAST_PUBLISHERS": "The Space Devs",
+    "LL2_STREAM_PRIORITY": "higher-first"
   },
   "triggers": {
     // One tick a minute; the tick itself decides whether an LL2 call is due.
