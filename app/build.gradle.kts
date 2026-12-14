@@ -17,6 +17,12 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        // The read API's base URL (docs/api.md). Set with -Procketjunkie.apiBaseUrl=https://... or in
+        // gradle.properties. The default can never be reached (.invalid), so without it the app shows
+        // its offline state, and tests run against fixtures.
+        val apiBaseUrl = providers.gradleProperty("rocketjunkie.apiBaseUrl").getOrElse("https://api.rocketjunkie.invalid")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     signingConfigs {
@@ -48,6 +54,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {

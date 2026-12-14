@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Rocket Junkie</string>
-    <string name="placeholder_subtitle">Scaffold build. Real features coming soon.</string>
     <!-- Visibility chip (issue #15): always labeled as an estimate, never a promise. -->
     <string name="visibility_likely">Visibility: Likely (estimate)</string>
     <string name="visibility_possible">Visibility: Possible (estimate)</string>

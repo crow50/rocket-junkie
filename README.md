@@ -2,7 +2,7 @@
 
 An Android app that puts everything needed to watch a rocket launch or other space event in one place: live stream, status, reference links, imagery. See [`CONTEXT.md`](CONTEXT.md) for the domain language and [`docs/adr/`](docs/adr/) for decisions.
 
-The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It is currently a scaffold with a single placeholder screen.
+The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It opens on the Launch list (upcoming Launches, read from the backend's [read API](docs/api.md)).
 
 ## Install on your phone
 
@@ -23,6 +23,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 - JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
 - Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
+- Point the app at a deployed backend with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev`. Without it the app cannot reach a backend and shows its offline state.
 
 ### Debug signing key
 
