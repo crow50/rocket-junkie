@@ -60,6 +60,8 @@ export interface Launch {
   agencySourceId: string | null;
   missionName: string | null;
   missionDescription: string | null;
+  /** 1 while the source says the webcast is on, 0 while it says not; null if never stated. */
+  webcastLive: number | null;
 }
 
 /**
@@ -79,6 +81,7 @@ const LAUNCH_DETAIL_COLUMNS = {
   agencySourceId: "agency_source_id",
   missionName: "mission_name",
   missionDescription: "mission_description",
+  webcastLive: "webcast_live",
 } as const;
 type LaunchDetailKey = keyof typeof LAUNCH_DETAIL_COLUMNS;
 const LAUNCH_COLUMNS: Record<keyof Launch, string> = {

@@ -22,6 +22,8 @@ export interface Ll2Launch {
   windowStart: string | null;
   windowEnd: string | null;
   status: Ll2Named;
+  /** Whether LL2 says the launch's webcast is on; null if the response does not say. */
+  webcastLive: boolean | null;
   rocketName: string | null;
   agency: { id: string; name: string } | null;
   mission: { name: string; description: string | null } | null;
@@ -105,6 +107,7 @@ export function validateLaunch(v: unknown): Ll2Launch | null {
     windowStart,
     windowEnd,
     status: { id: statusId, name: statusName, abbrev: str(v.status.abbrev) },
+    webcastLive: typeof v.webcast_live === "boolean" ? v.webcast_live : null,
     rocketName,
     agency,
     mission,

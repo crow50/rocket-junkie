@@ -88,3 +88,62 @@ describe("lookups before liftoff", () => {
     expect(ll2.lookups.map((l) => l.at)).toEqual([T0 + MIN, first - 24 * HOUR, second - 24 * HOUR]);
   });
 });
+
+describe("lookups on webcast events", () => {
+  // Far enough out that no milestone falls inside these hours.
+  const liftoff = T0 + 48 * HOUR;
+
+  /** A Launch first seen at T0 and given its first lookup. */
+  async function looked() {
+    const ll2 = fakeLl2();
+    ll2.show(launch(liftoff));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+    expect(ll2.lookups).toHaveLength(1);
+    return ll2;
+  }
+
+  it("are one when webcast_live turns true and one when it turns false", async () => {
+    const ll2 = await looked();
+
+    ll2.show(launch(liftoff, { webcastLive: true }));
+    await ll2.runTo(T0 + 3 * HOUR); // hourly polls keep reporting it live
+    expect(ll2.lookups).toHaveLength(2);
+
+    ll2.show(launch(liftoff));
+    await ll2.runTo(T0 + 5 * HOUR);
+    expect(ll2.lookups.map((l) => l.mode)).toEqual(["detailed", "detailed", "detailed"]);
+  });
+
+  it("are one when the Launch reaches an outcome", async () => {
+    const ll2 = await looked();
+    ll2.show(launch(liftoff, { status: "success" }));
+    await ll2.runTo(T0 + 3 * HOUR);
+    expect(ll2.lookups).toHaveLength(2);
+  });
+
+  it("are one, not two, when the outcome arrives as webcast_live turns false", async () => {
+    const ll2 = await looked();
+    ll2.show(launch(liftoff, { webcastLive: true }));
+    await ll2.runTo(T0 + 3 * HOUR);
+    ll2.show(launch(liftoff, { status: "success" }));
+    await ll2.runTo(T0 + 5 * HOUR);
+    expect(ll2.lookups).toHaveLength(3);
+  });
+
+  it("are made for an outcome found only after the Launch has left LL2's upcoming feed", async () => {
+    const soon = T0 + 5 * HOUR;
+    const ll2 = fakeLl2();
+    ll2.show(launch(soon));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+
+    ll2.show();
+    ll2.showById(launch(soon, { status: "success" }));
+    await ll2.tickAt(T0 + 6 * HOUR); // the sweep misses it
+    await ll2.runTo(T0 + 6 * HOUR + 10 * MIN);
+
+    // The first lookup, the lookup of the missing Launch, then one for its Streams.
+    expect(ll2.lookups.map((l) => l.mode)).toEqual(["detailed", "normal", "detailed"]);
+  });
+});

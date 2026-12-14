@@ -17,7 +17,15 @@ export interface LaunchOptions {
   /** The LL2 launch number, U(n). */
   n?: number;
   precision?: string;
+  webcastLive?: boolean;
+  /** An LL2 status id and name; "Go for Launch" unless given. */
+  status?: keyof typeof STATUSES;
 }
+
+const STATUSES = {
+  go: { id: 1, name: "Go for Launch", abbrev: "Go", description: "Go for Launch." },
+  success: { id: 3, name: "Launch Successful", abbrev: "Success", description: "Launch Successful." },
+};
 
 /** A synthetic LL2 launch object with an instantaneous window at `net`. */
 export function launch(net: number, opts: LaunchOptions = {}): Record<string, unknown> {
@@ -30,6 +38,8 @@ export function launch(net: number, opts: LaunchOptions = {}): Record<string, un
     window_start: iso(net),
     window_end: iso(net),
     net_precision: { id: 1, name: opts.precision ?? "Minute", abbrev: "", description: "" },
+    webcast_live: opts.webcastLive ?? false,
+    status: STATUSES[opts.status ?? "go"],
   };
 }
 
@@ -47,6 +57,7 @@ export interface Lookup {
 export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   let clock = T0;
   let launches: Record<string, unknown>[] = [];
+  let byIdOnly: Record<string, unknown>[] = [];
   const lookups: Lookup[] = [];
   const page = (results: unknown[]) => Response.json({ count: results.length, next: null, previous: null, results });
   const fetchFake = (async (input: RequestInfo | URL) => {
@@ -54,7 +65,7 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
     if (url.pathname === "/2.3.0/launches/upcoming/") return page(launches);
     const id = url.pathname.match(/^\/2\.3\.0\/launches\/([^/]+)\/$/)?.[1];
     lookups.push({ at: clock, n: Number(id?.slice(-12)), mode: url.searchParams.get("mode") });
-    const found = launches.find((l) => l.id === id);
+    const found = [...byIdOnly, ...launches].find((l) => l.id === id);
     return found ? Response.json(found) : Response.json({ detail: "Not found" }, { status: 404 });
   }) as typeof fetch;
   const settings = parseSettings({
@@ -72,6 +83,10 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
     lookups,
     show(...shown: Record<string, unknown>[]) {
       launches = shown;
+    },
+    /** Records LL2 still serves by id but no longer lists in its upcoming feed. */
+    showById(...shown: Record<string, unknown>[]) {
+      byIdOnly = shown;
     },
     get now() {
       return clock;

@@ -2,6 +2,7 @@
 // injected clock and stored state, so behaviour is tested deterministically.
 
 import { classifyPrecision } from "./precision";
+import { FINAL_STATUS_IDS } from "./schedule";
 import type { Settings } from "./settings";
 
 const MINUTE = 60_000;
@@ -19,25 +20,49 @@ export interface StreamLookupState {
   firstDone: boolean;
   /** Milestones already looked up for this target time. */
   done: Milestone[];
+  /** `webcast_live` and whether there is an outcome, as last observed. */
+  webcastLive: boolean;
+  ended: boolean;
+  /** `webcast_live` changed or an outcome arrived, and its lookup has not been made. */
+  eventPending: boolean;
 }
 
-export const NEW_LOOKUP_STATE: StreamLookupState = { targetTime: null, targetSince: null, firstDone: false, done: [] };
+export interface ObservedLaunch {
+  targetTime: string | null;
+  targetTimePrecision: string | null;
+  statusSourceId: string | null;
+  webcastLive: number | null;
+}
 
-/** The state after a poll at `seenAt` shows a Launch with this target time. */
-export function observeTarget(
-  state: StreamLookupState,
-  launch: { targetTime: string | null; targetTimePrecision: string | null },
-  seenAt: string,
-): StreamLookupState {
+/**
+ * The state after a poll at `seenAt` shows a Launch, given the state before (undefined the first
+ * time it is seen). Returns `state` itself when nothing changed.
+ */
+export function observeLaunch(state: StreamLookupState | undefined, launch: ObservedLaunch, seenAt: string): StreamLookupState {
   const hourKnown = classifyPrecision(launch.targetTimePrecision) === "hour-or-better";
   const targetTime = hourKnown ? launch.targetTime : null;
-  if (targetTime === state.targetTime) return state;
-  return { ...state, targetTime, targetSince: targetTime === null ? null : seenAt, done: [] };
+  const webcastLive = launch.webcastLive === null ? (state?.webcastLive ?? false) : launch.webcastLive === 1;
+  const ended = FINAL_STATUS_IDS.has(launch.statusSourceId ?? "");
+  const moved = !state || targetTime !== state.targetTime;
+  // An outcome already there when a Launch is first seen is not news.
+  const event = webcastLive !== (state?.webcastLive ?? false) || (state !== undefined && ended && !state.ended);
+  if (!moved && !event && ended === state.ended) return state;
+  return {
+    firstDone: state?.firstDone ?? false,
+    targetTime,
+    targetSince: targetTime === null ? null : moved ? seenAt : state.targetSince,
+    done: moved ? [] : state.done,
+    webcastLive,
+    ended,
+    eventPending: event || (state?.eventPending ?? false),
+  };
 }
 
 export interface LookupCandidate {
   launchId: number;
   sourceId: string;
+  /** Still upcoming and in the window. An event is looked up even once a Launch is neither. */
+  active: boolean;
   state: StreamLookupState;
 }
 export interface DueLookup extends LookupCandidate {
@@ -66,16 +91,16 @@ function milestonesDue(state: StreamLookupState, now: number, settings: Settings
 }
 
 /**
- * The lookups due now, one per Launch. `urgent` ones have a deadline. `spare` ones wait for budget
- * nothing else wants: the one made when a target time is first known to the hour.
+ * The lookups due now, one per Launch. `urgent` ones have a deadline or answer an event. `spare`
+ * ones wait for budget nothing else wants: the one made when a target time is first known to the hour.
  */
 export function dueLookups(candidates: LookupCandidate[], now: number, settings: Settings): { urgent: DueLookup[]; spare: DueLookup[] } {
   const urgent: DueLookup[] = [];
   const spare: DueLookup[] = [];
   for (const c of candidates) {
-    const milestones = milestonesDue(c.state, now, settings);
-    if (milestones.length) urgent.push({ ...c, milestones });
-    else if (!c.state.firstDone && c.state.targetTime !== null) spare.push({ ...c, milestones });
+    const milestones = c.active ? milestonesDue(c.state, now, settings) : [];
+    if (milestones.length || c.state.eventPending) urgent.push({ ...c, milestones });
+    else if (c.active && !c.state.firstDone && c.state.targetTime !== null) spare.push({ ...c, milestones });
   }
   return { urgent, spare };
 }

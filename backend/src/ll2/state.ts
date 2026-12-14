@@ -203,12 +203,18 @@ interface StreamLookupRow {
   first_done: number;
   early_done: number;
   late_done: number;
+  webcast_live: number;
+  ended: number;
+  event_pending: number;
 }
 const lookupState = (r: StreamLookupRow): StreamLookupState => ({
   targetTime: r.target_time,
   targetSince: r.target_since,
   firstDone: r.first_done === 1,
   done: [...(r.early_done ? (["early"] as const) : []), ...(r.late_done ? (["late"] as const) : [])],
+  webcastLive: r.webcast_live === 1,
+  ended: r.ended === 1,
+  eventPending: r.event_pending === 1,
 });
 
 /** The Stream lookup state of each of the given Launches that has one. */
@@ -225,25 +231,37 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
   return out;
 }
 
-/** Record the target time a poll showed. A new one starts its milestones afresh. */
-export async function setStreamTarget(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
+/** Save what a poll showed of a Launch. Which lookups have been made is kept, except as `done` says. */
+export async function saveStreamObservation(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO stream_lookup (launch_id, target_time, target_since) VALUES (?, ?, ?)
+      `INSERT INTO stream_lookup (launch_id, target_time, target_since, early_done, late_done, webcast_live, ended, event_pending)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, target_since = excluded.target_since,
-         early_done = 0, late_done = 0`,
+         early_done = excluded.early_done, late_done = excluded.late_done, webcast_live = excluded.webcast_live,
+         ended = excluded.ended, event_pending = excluded.event_pending`,
     )
-    .bind(launchId, s.targetTime, s.targetSince)
+    .bind(
+      launchId,
+      s.targetTime,
+      s.targetSince,
+      Number(s.done.includes("early")),
+      Number(s.done.includes("late")),
+      Number(s.webcastLive),
+      Number(s.ended),
+      Number(s.eventPending),
+    )
     .run();
 }
 
 /**
- * A lookup happened. It settles the first lookup and the milestones that were due, for the target
- * time they were due for: the response itself may have shown the target move.
+ * A lookup happened. It settles the first lookup, any event (including one the response itself
+ * shows) and the milestones that were due, for the target time they were due for: the response may
+ * have shown the target move.
  */
 export async function markLookupDone(db: D1Database, launchId: number, targetTime: string | null, milestones: Milestone[]): Promise<void> {
   await db.batch([
-    db.prepare("UPDATE stream_lookup SET first_done = 1 WHERE launch_id = ?").bind(launchId),
+    db.prepare("UPDATE stream_lookup SET first_done = 1, event_pending = 0 WHERE launch_id = ?").bind(launchId),
     ...milestones.map((m) =>
       db.prepare(`UPDATE stream_lookup SET ${m}_done = 1 WHERE launch_id = ? AND target_time = ?`).bind(launchId, targetTime),
     ),
@@ -251,17 +269,19 @@ export async function markLookupDone(db: D1Database, launchId: number, targetTim
 }
 
 /**
- * Live Launches still upcoming and in the window: the ones whose Streams we may look up. One
- * missing from the last sweep waits for its own lookup, which settles what became of it.
+ * Live Launches whose Streams we may look up: those still upcoming and in the window, and any with
+ * an event to answer. One missing from the last sweep waits for its own lookup, which settles what
+ * became of it.
  */
 export async function streamLookupCandidates(db: D1Database): Promise<LookupCandidate[]> {
   const { results } = await db
     .prepare(
-      `SELECT sl.*, l.source_id FROM stream_lookup sl
+      `SELECT sl.*, l.source_id, (s.upcoming = 1 AND s.in_window = 1) AS active FROM stream_lookup sl
        JOIN launch l ON l.id = sl.launch_id JOIN launch_poll_state s ON s.launch_id = l.id
-       WHERE s.upcoming = 1 AND s.in_window = 1 AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
+       WHERE ((s.upcoming = 1 AND s.in_window = 1) OR sl.event_pending = 1)
+         AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
        ORDER BY l.target_time, l.id`,
     )
-    .all<StreamLookupRow & { source_id: string }>();
-  return results.map((r) => ({ launchId: r.launch_id, sourceId: r.source_id, state: lookupState(r) }));
+    .all<StreamLookupRow & { source_id: string; active: number }>();
+  return results.map((r) => ({ launchId: r.launch_id, sourceId: r.source_id, active: r.active === 1, state: lookupState(r) }));
 }

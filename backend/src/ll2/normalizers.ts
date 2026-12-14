@@ -29,12 +29,12 @@ import type { Settings } from "./settings";
 import type { Ll2Launch } from "./shape";
 import {
   launchPollStates,
+  saveStreamObservation,
   setLaunchPollState,
-  setStreamTarget,
   streamLookupStates,
   type LaunchPollState,
 } from "./state";
-import { NEW_LOOKUP_STATE, observeTarget } from "./stream-lookups";
+import { observeLaunch } from "./stream-lookups";
 
 export const SOURCE_NAME = "Launch Library 2";
 export type PollOrigin = "incremental" | "sweep" | "lookup";
@@ -118,6 +118,7 @@ function launchFields(l: Ll2Launch, padId: number | null): LaunchPatch {
     agencySourceId: l.agency?.id ?? null,
     missionName: l.mission?.name ?? null,
     missionDescription: l.mission?.description ?? null,
+    webcastLive: l.webcastLive === null ? null : Number(l.webcastLive),
     padId,
     sourceId: l.id,
   };
@@ -266,8 +267,8 @@ export const launchStreams: Normalizer = {
     const states = await streamLookupStates(db, [...held.values()].map((l) => l.id));
     for (const launch of held.values()) {
       const before = states.get(launch.id);
-      const after = observeTarget(before ?? NEW_LOOKUP_STATE, launch, ctx.retrievedAt);
-      if (!before || before.targetTime !== after.targetTime) await setStreamTarget(db, launch.id, after);
+      const after = observeLaunch(before, launch, ctx.retrievedAt);
+      if (after !== before) await saveStreamObservation(db, launch.id, after);
     }
   },
 };
