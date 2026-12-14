@@ -1,0 +1,100 @@
+package app.rocketjunkie.launchlist
+
+import org.json.JSONException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Instant
+
+/** Seam: reading `GET /launches` (docs/api.md) into what the screen uses. */
+@RunWith(RobolectricTestRunner::class)
+class LaunchListJsonTest {
+    private fun launch(id: String) = parsedFixture().launches.single { it.id == id }
+
+    @Test
+    fun readsTheListAndItsFreshness() {
+        val parsed = parsedFixture()
+        assertEquals(Instant.parse("2026-12-14T11:48:00Z"), parsed.dataAsOf)
+        assertEquals(17, parsed.launches.size)
+        val first = launch("1")
+        assertEquals("Hour precision, Go", first.name)
+        assertEquals("Falcon 9 Block 5", first.rocket)
+        assertEquals("Space Launch Complex 40", first.padName)
+        assertEquals("Go for Launch", first.status)
+        assertEquals(LaunchState.GO, first.state)
+    }
+
+    @Test
+    fun usesTheBodysServerTimeWhenThereIsOneAndTheFallbackWhenThereIsNot() {
+        assertEquals(NOW, parsedFixture("launches-synthetic.json", at = NOW).serverTime)
+        val elsewhere = Instant.parse("2020-01-01T00:00:00Z")
+        assertEquals(NOW, parsedFixture("launches-with-server-time.json", at = elsewhere).serverTime)
+    }
+
+    @Test
+    fun beforeTheFirstPollDataAsOfIsAbsentAndThatIsNotAnError() {
+        val parsed = parsedFixture("launches-before-first-poll.json")
+        assertNull(parsed.dataAsOf)
+        assertTrue(parsed.launches.isEmpty())
+    }
+
+    @Test
+    fun aScrubOnTheLaunchMakesItScrubbedWhateverItsStatusSays() {
+        assertEquals("Go for Launch", launch("11").status)
+        assertEquals(LaunchState.SCRUBBED, launch("11").state)
+        assertEquals(LaunchState.GO, launch("12").state)
+    }
+
+    @Test
+    fun theApisStateAndOverdueFlagArePreferredWhenItServesThem() {
+        assertTrue(launch("15").overdue)
+        assertEquals(LaunchState.GO, launch("15").state)
+    }
+
+    @Test
+    fun withoutTheOverdueFlagThePhoneAppliesTheSameRuleAtServerTime() {
+        assertTrue("target and window passed", launch("14").overdue)
+        assertFalse("target time still ahead", launch("16").overdue)
+        assertFalse("in flight is never overdue", launch("8").overdue)
+        assertFalse("recent success is never overdue", launch("9").overdue)
+        assertFalse("a Scrubbed try is never overdue", launch("11").overdue)
+        assertFalse("Date TBD is never overdue", launch("6").overdue)
+    }
+
+    @Test
+    fun theTbdFlagsComeFromTheApi() {
+        assertTrue(launch("3").timeTbd && !launch("3").dateTbd)
+        assertTrue(launch("6").dateTbd && !launch("6").timeTbd)
+        assertTrue(launch("7").dateTbd)
+        assertTrue(!launch("1").dateTbd && !launch("1").timeTbd)
+    }
+
+    @Test
+    fun withoutTheFlagsAnUnrecognisedPrecisionIsDateTbd() {
+        val body = """{"dataAsOf":null,"launches":[
+            {"id":"a","name":"A","status":"Go for Launch","targetTime":"2027-01-01T00:00:00Z","targetTimePrecision":"Hour"},
+            {"id":"b","name":"B","status":"Go for Launch","targetTime":"2027-01-01T00:00:00Z","targetTimePrecision":"Afternoon"},
+            {"id":"c","name":"C","status":"Go for Launch","targetTime":"2027-01-01T00:00:00Z","targetTimePrecision":"Sometime Soon"},
+            {"id":"d","name":"D","status":"Go for Launch","targetTime":null,"targetTimePrecision":"Hour"}]}"""
+        val (a, b, c, d) = LaunchListJson.parse(body, NOW).launches
+        assertTrue(!a.dateTbd && !a.timeTbd)
+        assertTrue(!b.dateTbd && b.timeTbd)
+        assertTrue(c.dateTbd)
+        assertTrue("no target time means no countdown", d.dateTbd)
+    }
+
+    @Test
+    fun aLaunchWeCannotReadDoesNotHideTheRest() {
+        val body = """{"dataAsOf":null,"launches":[{"name":"no id"},{"id":"ok","name":"OK"},"junk"]}"""
+        assertEquals(listOf("ok"), LaunchListJson.parse(body, NOW).launches.map { it.id })
+    }
+
+    @Test(expected = JSONException::class)
+    fun aBodyThatIsNotALaunchListIsRejected() {
+        LaunchListJson.parse("<html>Bad gateway</html>", NOW)
+    }
+}

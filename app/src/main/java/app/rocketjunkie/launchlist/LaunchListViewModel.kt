@@ -1,0 +1,89 @@
+package app.rocketjunkie.launchlist
+
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Clock
+import java.time.Instant
+
+/** The two clocks the screen reads: the phone's wall clock and the monotonic one. */
+data class Moment(val wall: Instant, val elapsedMillis: Long)
+
+/** Everything the list screen depends on, so a test can swap the network and the clocks for fixtures. */
+class LaunchListEnvironment(
+    val source: LaunchSource,
+    val cache: LaunchCache,
+    val settings: () -> LaunchListSettings,
+    val wallClock: Clock = Clock.systemUTC(),
+    val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+) {
+    fun now() = Moment(wallClock.instant(), elapsedRealtime())
+}
+
+class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() {
+    private val controller = LaunchListController(
+        environment.source,
+        environment.cache,
+        environment.wallClock,
+        environment.elapsedRealtime,
+    )
+    val state = controller.state
+    val refreshing = controller.refreshing
+
+    private val _settings = MutableStateFlow(LaunchListSettings())
+
+    /** Read from disk off the main thread: at start, then each time the list refreshes by itself. */
+    val settings: StateFlow<LaunchListSettings> = _settings.asStateFlow()
+
+    private var loop: Job? = null
+
+    init {
+        viewModelScope.launch {
+            controller.restore()
+            loadSettings()
+        }
+    }
+
+    private suspend fun loadSettings() {
+        _settings.value = withContext(Dispatchers.IO) { environment.settings() }
+    }
+
+    /**
+     * The screen is visible: refresh now (that covers coming to the foreground) and then every
+     * refresh interval until [onHidden].
+     */
+    fun onVisible() {
+        if (loop?.isActive == true) return
+        loop = viewModelScope.launch {
+            while (true) {
+                loadSettings()
+                controller.refresh()
+                delay(_settings.value.refreshEvery.toMillis())
+            }
+        }
+    }
+
+    fun onHidden() {
+        loop?.cancel()
+        loop = null
+    }
+
+    /** Pull-to-refresh and Retry. */
+    fun refresh() {
+        viewModelScope.launch { controller.refresh() }
+    }
+
+    class Factory(private val environment: LaunchListEnvironment) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = LaunchListViewModel(environment) as T
+    }
+}
