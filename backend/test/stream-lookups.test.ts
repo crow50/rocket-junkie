@@ -1,7 +1,8 @@
 // When the poller fetches a Launch's Streams (#7, ADR-0006), observed through runTick: the lookups
 // by id it sends to a fake LL2 under an injected clock. All data is synthetic (see support/fake-ll2).
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeLl2, HOUR, launch, MIN, resetDb, T0 } from "./support/fake-ll2";
+import { getPollState } from "../src/ll2/state";
+import { db, fakeLl2, HOUR, launch, MIN, resetDb, T0 } from "./support/fake-ll2";
 
 // Each test steps the cron minute by minute over hours of simulated time.
 vi.setConfig({ testTimeout: 30_000 });
@@ -145,5 +146,32 @@ describe("lookups on webcast events", () => {
 
     // The first lookup, the lookup of the missing Launch, then one for its Streams.
     expect(ll2.lookups.map((l) => l.mode)).toEqual(["detailed", "normal", "detailed"]);
+  });
+});
+
+describe("a lookup that fails", () => {
+  const liftoff = T0 + 48 * HOUR;
+
+  it("is tried again after backing off, when LL2 throttles", async () => {
+    const ll2 = fakeLl2();
+    ll2.answerLookups(() => new Response("slow down", { status: 429, headers: { "Retry-After": "600" } }));
+    ll2.show(launch(liftoff));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 5 * MIN);
+    ll2.answerLookups();
+    await ll2.runTo(T0 + 40 * MIN);
+
+    expect(ll2.lookups.map((l) => l.at)).toEqual([T0 + MIN, T0 + 11 * MIN]);
+  });
+
+  it("is not repeated when LL2 refuses that one request, and the others carry on", async () => {
+    const ll2 = fakeLl2();
+    ll2.answerLookups((n) => (n === 1 ? new Response("bad request", { status: 400 }) : undefined));
+    ll2.show(launch(liftoff), launch(liftoff + HOUR, { n: 2 }));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 30 * MIN);
+
+    expect(ll2.lookups.map((l) => l.n)).toEqual([1, 2]);
+    expect((await getPollState(db)).backoffUntil).toBeNull();
   });
 });

@@ -59,12 +59,16 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   let launches: Record<string, unknown>[] = [];
   let byIdOnly: Record<string, unknown>[] = [];
   const lookups: Lookup[] = [];
+  let answer: ((n: number) => Response | undefined) | undefined;
   const page = (results: unknown[]) => Response.json({ count: results.length, next: null, previous: null, results });
   const fetchFake = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname === "/2.3.0/launches/upcoming/") return page(launches);
     const id = url.pathname.match(/^\/2\.3\.0\/launches\/([^/]+)\/$/)?.[1];
-    lookups.push({ at: clock, n: Number(id?.slice(-12)), mode: url.searchParams.get("mode") });
+    const n = Number(id?.slice(-12));
+    lookups.push({ at: clock, n, mode: url.searchParams.get("mode") });
+    const answered = answer?.(n);
+    if (answered) return answered;
     const found = [...byIdOnly, ...launches].find((l) => l.id === id);
     return found ? Response.json(found) : Response.json({ detail: "Not found" }, { status: 404 });
   }) as typeof fetch;
@@ -87,6 +91,10 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
     /** Records LL2 still serves by id but no longer lists in its upcoming feed. */
     showById(...shown: Record<string, unknown>[]) {
       byIdOnly = shown;
+    },
+    /** Answer lookups by id with these instead; return undefined to serve the record. */
+    answerLookups(with_?: (n: number) => Response | undefined) {
+      answer = with_;
     },
     get now() {
       return clock;

@@ -181,8 +181,16 @@ async function runStreamLookups(run: Run, priority: "urgent" | "spare", limit: n
   const due = dueLookups(await streamLookupCandidates(db), now(), settings)[priority].slice(0, limit);
   for (const { launchId, sourceId, state, milestones } of due) {
     const url = run.client.lookupUrl(sourceId, "detailed");
-    const response = await run.client.get(url, "lookup");
-    await ingest(run, [response.body], "lookup", url, response.receivedAt);
+    try {
+      const response = await run.client.get(url, "lookup");
+      // A 404 says nothing about Streams. Whether the Launch is gone is for the sweep to decide.
+      if (response.status !== 404) await ingest(run, [response.body], "lookup", url, response.receivedAt);
+    } catch (e) {
+      // 429/5xx and budget stop the tick and leave the lookup owed. Any other refusal concerns this
+      // id only: give up on it rather than repeat it every minute.
+      if (!(e instanceof Ll2RequestError)) throw e;
+      run.deps.log?.("ll2-lookup-refused", { sourceId, status: e.status });
+    }
     await markLookupDone(db, launchId, state.targetTime, milestones);
     done++;
   }
