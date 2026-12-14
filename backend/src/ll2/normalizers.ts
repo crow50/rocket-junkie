@@ -15,9 +15,10 @@ import {
   recordInferredFact,
   scrubbedAmong,
   setPreviousLaunch,
-  streamUrls,
+  streamsOfLaunch,
   updateLaunch,
   updatePad,
+  updateStream,
   type AssertedInput,
   type ClearableLaunchField,
   type DerivedInput,
@@ -268,16 +269,22 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-/** Attach each Stream in a Launch's stream list that it does not hold yet: one per distinct URL. */
+/** Store a Launch's stream list: one Stream per distinct URL, holding what LL2 now says. */
 async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2Stream[], sourceUrl: string | null) {
   const { db } = ctx;
   const prov: AssertedInput = { ...asserted(ctx, sourceUrl), method: "vid_urls" };
-  const held = await streamUrls(db, launchId);
-  for (const { live, ...stream } of list) {
-    if (held.has(stream.url)) continue;
-    held.add(stream.url);
-    const { id } = await recordAssertion(db, { type: "stream", ...stream, live: live === null ? null : Number(live) }, prov);
-    await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
+  const held = await streamsOfLaunch(db, launchId);
+  // A URL listed twice is one Stream; the first entry stands.
+  const byUrl = new Map([...list].reverse().map((s) => [s.url, s]));
+  for (const { url, live, ...rest } of byUrl.values()) {
+    const fields = { ...rest, live: live === null ? null : Number(live) };
+    const stream = held.get(url);
+    if (stream) {
+      await updateStream(db, stream, fields, prov);
+    } else {
+      const { id } = await recordAssertion(db, { type: "stream", url, ...fields }, prov);
+      await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
+    }
   }
 }
 

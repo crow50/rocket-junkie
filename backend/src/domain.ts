@@ -489,6 +489,27 @@ export async function updatePad(db: D1Database, padId: number, patch: PadPatch, 
     .run();
 }
 
+export type StreamFields = { title: string | null } & StreamDetail;
+
+/**
+ * Replace a Stream's fields with what the source now says; they hold only their latest value.
+ * Nothing is written when nothing changed.
+ */
+export async function updateStream(db: D1Database, stream: Stream, next: StreamFields, prov: AssertedInput): Promise<void> {
+  const keys = ["title", ...STREAM_DETAIL_KEYS] as const;
+  if (keys.every((k) => stream[k] === next[k])) return;
+  const activityId = await writeActivity(db, prov);
+  await db
+    .prepare("UPDATE prov_entity SET activity_id = ? WHERE id = (SELECT entity_id FROM stream WHERE id = ?)")
+    .bind(activityId, stream.id)
+    .run();
+  const columns = ["title", ...STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k])];
+  await db
+    .prepare(`UPDATE stream SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+    .bind(...keys.map((k) => next[k]), stream.id)
+    .run();
+}
+
 // ---------- reading ----------
 
 const ITEM_SQL: Record<ItemType, string> = {
@@ -750,14 +771,14 @@ export async function getLaunchHistory(db: D1Database, launchId: number): Promis
   }));
 }
 
-/** The URLs of the Streams attached to a Launch. */
-export async function streamUrls(db: D1Database, launchId: number): Promise<Set<string>> {
+/** The Streams attached to a Launch, by URL. */
+export async function streamsOfLaunch(db: D1Database, launchId: number): Promise<Map<string, Stream>> {
   const { results } = await db
     .prepare(
-      `SELECT i.url FROM attachment a JOIN stream i ON i.id = a.item_id
-       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'`,
+      `SELECT ${ITEM_SQL.stream} FROM attachment a JOIN stream t ON t.id = a.item_id
+       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream' ORDER BY t.id`,
     )
     .bind(launchId)
-    .all<{ url: string }>();
-  return new Set(results.map((r) => r.url));
+    .all<Row>();
+  return new Map(results.map((r) => [r.url as string, mapItem("stream", r)]));
 }

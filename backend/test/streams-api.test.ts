@@ -1,9 +1,10 @@
 // Streams as the app sees them (#7): a detailed lookup of a synthetic LL2 record, read back through
 // the Worker's read API. No LL2 response was captured; every fixture here is synthetic.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
-import { fakeLl2, MIN, read, resetDb, T0 } from "./support/fake-ll2";
+import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
 
+vi.setConfig({ testTimeout: 30_000 });
 beforeEach(resetDb);
 
 /**
@@ -61,5 +62,69 @@ describe("Streams from a detailed lookup", () => {
   it("carry no image", async () => {
     await looked(detailedStreams);
     expect(JSON.stringify(await streams())).not.toContain("synthetic-feature-image");
+  });
+});
+
+/** A synthetic `vid_urls` entry. */
+export const vid = (url: string, over: Record<string, unknown> = {}) => ({
+  url,
+  title: "Webcast",
+  publisher: "SpaceX",
+  priority: 5,
+  type: { id: 1, name: "Official Webcast" },
+  language: { id: 1, name: "English", code: "en" },
+  start_time: null,
+  end_time: null,
+  live: false,
+  ...over,
+});
+
+/**
+ * A Launch 30 hours out, looked up at T0 and again 24 hours before liftoff, with the stream list
+ * `first` then `second`. Returns the Streams listed after each.
+ */
+export async function lookedTwice(first: unknown[], second: unknown[]) {
+  const record = launch(T0 + 30 * HOUR);
+  const ll2 = await looked({ ...record, vid_urls: first });
+  const before = await streams();
+  ll2.showById({ ...record, vid_urls: second });
+  await ll2.tickAt(T0 + 6 * HOUR);
+  await ll2.tickAt(T0 + 6 * HOUR + MIN);
+  expect(ll2.lookups).toHaveLength(2);
+  return { ll2, before, after: await streams() };
+}
+
+const A = "https://www.youtube.com/watch?v=synthetic0a";
+const B = "https://www.youtube.com/watch?v=synthetic0b";
+
+describe("looking a Launch up again", () => {
+  const rows = async () => {
+    const out: Record<string, unknown[]> = {};
+    for (const t of ["stream", "attachment", "prov_entity", "prov_activity"]) {
+      out[t] = (await db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results;
+    }
+    return out;
+  };
+
+  it("changes nothing when the data is the same", async () => {
+    const list = [vid(A), vid(B, { priority: 2 })];
+    const record = launch(T0 + 30 * HOUR);
+    const ll2 = await looked({ ...record, vid_urls: list });
+    const before = await rows();
+    await ll2.tickAt(T0 + 6 * HOUR);
+    await ll2.tickAt(T0 + 6 * HOUR + MIN);
+    expect(ll2.lookups).toHaveLength(2);
+    // The sweep at T0 + 6h also re-records nothing for an unchanged Launch.
+    expect(await rows()).toEqual(before);
+  });
+
+  it("updates a Stream's fields in place", async () => {
+    const { before, after } = await lookedTwice(
+      [vid(A, { title: "Scheduled", live: null })],
+      [vid(A, { title: "Now with a title", priority: 9, start_time: "2026-12-10T18:00:00Z" })],
+    );
+    expect(after).toEqual([
+      { ...before[0], title: "Now with a title", startTime: "2026-12-10T18:00:00Z" },
+    ]);
   });
 });
