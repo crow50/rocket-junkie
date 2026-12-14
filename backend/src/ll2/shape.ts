@@ -130,16 +130,28 @@ export interface Ll2Stream {
   endTime: string | null;
 }
 
+/** A URL a client may safely open: http or https only. */
+function webUrl(v: unknown): string | null {
+  const url = str(v);
+  if (!url) return null;
+  try {
+    return ["http:", "https:"].includes(new URL(url).protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The stream list of a launch object, or null if it carries none. Only the URL is required of an
- * entry; anything else missing or malformed is stored as not stated.
+ * entry; anything else missing or malformed is stored as not stated. A list with entries of which
+ * none can be read counts as no list: the shape has changed under us, and nothing should be withdrawn.
  */
 export function streamList(raw: Record<string, unknown>): Ll2Stream[] | null {
   if (!Array.isArray(raw.vid_urls)) return null;
   const out: Ll2Stream[] = [];
   for (const v of raw.vid_urls) {
     if (!isObj(v)) continue;
-    const url = str(v.url);
+    const url = webUrl(v.url);
     if (!url) continue;
     const type = isObj(v.type) ? v.type : {};
     out.push({
@@ -155,5 +167,5 @@ export function streamList(raw: Record<string, unknown>): Ll2Stream[] | null {
       endTime: time(v.end_time) ?? null,
     });
   }
-  return out;
+  return out.length || !raw.vid_urls.length ? out : null;
 }

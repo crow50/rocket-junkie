@@ -322,3 +322,23 @@ describe("a Scrubbed try (#6)", () => {
     expect(summary(old.streams)).toEqual([[A, false]]);
   });
 });
+
+describe("what LL2 sends is untrusted", () => {
+  it("skips an entry without a web URL and keeps the rest", async () => {
+    await looked({
+      ...launch(T0 + 30 * HOUR),
+      vid_urls: [vid("javascript:alert(1)"), vid("intent://scan/#Intent;end"), vid("not a url"), null, { title: "No URL" }, vid(A)],
+    });
+    expect((await streams()).map((s) => s.url)).toEqual([A]);
+  });
+
+  it("does not withdraw on a list in which no entry can be read", async () => {
+    const { after } = await lookedTwice([vid(A)], [{ link: A, title: "A renamed field" }]);
+    expect(after.map((s) => s.url)).toEqual([A]);
+  });
+
+  it("puts the higher priority first among Streams of one type, as LL2 gives priority", async () => {
+    await looked({ ...launch(T0 + 30 * HOUR), vid_urls: [vid(A, { priority: 2 }), vid(B, { priority: 8 })] });
+    expect((await streams()).map((s) => s.url)).toEqual([B, A]);
+  });
+});
