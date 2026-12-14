@@ -46,14 +46,17 @@ export class CallBudget {
   used(now: number): number {
     return this.#inWindow(now).length;
   }
+  /** What sweeps and lookups may use between them in any hour. */
+  get shared(): number {
+    return Math.max(0, this.callsPerHour - this.incrementalReserve);
+  }
   /** Calls left in the window for `kind`. */
   available(kind: CallKind, now: number): number {
     const calls = this.#inWindow(now);
     const remaining = this.callsPerHour - calls.length;
     if (kind === "incremental") return Math.max(0, remaining);
     const otherUsed = calls.filter((c) => c.kind !== "incremental").length;
-    const otherCap = Math.max(0, this.callsPerHour - Math.min(this.incrementalReserve, this.callsPerHour));
-    return Math.max(0, Math.min(remaining, otherCap - otherUsed));
+    return Math.max(0, Math.min(remaining, this.shared - otherUsed));
   }
   canSpend(kind: CallKind, now: number, n = 1): boolean {
     return this.available(kind, now) >= n;
@@ -150,7 +153,9 @@ export function planTick(input: PlanInput): Plan {
   const sweepPages = Math.max(1, input.sweepPagesEstimate);
   plan.sweep = sweepDue && budget.canSpend("sweep", now, sweepPages);
   if (plan.sweep) for (let i = 0; i < sweepPages; i++) budget.record("sweep", now);
-  const free = budget.available("lookup", now) - sweepPages - SPARE_HEADROOM;
+  // Never so much headroom that a small budget leaves spare lookups no call at all.
+  const headroom = Math.max(0, Math.min(sweepPages + SPARE_HEADROOM, budget.shared - 1));
+  const free = budget.available("lookup", now) - headroom;
   plan.spare = Math.max(0, Math.min(input.spareLookups, free));
   return plan;
 }

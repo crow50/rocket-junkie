@@ -192,3 +192,45 @@ describe("a Stream lookup", () => {
     expect((await read("/launches")).launches).toHaveLength(1);
   });
 });
+
+/** The largest number of calls in any 60-minute window. */
+const maxPerHour = (calls: { at: number }[]) =>
+  Math.max(0, ...calls.map((c) => calls.filter((o) => o.at > c.at - HOUR && o.at <= c.at).length));
+
+describe("the call budget", () => {
+  const farOff = (count: number) => Array.from({ length: count }, (_, i) => launch(T0 + (48 + i) * HOUR, { n: i + 1 }));
+
+  it("spreads first lookups over spare budget, without delaying a sweep", async () => {
+    const ll2 = fakeLl2();
+    ll2.show(...farOff(20));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 6 * HOUR + 5 * MIN);
+
+    expect(maxPerHour(ll2.calls)).toBeLessThanOrEqual(15);
+    expect(ll2.lookups.map((l) => l.n).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(ll2.lookups.filter((l) => l.at < T0 + HOUR).length).toBeLessThan(12); // some had to wait
+    expect(ll2.calls.filter((c) => c.kind === "sweep").map((c) => c.at)).toEqual([T0, T0 + 6 * HOUR]);
+  });
+
+  it("still makes a first lookup when the budget is small", async () => {
+    const ll2 = fakeLl2({ LL2_CALLS_PER_HOUR: "4" });
+    ll2.show(...farOff(1));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 3 * HOUR);
+    expect(ll2.lookups).toHaveLength(1);
+  });
+
+  it("gives the last spare call to a lookup with a deadline, ahead of a sweep", async () => {
+    // Two calls an hour: the hourly incremental poll and one other. The 24-hour lookup and the
+    // six-hourly sweep fall due together.
+    const ll2 = fakeLl2({ LL2_CALLS_PER_HOUR: "2" });
+    ll2.show(launch(T0 + 30 * HOUR));
+    await ll2.tickAt(T0);
+    await ll2.runTo(T0 + 7 * HOUR + 5 * MIN);
+
+    expect(ll2.lookups.map((l) => l.at)).toContain(T0 + 6 * HOUR);
+    const sweeps = ll2.calls.filter((c) => c.kind === "sweep").map((c) => c.at);
+    expect(sweeps).toEqual([T0, T0 + 7 * HOUR]);
+    expect(maxPerHour(ll2.calls)).toBeLessThanOrEqual(2);
+  });
+});

@@ -43,6 +43,11 @@ export function launch(net: number, opts: LaunchOptions = {}): Record<string, un
   };
 }
 
+export interface Call {
+  at: number;
+  kind: "incremental" | "sweep" | "lookup";
+}
+
 export interface Lookup {
   at: number;
   /** The LL2 launch number looked up. */
@@ -59,11 +64,16 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   let launches: Record<string, unknown>[] = [];
   let byIdOnly: Record<string, unknown>[] = [];
   const lookups: Lookup[] = [];
+  const calls: Call[] = [];
   let answer: ((n: number) => Response | undefined) | undefined;
   const page = (results: unknown[]) => Response.json({ count: results.length, next: null, previous: null, results });
   const fetchFake = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
-    if (url.pathname === "/2.3.0/launches/upcoming/") return page(launches);
+    if (url.pathname === "/2.3.0/launches/upcoming/") {
+      calls.push({ at: clock, kind: url.searchParams.has("last_updated__gte") ? "incremental" : "sweep" });
+      return page(launches);
+    }
+    calls.push({ at: clock, kind: "lookup" });
     const id = url.pathname.match(/^\/2\.3\.0\/launches\/([^/]+)\/$/)?.[1];
     const n = Number(id?.slice(-12));
     lookups.push({ at: clock, n, mode: url.searchParams.get("mode") });
@@ -85,6 +95,7 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   };
   return {
     lookups,
+    calls,
     show(...shown: Record<string, unknown>[]) {
       launches = shown;
     },
