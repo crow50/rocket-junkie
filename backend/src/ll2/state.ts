@@ -120,6 +120,8 @@ export async function getLaunchPollState(db: D1Database, launchId: number): Prom
 
 // The live Launch for each source identifier is the latest one sharing it (ADR-0004).
 const LIVE = `l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)`;
+const NOT_SCRUBBED = `NOT EXISTS (SELECT 1 FROM fact f WHERE f.subject_type = 'launch' AND f.subject_id = l.id
+  AND f.key = 'status' AND f.value = 'Scrubbed')`;
 
 /**
  * Live, upcoming Launches, for deciding the cadence. A Scrubbed try still waiting for its next try
@@ -129,9 +131,7 @@ export async function upcomingLaunches(db: D1Database): Promise<HeldLaunch[]> {
   const { results } = await db
     .prepare(
       `SELECT l.target_time, l.target_time_precision, l.status_source_id FROM launch l
-       JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE}
-         AND NOT EXISTS (SELECT 1 FROM fact f WHERE f.subject_type = 'launch' AND f.subject_id = l.id
-                         AND f.key = 'status' AND f.value = 'Scrubbed')`,
+       JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE} AND ${NOT_SCRUBBED}`,
     )
     .all<{ target_time: string | null; target_time_precision: string | null; status_source_id: string | null }>();
   return results.map((r) => ({
@@ -271,7 +271,7 @@ export async function markLookupDone(db: D1Database, launchId: number, targetTim
 /**
  * Live Launches whose Streams we may look up: those still upcoming and in the window, and any with
  * an event to answer. One missing from the last sweep waits for its own lookup, which settles what
- * became of it.
+ * became of it; a Scrubbed try waiting for its next try has nothing left to look up.
  */
 export async function streamLookupCandidates(db: D1Database): Promise<LookupCandidate[]> {
   const { results } = await db
@@ -279,7 +279,7 @@ export async function streamLookupCandidates(db: D1Database): Promise<LookupCand
       `SELECT sl.*, l.source_id, (s.upcoming = 1 AND s.in_window = 1) AS active FROM stream_lookup sl
        JOIN launch l ON l.id = sl.launch_id JOIN launch_poll_state s ON s.launch_id = l.id
        WHERE ((s.upcoming = 1 AND s.in_window = 1) OR sl.event_pending = 1)
-         AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE}
+         AND s.lookup_pending = 0 AND l.source_id IS NOT NULL AND ${LIVE} AND ${NOT_SCRUBBED}
        ORDER BY l.target_time, l.id`,
     )
     .all<StreamLookupRow & { source_id: string; active: number }>();

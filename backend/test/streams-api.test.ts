@@ -272,3 +272,53 @@ describe("live", () => {
     expect((await streams()).map((s) => [s.url, s.live])).toEqual([[B, true], [A, false]]);
   });
 });
+
+describe("a Scrubbed try (#6)", () => {
+  const liftoff = T0 + 5 * HOUR;
+  const first = { ...launch(liftoff, { webcastLive: true }), vid_urls: [vid(A, { live: true })] };
+  /** LL2's record after the call-off: the next try, not yet known even to the month. */
+  const calledOff = { ...launch(T0 + 500 * HOUR, { precision: "Year" }), vid_urls: [vid(B)] };
+  const listedTry = async () => (await read("/launches")).launches[0];
+  const summary = (list: Record<string, any>[]) => list.map((s) => [s.url, s.live]);
+
+  it("keeps the Streams it had, none live, and is not looked up again", async () => {
+    const ll2 = await looked(first);
+    const { vid_urls: _, ...listed } = calledOff;
+    ll2.show(listed);
+    ll2.showById(calledOff);
+    await ll2.tickAt(T0 + 3 * HOUR); // the poll that infers the scrub
+    await ll2.tickAt(liftoff - HOUR); // when the frozen target's 1-hour lookup would have been
+    await ll2.tickAt(liftoff - HOUR + MIN);
+
+    const scrubbed = await listedTry();
+    expect(scrubbed.scrub).not.toBeNull();
+    expect(summary(scrubbed.streams)).toEqual([[A, false]]);
+    expect(ll2.lookups).toHaveLength(1);
+  });
+
+  it("is left as it was by the lookup that itself reveals the call-off", async () => {
+    const ll2 = await looked(first);
+    ll2.showById(calledOff); // the feed has not caught up; the 1-hour lookup sees it first
+    await ll2.tickAt(liftoff - HOUR);
+    expect(ll2.lookups).toHaveLength(2);
+
+    const scrubbed = await listedTry();
+    expect(scrubbed.scrub).not.toBeNull();
+    expect(summary(scrubbed.streams)).toEqual([[A, false]]);
+  });
+
+  it("passes nothing on: the next try gets its own Streams from its own lookup", async () => {
+    const ll2 = await looked(first);
+    const next = { ...launch(T0 + 29 * HOUR), vid_urls: [vid(B)] };
+    const { vid_urls: _, ...listed } = next;
+    ll2.show(listed);
+    ll2.showById(next);
+    await ll2.tickAt(T0 + 3 * HOUR);
+    await ll2.tickAt(T0 + 3 * HOUR + MIN);
+
+    const live = await listedTry();
+    expect(summary(live.streams)).toEqual([[B, false]]);
+    const old = (await read(`/launches/${live.previousLaunchId}`)).launch;
+    expect(summary(old.streams)).toEqual([[A, false]]);
+  });
+});

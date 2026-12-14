@@ -229,7 +229,8 @@ function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, r
     mission: r.mission_name,
     missionDescription: r.mission_description,
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
-    streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1),
+    // A Scrubbed try is frozen with the flag it had; its webcast is over.
+    streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1 && !scrubs.has(r.id)),
     references: references.get(r.id) ?? [],
     scrub: scrubs.get(r.id) ?? null,
     previousLaunchId: idOrNull(links.previous.get(r.id)),

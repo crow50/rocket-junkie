@@ -302,6 +302,9 @@ export const launchStreams: Normalizer = {
   async normalizePage(launches, ctx) {
     const { db } = ctx;
     const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
+    // LL2's record of a Scrubbed try now describes the next one: nothing in it is about this try.
+    const scrubbed = await scrubbedAmong(db, [...held.values()].map((l) => l.id));
+    for (const [sourceId, launch] of held) if (scrubbed.has(launch.id)) held.delete(sourceId);
     const states = await streamLookupStates(db, [...held.values()].map((l) => l.id));
     for (const launch of held.values()) {
       const before = states.get(launch.id);
