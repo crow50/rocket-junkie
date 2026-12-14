@@ -148,7 +148,7 @@ class LaunchListScreenTest {
     @Test
     fun beforeTheFirstPollItWaitsAndIsNotAnError() {
         show(loaded("launches-before-first-poll.json"))
-        composeRule.onAllNodes(hasText("Waiting for first update")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("Waiting for first update")).assertCountEquals(1)
         composeRule.onAllNodes(hasText("Couldn't", substring = true)).assertCountEquals(0)
     }
 

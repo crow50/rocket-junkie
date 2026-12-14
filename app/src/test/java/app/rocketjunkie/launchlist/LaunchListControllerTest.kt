@@ -114,6 +114,8 @@ class LaunchListControllerTest {
         // A new controller over the same saved cache is what a restart looks like. It is offline.
         elapsed.millis += 2 * 60_000
         val restarted = controller(FakeSource(FetchResult.Unavailable(offline = true)))
+        assertEquals(LaunchListState.Loading, restarted.state.value) // nothing read on the main thread
+        restarted.restore()
         assertEquals(17, loaded(restarted).launches.size)
         assertEquals(Duration.ofMinutes(14), age(restarted))
     }
@@ -202,6 +204,7 @@ class LaunchListControllerTest {
         wall.now = NOW.plus(Duration.ofMinutes(10))
         c.refresh()
         val restarted = controller(FakeSource(FetchResult.Unavailable(offline = true)))
+        restarted.restore()
         assertEquals(Duration.ofMinutes(22), age(restarted))
     }
 
@@ -237,5 +240,14 @@ class LaunchListControllerTest {
         c.refresh()
         assertEquals(listOf(true), seen)
         assertFalse(c.refreshing.value)
+    }
+
+    @Test
+    fun aRefreshShowsTheSavedListFirstEvenWithoutRestore() = runBlocking {
+        controller(FakeSource(fresh("launches-synthetic.json"))).refresh()
+        val restarted = controller(FakeSource(FetchResult.Unavailable(offline = true)))
+        restarted.refresh()
+        assertEquals(17, loaded(restarted).launches.size)
+        assertTrue(loaded(restarted).offline)
     }
 }

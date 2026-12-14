@@ -64,12 +64,13 @@ fun rememberMoment(environment: LaunchListEnvironment): Moment {
 fun LaunchListRoute(viewModel: LaunchListViewModel, onOpen: (String) -> Unit) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
+    val settings by viewModel.settings.collectAsState()
     val moment = rememberMoment(viewModel.environment)
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
         moment = moment,
-        settings = viewModel.environment.settings(),
+        settings = settings,
         onRefresh = viewModel::refresh,
         onOpen = onOpen,
     )
@@ -123,17 +124,19 @@ private fun Centered(content: @Composable () -> Unit) {
 @Composable
 private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: LaunchListSettings, onOpen: (String) -> Unit) {
     val locale = currentLocale()
-    val display = remember(locale, moment.wall) { TimeDisplay(locale, ZoneId.systemDefault()) }
+    // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
+    val zone = ZoneId.systemDefault()
+    val display = remember(locale, zone) { TimeDisplay(locale, zone) }
     val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor) {
         LaunchTiming.rows(state.launches, moment.wall, settings.recentFor)
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state, moment, settings) }
-        if (rows.isEmpty()) {
+        // Before the first poll the status line already says "Waiting for first update".
+        if (rows.isEmpty() && state.freshness.dataAsOf != null) {
             item(key = "empty") {
-                val waiting = state.freshness.dataAsOf == null
                 Text(
-                    text = stringResource(if (waiting) R.string.list_waiting_first_update else R.string.list_empty),
+                    text = stringResource(R.string.list_empty),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )

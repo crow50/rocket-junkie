@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import app.rocketjunkie.launchlist.LaunchListGraph
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchlist.LaunchPlaceholderScreen
@@ -24,7 +23,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val viewModel: LaunchListViewModel by viewModels {
-        LaunchListViewModel.Factory(LaunchListGraph.environmentFactory(applicationContext))
+        LaunchListViewModel.Factory((application as RocketJunkieApp).launchListEnvironment())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

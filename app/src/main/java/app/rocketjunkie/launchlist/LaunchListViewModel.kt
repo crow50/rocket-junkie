@@ -1,14 +1,17 @@
 package app.rocketjunkie.launchlist
 
-import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import app.rocketjunkie.BuildConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 
@@ -26,22 +29,6 @@ class LaunchListEnvironment(
     fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
 
-object LaunchListGraph {
-    /**
-     * Builds the environment for the app. The base URL is the `rocketjunkie.apiBaseUrl` build
-     * setting, so a build can point at a fixture server. Tests replace this to avoid the network.
-     */
-    @Volatile
-    var environmentFactory: (Context) -> LaunchListEnvironment = { context ->
-        val settings = LaunchListSettingsStore(context)
-        LaunchListEnvironment(
-            source = HttpLaunchSource(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}"),
-            cache = SharedPreferencesLaunchCache(context),
-            settings = settings::settings,
-        )
-    }
-}
-
 class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() {
     private val controller = LaunchListController(
         environment.source,
@@ -52,7 +39,23 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
     val state = controller.state
     val refreshing = controller.refreshing
 
+    private val _settings = MutableStateFlow(LaunchListSettings())
+
+    /** Read from disk off the main thread: at start, then each time the list refreshes by itself. */
+    val settings: StateFlow<LaunchListSettings> = _settings.asStateFlow()
+
     private var loop: Job? = null
+
+    init {
+        viewModelScope.launch {
+            controller.restore()
+            loadSettings()
+        }
+    }
+
+    private suspend fun loadSettings() {
+        _settings.value = withContext(Dispatchers.IO) { environment.settings() }
+    }
 
     /**
      * The screen is visible: refresh now (that covers coming to the foreground) and then every
@@ -62,8 +65,9 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         if (loop?.isActive == true) return
         loop = viewModelScope.launch {
             while (true) {
+                loadSettings()
                 controller.refresh()
-                delay(environment.settings().refreshEvery.toMillis())
+                delay(_settings.value.refreshEvery.toMillis())
             }
         }
     }
