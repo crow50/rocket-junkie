@@ -5,4 +5,12 @@
     <string name="visibility_likely">Visibility: Likely (estimate)</string>
     <string name="visibility_possible">Visibility: Possible (estimate)</string>
     <string name="visibility_unlikely">Visibility: Unlikely (estimate)</string>
+    <!-- Launch list (issue #11). -->
+    <string name="launch_list_next_up">Next up</string>
+    <string name="launch_list_date_tbd">Date TBD</string>
+    <string name="launch_list_time_tbd">%1$s · Time TBD</string>
+    <string name="launch_list_updated_just_now">Updated just now</string>
+    <string name="launch_list_updated_minutes">Updated %1$d min ago</string>
+    <string name="launch_list_updated_hours">Updated %1$d h ago</string>
+    <string name="launch_list_stale">This data may be out of date.</string>
 </resources>
