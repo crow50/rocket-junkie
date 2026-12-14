@@ -48,13 +48,15 @@ Add a migration with `npx wrangler d1 migrations create DB <name>`. If you chang
 
 These steps need the owner's Cloudflare account. They are tracked in
 [#25 Create accounts and wire up secrets](https://github.com/crow50/rocket-junkie/issues/25).
-Nothing in this repository contains an account ID, token or real database ID.
+Nothing in this repository contains an account ID or token. The production `database_id` is in
+`wrangler.jsonc`, because Cloudflare's Git builds deploy from that file; on its own it gives no access to
+the account.
 
 1. Create a [Cloudflare account](https://dash.cloudflare.com/sign-up).
 2. Log in from your machine: `npx wrangler login`.
 3. Create the database: `npx wrangler d1 create rocket-junkie`.
-4. Copy the `database_id` it prints into `wrangler.jsonc`, replacing the
-   `00000000-0000-0000-0000-000000000000` placeholder. Local dev and tests ignore this value.
+4. Copy the `database_id` it prints into `wrangler.jsonc` (done: the owner's database is set there).
+   Local dev and tests ignore this value.
 5. Apply migrations to the real database: `npx wrangler d1 migrations apply DB --remote`.
 6. Deploy, supplying the version (the git commit SHA) at deploy time:
 
@@ -66,6 +68,20 @@ Nothing in this repository contains an account ID, token or real database ID.
 7. Check it: `curl https://<your-worker>.workers.dev/health`.
 8. In the dashboard, confirm Workers Logs has invocation logs off and no Logpush job exists
    (see the [security baseline](../docs/security.md)).
+
+### Deploying from Cloudflare's Git integration
+
+When the Worker is connected to this repository in the Cloudflare dashboard, set its build settings
+(Settings, Build) to:
+
+| Field | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `npm ci` |
+| Deploy command | `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy --var VERSION:$WORKERS_CI_COMMIT_SHA` |
+
+Without the root directory, Wrangler runs at the repository root, finds no Worker and fails with
+"Could not detect a directory containing static files".
 
 CI only runs tests. It does not deploy and needs no secrets.
 
@@ -195,7 +211,7 @@ All settings are vars in `wrangler.jsonc`, except the API key.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `APP_NAME` | `RocketJunkie` | The first part of the `User-Agent`: `APP_NAME/VERSION (CONTACT_URL)` |
-| `CONTACT_URL` | *(empty)* | **The owner chooses this.** The poller refuses to run while it is empty. |
+| `CONTACT_URL` | `https://github.com/crow50` | The owner's contact URL. The poller refuses to run while it is empty. |
 | `LL2_BASE_URL` | `https://ll.thespacedevs.com` | Must be https on the allow-list. `lldev` is rejected because its data is stale. |
 | `LL2_API_VERSION` | `2.3.0` | Pinned |
 | `LL2_DETAIL_LEVEL` | `normal` | Named in every poll request |
@@ -224,7 +240,7 @@ and lookups only share what is left after reserving the incremental polls the cu
 
 ### Owner's steps
 
-1. Choose the contact URL and set `CONTACT_URL` in `wrangler.jsonc`.
+1. Choose the contact URL and set `CONTACT_URL` in `wrangler.jsonc` (done).
 2. Capture real LL2 responses, including the `detailed` ones for Streams, and commit them as
    fixtures. The commands and what to check are in
    [`test/fixtures/ll2/README.md`](test/fixtures/ll2/README.md). The tests currently use

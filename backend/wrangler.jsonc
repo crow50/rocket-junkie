@@ -17,8 +17,8 @@
     // Launch Library 2 polling (issue #4). See README.md, "Polling Launch Library 2".
     // The API key is NOT a var: set it with `npx wrangler secret put LL2_API_KEY`.
     "APP_NAME": "RocketJunkie",
-    // OWNER: the contact URL The Space Devs see in our User-Agent. Polling refuses to run while empty.
-    "CONTACT_URL": "",
+    // The owner's contact URL that The Space Devs see in our User-Agent. Polling refuses to run while empty.
+    "CONTACT_URL": "https://github.com/crow50",
     "LL2_BASE_URL": "https://ll.thespacedevs.com",
     "LL2_API_VERSION": "2.3.0",
     "LL2_DETAIL_LEVEL": "normal",
@@ -63,9 +63,9 @@
     {
       "binding": "DB",
       "database_name": "rocket-junkie",
-      // PLACEHOLDER: replace with the real ID printed by `wrangler d1 create rocket-junkie`.
+      // The owner's production database, created with `wrangler d1 create rocket-junkie`.
       // Local dev and tests use a local D1 and never read this value.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "3bab019b-5393-4fc8-b3d4-74e6469cbab8",
       "migrations_dir": "migrations"
     }
   ]
