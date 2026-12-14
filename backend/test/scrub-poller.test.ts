@@ -91,7 +91,7 @@ function harness(settingsEnv: Record<string, string> = {}) {
 
 /** Empty every table, children first, and restart ids so a replay gets the same ones. */
 async function reset() {
-  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment", "fact", "launch", "pad",
+  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch([...tables.map((t) => db.prepare(`DELETE FROM ${t}`)), db.prepare("DELETE FROM sqlite_sequence")]);
 }
@@ -123,7 +123,6 @@ describe("an inferred scrub forks the next try (synthetic sequence)", () => {
       method: "target-time-moved",
       retrievedAt: "2026-12-05T07:30:00.000Z",
       sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${SOURCE}/`,
-      sourceField: null,
       derivedFrom: [first.entityId],
     });
     expect(scrub.item.evidence).toBe(

@@ -6,7 +6,7 @@ Tests never call LL2. They run against the JSON files here, served by a fake LL2
 ## `synthetic/`: built by hand, not captured
 
 The agent that wrote the poller (#4) could not reach LL2, so these files were built from LL2
-2.3.0's documented `normal` response shape. Each file carries a top-level `"_synthetic"` note, and
+2.3.0's documented response shapes: `normal`, except where the table says `detailed`. Each file carries a top-level `"_synthetic"` note, and
 a test checks that it is there. Launch ids are `00000000-0000-4000-8000-0000000000NN`. The tests
 use a clock of `2026-12-10T12:00:00Z`, so the 90-day window ends `2027-03-10T12:00:00Z`.
 
@@ -18,7 +18,7 @@ use a clock of `2026-12-10T12:00:00Z`, so the 90-day window ends `2027-03-10T12:
 | `lookup-ended.json` | A lookup by id: Launch 3 has ended (Launch Successful, past its target time). |
 | `lookup-outside-window.json` | A lookup by id: Launch 4 has moved beyond the window. |
 | `lookup-not-found.json` | A lookup by id: Launch 9 is gone (LL2 answers 404). |
-| `references-spacex-detailed.json` | References (#10): Launch 40, a SpaceX Launch in the `detailed` shape with every field References come from: `info_urls` (with an X post and a repeated page), the rocket's and agency's links, the pad's Wikipedia page and map, and a program. The rocket's `wiki_url` repeats a page in `info_urls` with a trailing slash. |
+| `references-spacex-detailed.json` | References (#10): Launch 40, a SpaceX Launch in the `detailed` shape with every field References come from: `info_urls` (an official page listed twice, the program's page, and Wikipedia and X entries whose types are not allowed), the rocket's and agency's links, the pad's Wikipedia page and map, and a program. |
 | `references-other-normal.json` | References (#10): Launch 41, a Rocket Lab Launch in the `normal` shape, where only the pad carries links. |
 
 Scrub inference (#6) uses synthetic *sequences* rather than files: `test/scrub-poller.test.ts` and

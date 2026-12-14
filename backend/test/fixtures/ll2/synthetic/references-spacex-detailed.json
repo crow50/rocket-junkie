@@ -82,7 +82,7 @@
           "full_name": "Falcon 9 Block 5",
           "variant": "Block 5",
           "info_url": "https://www.spacex.com/vehicles/falcon-9/",
-          "wiki_url": "https://en.wikipedia.org/wiki/Falcon_9/"
+          "wiki_url": "https://en.wikipedia.org/wiki/Falcon_9"
         }
       },
       "mission": {
@@ -188,6 +188,23 @@
           "description": "SpaceX mission page",
           "feature_image": null,
           "url": "https://www.spacex.com/launches/sl-12-7",
+          "type": {
+            "id": 1,
+            "name": "Official Page"
+          },
+          "language": {
+            "id": 1,
+            "name": "English",
+            "code": "en"
+          }
+        },
+        {
+          "priority": 9,
+          "source": "starlink.com",
+          "title": "Starlink",
+          "description": "The program's page, also listed on the Launch",
+          "feature_image": null,
+          "url": "https://www.starlink.com",
           "type": {
             "id": 1,
             "name": "Official Page"

@@ -31,7 +31,10 @@
     "LL2_CURSOR_OVERLAP_MINUTES": "5",
     // Scrub inference (issue #6): lead time L and margin M. Starting guesses; tune after real scrubs.
     "LL2_SCRUB_LEAD_MINUTES": "360",
-    "LL2_SCRUB_MARGIN_MINUTES": "360"
+    "LL2_SCRUB_MARGIN_MINUTES": "360",
+    // References (issue #10): which `info_urls` types are kept, and hosts never kept.
+    "LL2_REFERENCE_LINK_TYPES": "Official Page",
+    "REFERENCE_SOCIAL_HOSTS": "x.com,twitter.com,facebook.com,instagram.com,threads.net,tiktok.com,linkedin.com,reddit.com,bsky.app,mastodon.social,t.me,youtube.com,youtu.be"
   },
   "triggers": {
     // One tick a minute; the tick itself decides whether an LL2 call is due.

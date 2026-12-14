@@ -45,12 +45,10 @@ interface ProvenanceRow {
   p_method: string;
   p_retrieved_at: string;
   p_source_url: string | null;
-  p_source_field: string | null;
 }
 const PROVENANCE_COLUMNS = (entity: string) => `
   ${entity}.class AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name, ag.version AS p_agent_version,
-  ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url,
-  ac.source_field AS p_source_field`;
+  ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url`;
 const PROVENANCE_JOINS = (entity: string) => `
   JOIN prov_activity ac ON ac.id = ${entity}.activity_id
   JOIN prov_agent ag ON ag.id = ac.agent_id`;
@@ -63,46 +61,67 @@ function provenance(r: ProvenanceRow) {
     method: r.p_method,
     retrievedAt: r.p_retrieved_at,
     sourceUrl: r.p_source_url,
-    field: r.p_source_field,
   };
 }
 
 interface AttachedRow extends ProvenanceRow {
   launch_id: number;
+  item_id: number;
   url: string;
   title: string | null;
-  kind?: string | null;
+}
+interface ReferenceRow extends AttachedRow {
+  kind: string | null;
+  about: string | null;
+  about_name: string | null;
+  /** A JSON array. */
+  fields: string;
 }
 
-type Attached = Map<number, ReturnType<typeof attachedJson>[]>;
+const streamJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provenance: provenance(r) });
+
+const referenceJson = (r: ReferenceRow) => ({
+  id: String(r.item_id),
+  url: r.url,
+  title: r.title,
+  kind: r.kind,
+  about: r.about,
+  aboutName: r.about_name,
+  provenance: { ...provenance(r), fields: (JSON.parse(r.fields) as string[]).sort() },
+});
+
+const REFERENCE_COLUMNS = `i.kind, i.about, i.about_name,
+  (SELECT json_group_array(field) FROM attachment_field WHERE attachment_id = a.id) AS fields`;
 
 /**
  * Streams or References attached to the Launches in `scope`, grouped by Launch,
  * each with the Provenance of its attachment: how it came to be attached. Hidden when either the
- * attachment or the item itself is Unverified.
+ * attachment or the item itself is Unverified, or the attachment is withdrawn.
  */
-async function attached(db: D1Database, type: "stream" | "reference", scope: Scope): Promise<Attached> {
+async function attached<Row extends AttachedRow, Json>(
+  db: D1Database,
+  type: "stream" | "reference",
+  scope: Scope,
+  columns: string[],
+  toJson: (r: Row) => Json,
+): Promise<Map<number, Json[]>> {
   const { results } = await db
     .prepare(
-      `SELECT a.subject_id AS launch_id, i.url, i.title${type === "reference" ? ", i.kind" : ""}, ${PROVENANCE_COLUMNS("e")}
+      `SELECT ${["a.subject_id AS launch_id", "a.item_id", "i.url", "i.title", ...columns].join(", ")},
+       ${PROVENANCE_COLUMNS("e")}
        FROM attachment a
        JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
        JOIN ${type} i ON i.id = a.item_id
        JOIN prov_entity ie ON ie.id = i.entity_id
        WHERE a.subject_type = 'launch' AND a.item_type = '${type}' AND a.subject_id IN (${scope.sql})
-         AND e.class != 'Unverified' AND ie.class != 'Unverified'
+         AND e.class != 'Unverified' AND ie.class != 'Unverified' AND a.withdrawn_activity_id IS NULL
        ORDER BY a.id`,
     )
     .bind(...scope.binds)
-    .all<AttachedRow>();
-  const out: Attached = new Map();
-  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), attachedJson(r)]);
+    .all<Row>();
+  const out = new Map<number, Json[]>();
+  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), toJson(r)]);
   return out;
-}
-
-function attachedJson(r: AttachedRow) {
-  const kind = r.kind === undefined ? {} : { kind: r.kind };
-  return { url: r.url, title: r.title, ...kind, provenance: provenance(r) };
 }
 
 interface ScrubRow extends ProvenanceRow {
@@ -160,8 +179,8 @@ async function links(db: D1Database, scope: Scope): Promise<Links> {
 const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
 
 interface Related {
-  streams: Attached;
-  references: Attached;
+  streams: Map<number, ReturnType<typeof streamJson>[]>;
+  references: Map<number, ReturnType<typeof referenceJson>[]>;
   scrubs: Scrubs;
   links: Links;
 }
@@ -218,8 +237,8 @@ async function launches(db: D1Database, scope: Scope) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
-    streams: await attached(db, "stream", scope),
-    references: await attached(db, "reference", scope),
+    streams: await attached(db, "stream", scope, [], streamJson),
+    references: await attached(db, "reference", scope, [REFERENCE_COLUMNS], referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
   };

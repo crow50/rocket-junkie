@@ -52,7 +52,7 @@ function get(path: string, headers: Record<string, string> = {}) {
 
 // D1 storage is shared by the tests in a file, so each test starts from empty tables.
 beforeEach(async () => {
-  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment", "fact", "launch", "pad",
+  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
 });
@@ -199,7 +199,6 @@ describe("Streams, References and Provenance", () => {
           method: "vid_urls",
           retrievedAt: "2026-12-11T03:00:00.000Z",
           sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
-          field: null,
         },
       },
       {
@@ -211,7 +210,6 @@ describe("Streams, References and Provenance", () => {
           method: "channel+window+mission",
           retrievedAt: "2026-12-11T03:05:00.000Z",
           sourceUrl: null,
-          field: null,
         },
       },
     ]);
@@ -226,7 +224,6 @@ describe("Streams, References and Provenance", () => {
     const ll2 = {
       class: "Asserted", source: "Launch Library 2", method: "info_urls", retrievedAt: "2026-12-11T04:00:00.000Z",
       sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(5)}/`,
-      field: null,
     } as const;
 
     const wiki = await recordAssertion(db, { type: "reference", url: "https://en.wikipedia.org/wiki/SpaceX_Starship", title: "Wikipedia" }, ll2);
@@ -240,16 +237,19 @@ describe("Streams, References and Provenance", () => {
     const listed = await launchNamed("Starship | Flight 12");
     expect(listed.references).toEqual([
       {
+        id: String(wiki.id),
         url: "https://en.wikipedia.org/wiki/SpaceX_Starship",
         title: "Wikipedia",
         kind: null,
+        about: null,
+        aboutName: null,
         provenance: {
           class: "Asserted",
           agent: { kind: "source", name: "Launch Library 2", version: null },
           method: "info_urls",
           retrievedAt: "2026-12-11T04:00:00.000Z",
           sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(5)}/`,
-          field: null,
+          fields: [],
         },
       },
     ]);
@@ -266,7 +266,6 @@ describe("Streams, References and Provenance", () => {
       method: "ll2-sweep",
       retrievedAt: "2026-12-10T12:00:00.000Z",
       sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
-      field: null,
     });
 
     // The incremental poll delays Launch 1 and leaves Launch 5 as it was.
@@ -277,7 +276,6 @@ describe("Streams, References and Provenance", () => {
       method: "ll2-incremental",
       retrievedAt: "2026-12-10T13:00:00.000Z",
       sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
-      field: null,
     });
     expect((await launchNamed("Starship | Flight 12")).provenance).toMatchObject({
       method: "ll2-sweep",
