@@ -46,3 +46,60 @@ export function hiddenReason(url: string): string | null {
   if (host && X_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) return HIDDEN_X;
   return null;
 }
+
+/** How Streams are ordered (settings). */
+export interface StreamRanking {
+  /** LL2 type names, best first. A type not listed comes after them all. */
+  typeOrder: string[];
+  /** Streams with one of these types or publishers, matched exactly, come last of all. */
+  lastTypes: string[];
+  lastPublishers: string[];
+  /** Which way LL2's priority runs. The evidence conflicts, so it is a setting. */
+  higherPriorityFirst: boolean;
+}
+
+export const DEFAULT_RANKING: StreamRanking = {
+  typeOrder: [
+    "Official Webcast",
+    "Official Re-stream",
+    "Unofficial Webcast",
+    "Unofficial Re-stream",
+    "Technical Webcast",
+    "24/7 Live Feed",
+    "Web Conference",
+    "Video",
+  ],
+  lastTypes: ["Recap"],
+  // Their post-launch summary videos, which LL2 types as Unofficial Re-stream.
+  lastPublishers: ["The Space Devs"],
+  higherPriorityFirst: true,
+};
+
+/** What ranking looks at. */
+export interface Rankable {
+  typeName: string | null;
+  publisher: string | null;
+  priority: number | null;
+  live: boolean;
+  startTime: string | null;
+}
+
+/** Like `a - b`, but safe for two infinities. */
+const compare = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The Streams in the order they are listed. */
+export function rankStreams<T extends Rankable>(streams: T[], ranking: StreamRanking): T[] {
+  const unseen = ranking.typeOrder.length;
+  const group = (s: Rankable) => {
+    if (ranking.lastTypes.includes(s.typeName ?? "") || ranking.lastPublishers.includes(s.publisher ?? "")) return unseen + 1;
+    const known = ranking.typeOrder.indexOf(s.typeName ?? "");
+    return known === -1 ? unseen : known;
+  };
+  // A Stream with no priority follows those with one, whichever way priority runs.
+  const rank = (s: Rankable) => (s.priority === null ? Infinity : ranking.higherPriorityFirst ? -s.priority : s.priority);
+  const start = (s: Rankable) => (s.startTime === null ? Infinity : Date.parse(s.startTime));
+  return [...streams].sort(
+    (a, b) =>
+      group(a) - group(b) || compare(rank(a), rank(b)) || Number(b.live) - Number(a.live) || compare(start(a), start(b)),
+  );
+}

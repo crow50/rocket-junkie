@@ -144,44 +144,23 @@
   "info_urls": [],
   "vid_urls": [
     {
-      "priority": 10,
+      "priority": 9,
       "source": "www.youtube.com",
-      "publisher": "SpaceX",
-      "title": "Starlink Mission",
+      "publisher": "The Space Devs",
+      "title": "Starlink Group 12-1 summary",
       "description": "Synthetic.",
       "feature_image": "https://example.org/synthetic-feature-image.jpg",
-      "url": "https://www.youtube.com/watch?v=synthetic01",
+      "url": "https://www.youtube.com/watch?v=synthetic04",
       "type": {
-        "id": 1,
-        "name": "Official Webcast"
+        "id": 4,
+        "name": "Unofficial Re-stream"
       },
       "language": {
         "id": 1,
         "name": "English",
         "code": "en"
       },
-      "start_time": "2026-12-12T03:00:00Z",
-      "end_time": "2026-12-12T03:45:00Z",
-      "live": true
-    },
-    {
-      "priority": 4,
-      "source": "youtu.be",
-      "publisher": "NASASpaceflight",
-      "title": "NSF live",
-      "description": "Synthetic.",
-      "feature_image": "https://example.org/synthetic-feature-image.jpg",
-      "url": "https://youtu.be/synthetic02",
-      "type": {
-        "id": 3,
-        "name": "Unofficial Webcast"
-      },
-      "language": {
-        "id": 1,
-        "name": "English",
-        "code": "en"
-      },
-      "start_time": "2026-12-12T02:00:00Z",
+      "start_time": null,
       "end_time": null,
       "live": false
     },
@@ -207,25 +186,46 @@
       "live": false
     },
     {
-      "priority": 9,
-      "source": "www.youtube.com",
-      "publisher": "The Space Devs",
-      "title": "Starlink Group 12-1 summary",
+      "priority": 4,
+      "source": "youtu.be",
+      "publisher": "NASASpaceflight",
+      "title": "NSF live",
       "description": "Synthetic.",
       "feature_image": "https://example.org/synthetic-feature-image.jpg",
-      "url": "https://www.youtube.com/watch?v=synthetic04",
+      "url": "https://youtu.be/synthetic02",
       "type": {
-        "id": 4,
-        "name": "Unofficial Re-stream"
+        "id": 3,
+        "name": "Unofficial Webcast"
       },
       "language": {
         "id": 1,
         "name": "English",
         "code": "en"
       },
-      "start_time": null,
+      "start_time": "2026-12-12T02:00:00Z",
       "end_time": null,
       "live": false
+    },
+    {
+      "priority": 10,
+      "source": "www.youtube.com",
+      "publisher": "SpaceX",
+      "title": "Starlink Mission",
+      "description": "Synthetic.",
+      "feature_image": "https://example.org/synthetic-feature-image.jpg",
+      "url": "https://www.youtube.com/watch?v=synthetic01",
+      "type": {
+        "id": 1,
+        "name": "Official Webcast"
+      },
+      "language": {
+        "id": 1,
+        "name": "English",
+        "code": "en"
+      },
+      "start_time": "2026-12-12T03:00:00Z",
+      "end_time": "2026-12-12T03:45:00Z",
+      "live": true
     },
     {
       "priority": 10,

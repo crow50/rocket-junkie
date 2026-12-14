@@ -160,3 +160,12 @@ describe("X Streams", () => {
     for (const s of await streams()) expect(s).toMatchObject({ hidden: false, hiddenReason: null });
   });
 });
+
+describe("the order Streams are listed in", () => {
+  const ids = async () => (await streams()).map((s) => s.url.slice(-11));
+
+  it("is the ranked order, not the order LL2 lists them in", async () => {
+    await looked(detailedStreams);
+    expect(await ids()).toEqual(["synthetic01", "synthetic02", "synthetic03", "synthetic04"]);
+  });
+});

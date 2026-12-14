@@ -1,6 +1,7 @@
 import { conditionalJson } from "./api/conditional";
 import { getLaunch, listUpcoming } from "./api/launches";
 import { runTick } from "./ll2/poller";
+import { DEFAULT_RANKING } from "./streams";
 import { parseSettings } from "./ll2/settings";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
@@ -52,9 +53,9 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
       // VERSION is the git commit SHA injected at deploy time; `dev` locally.
       return Response.json({ version: env.VERSION || "dev" });
     case "/launches":
-      return conditionalJson(request, await listUpcoming(env.DB));
+      return conditionalJson(request, await listUpcoming(env.DB, DEFAULT_RANKING));
     case "/launches/:id": {
-      const body = await getLaunch(env.DB, id!);
+      const body = await getLaunch(env.DB, id!, DEFAULT_RANKING);
       return body ? conditionalJson(request, body) : new Response("Not found", { status: 404 });
     }
   }

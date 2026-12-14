@@ -4,7 +4,7 @@
 
 import { targetTimeTbd } from "../ll2/precision";
 import { getPollState } from "../ll2/state";
-import { playbackKind } from "../streams";
+import { playbackKind, rankStreams, type StreamRanking } from "../streams";
 
 interface LaunchRow extends ProvenanceRow {
   id: number;
@@ -76,6 +76,7 @@ interface StreamRow extends AttachedRow {
   publisher: string | null;
   type_id: string | null;
   type_name: string | null;
+  priority: number | null;
   language: string | null;
   hidden_reason: string | null;
   live: number | null;
@@ -117,7 +118,7 @@ async function attached<Row extends AttachedRow, T>(
 
 const referenceJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provenance: provenance(r) });
 
-const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.language, i.live,
+const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.priority, i.language, i.live,
   i.start_time, i.end_time, i.hidden_reason`;
 
 function streamJson(r: StreamRow) {
@@ -194,13 +195,22 @@ async function links(db: D1Database, scope: Scope): Promise<Links> {
 const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
 
 interface Related {
-  streams: Grouped<ReturnType<typeof streamJson>>;
+  streams: Grouped<StreamRow>;
   references: Grouped<ReturnType<typeof referenceJson>>;
   scrubs: Scrubs;
   links: Links;
 }
 
-function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related) {
+/** A Launch's Streams as listed: in ranked order. Priority only decides the order. */
+function ranked(rows: StreamRow[], ranking: StreamRanking) {
+  const rankable = rows.map((row) => {
+    const json = streamJson(row);
+    return { json, typeName: row.type_name, publisher: row.publisher, priority: row.priority, live: json.live, startTime: row.start_time };
+  });
+  return rankStreams(rankable, ranking).map((s) => s.json);
+}
+
+function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, ranking: StreamRanking) {
   return {
     id: String(r.id),
     name: r.name,
@@ -216,7 +226,7 @@ function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related) {
     mission: r.mission_name,
     missionDescription: r.mission_description,
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
-    streams: streams.get(r.id) ?? [],
+    streams: ranked(streams.get(r.id) ?? [], ranking),
     references: references.get(r.id) ?? [],
     scrub: scrubs.get(r.id) ?? null,
     previousLaunchId: idOrNull(links.previous.get(r.id)),
@@ -239,7 +249,7 @@ async function dataAsOf(db: D1Database): Promise<string | null> {
  * The Launches in `scope`, in Target time order, each with its Streams, References and Provenance.
  * Unverified Launches are never shown (ADR-0004: default reads exclude Unverified by class alone).
  */
-async function launches(db: D1Database, scope: Scope) {
+async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
   const { results } = await db
     .prepare(
       `SELECT l.*, p.name AS pad_name, p.latitude AS pad_latitude, p.longitude AS pad_longitude, ${PROVENANCE_COLUMNS("e")}
@@ -252,21 +262,21 @@ async function launches(db: D1Database, scope: Scope) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
-    streams: await attached(db, "stream", scope, STREAM_COLUMNS, streamJson),
+    streams: await attached(db, "stream", scope, STREAM_COLUMNS, (row: StreamRow) => row),
     references: await attached(db, "reference", scope, "i.url, i.title", referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
   };
-  return results.map((r) => toJson(r, related));
+  return results.map((r) => toJson(r, related, ranking));
 }
 
 /** Body of `GET /launches`: the live, upcoming Launches in Target time order. */
-export async function listUpcoming(db: D1Database) {
-  return { dataAsOf: await dataAsOf(db), launches: await launches(db, UPCOMING) };
+export async function listUpcoming(db: D1Database, ranking: StreamRanking) {
+  return { dataAsOf: await dataAsOf(db), launches: await launches(db, UPCOMING, ranking) };
 }
 
 /** Body of `GET /launches/:id`, or null when there is no such Launch. */
-export async function getLaunch(db: D1Database, id: number) {
-  const [launch] = await launches(db, { sql: "?", binds: [id] });
+export async function getLaunch(db: D1Database, id: number, ranking: StreamRanking) {
+  const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking);
   return launch ? { dataAsOf: await dataAsOf(db), launch } : null;
 }
