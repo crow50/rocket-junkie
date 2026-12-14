@@ -275,7 +275,8 @@ async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2St
   const prov: AssertedInput = { ...asserted(ctx, sourceUrl), method: "vid_urls" };
   const held = await streamsOfLaunch(db, launchId);
   // A URL listed twice is one Stream; the first entry stands.
-  const byUrl = new Map([...list].reverse().map((s) => [s.url, s]));
+  const byUrl = new Map<string, Ll2Stream>();
+  for (const s of list) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
   for (const { url, live, ...rest } of byUrl.values()) {
     const fields = { ...rest, live: live === null ? null : Number(live) };
     const stream = held.get(url);

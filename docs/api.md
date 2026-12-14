@@ -85,11 +85,12 @@ countdown, using the flags below.
       "streams": [
         {
           "id": "1",
-          "url": "https://www.youtube.com/watch?v=example",
+          "url": "https://www.youtube.com/watch?v=exampleVid1",
           "title": "Starlink Mission",
           "publisher": null,
           "ll2Type": null,
           "language": null,
+          "playbackKind": "youtube",
           "live": false,
           "startTime": null,
           "endTime": null,
@@ -250,11 +251,12 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "streams": [
       {
         "id": "1",
-        "url": "https://www.youtube.com/watch?v=example",
+        "url": "https://www.youtube.com/watch?v=exampleVid1",
         "title": "Starlink Mission",
         "publisher": null,
         "ll2Type": null,
         "language": null,
+        "playbackKind": "youtube",
         "live": false,
         "startTime": null,
         "endTime": null,

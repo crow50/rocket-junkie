@@ -27,7 +27,7 @@ async function seed() {
     class: "Derived", rule: "stream-match", ruleVersion: "1", derivedFrom: [launch.entityId],
     method: "channel+window+mission", retrievedAt: "2026-12-11T02:30:00.000Z",
   };
-  const stream = await recordDerivation(db, { type: "stream", url: "https://www.youtube.com/watch?v=example", title: "Starlink Mission" }, matched);
+  const stream = await recordDerivation(db, { type: "stream", url: "https://www.youtube.com/watch?v=exampleVid1", title: "Starlink Mission" }, matched);
   await attach(db, subject, { type: "stream", id: stream.id }, matched);
   const ll2 = {
     class: "Asserted", source: "Launch Library 2", method: "info_urls", retrievedAt: "2026-12-10T12:00:00.000Z",

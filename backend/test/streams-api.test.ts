@@ -1,6 +1,7 @@
 // Streams as the app sees them (#7): a detailed lookup of a synthetic LL2 record, read back through
 // the Worker's read API. No LL2 response was captured; every fixture here is synthetic.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import nasa from "./fixtures/ll2/synthetic/lookup-detailed-nasa.json";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
 import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
 
@@ -125,6 +126,16 @@ describe("looking a Launch up again", () => {
     );
     expect(after).toEqual([
       { ...before[0], title: "Now with a title", startTime: "2026-12-10T18:00:00Z" },
+    ]);
+  });
+});
+
+describe("how a Stream can be played", () => {
+  it("is youtube for NASA's YouTube stream and open_link for plus.nasa.gov", async () => {
+    await looked(nasa);
+    expect((await streams()).map((s) => [s.url, s.playbackKind])).toEqual([
+      ["https://www.youtube.com/watch?v=synthetic05", "youtube"],
+      ["https://plus.nasa.gov/scheduled-video/synthetic-launch/", "open_link"],
     ]);
   });
 });

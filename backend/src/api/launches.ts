@@ -4,6 +4,7 @@
 
 import { targetTimeTbd } from "../ll2/precision";
 import { getPollState } from "../ll2/state";
+import { playbackKind } from "../streams";
 
 interface LaunchRow extends ProvenanceRow {
   id: number;
@@ -127,6 +128,7 @@ function streamJson(r: StreamRow) {
     // LL2's own classification, repeated as given: we never call a Stream official ourselves.
     ll2Type: r.type_name === null ? null : { id: r.type_id, name: r.type_name },
     language: r.language,
+    playbackKind: playbackKind(r.url),
     live: r.live === 1,
     startTime: r.start_time,
     endTime: r.end_time,
