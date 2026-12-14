@@ -126,8 +126,9 @@ describe("Stream settings (#7)", () => {
 
 describe("production configuration in wrangler.jsonc", () => {
   const vars = env as unknown as Record<string, unknown>;
-  it("refuses to poll until the owner sets CONTACT_URL", () => {
-    expect(() => parseSettings(vars)).toThrow(/CONTACT_URL/);
+  it("carries the owner's CONTACT_URL, so polling can run", () => {
+    expect(vars.CONTACT_URL).toBe("https://github.com/crow50");
+    expect(() => parseSettings(vars)).not.toThrow();
   });
   it("is valid once CONTACT_URL is set, uses the production host and has no API key in vars", () => {
     const s = parseSettings({ ...vars, CONTACT_URL: "https://example.org/contact" });
