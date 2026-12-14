@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "rocket-junkie-backend",
+  "name": "rocket-junkie",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   // Workers Logs keeps only the lines our code writes (docs/security.md). Invocation logs are
