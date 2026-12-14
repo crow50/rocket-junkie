@@ -90,11 +90,12 @@ module writes; it checks attachment subjects and derivation sources, which the d
 | `launch`, `pad`, `stream`, `reference` | item rows, each pointing at its entity |
 | `attachment` | a Stream or Reference attached to a subject (`subject_type`, `subject_id`; `launch` only in v1) |
 | `launch_previous` | a Launch's link to its previous try, with its own entity |
-| `fact` | an inferred fact such as status `Scrubbed`; always Derived |
+| `fact` | an inferred fact such as status `Scrubbed`, with optional `evidence` text; always Derived |
 | `launch_history` | earlier target time and status values only |
 
 Classes never change: a stronger match is a new record. Default reads exclude Unverified by class
-alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen.
+alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen, whether
+the status says Scrubbed or a Derived fact does.
 
 ## Polling Launch Library 2
 
@@ -111,6 +112,7 @@ whether anything is due. Most ticks make no call.
 | `shape.ts` | Validates the shape of an LL2 launch object. A malformed launch object is skipped and counted. |
 | `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. This issue adds the Launch-and-Pad normalizer; Streams, References and images will add their own. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
+| `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |
 | `poller.ts` | Runs one tick: the incremental poll first, then lookups by id, then the sweep. A lease in `poll_state` keeps ticks from overlapping. |
 
 **What is kept.** A Launch is kept if its target time is inside the window and its precision is Month
@@ -132,6 +134,27 @@ a full window needs the Paid plan's limit. On the Free plan it fails part-way th
 retry keeps what the earlier attempts stored. This is not yet measured against real data
 (ADR-0005).
 
+### Scrub inference
+
+[Issue #6](https://github.com/crow50/rocket-junkie/issues/6) and ADR-0003. Each try is its own Launch,
+but LL2 keeps one record per launch and has no structured scrub data. Whenever a poll, sweep or
+lookup by id shows a held Launch's target time later than stored, `scrub.ts` decides between a
+**delay** (an ordinary change, kept in history) and a **scrub**. It is a scrub only if all of these hold:
+
+1. The try was under way: the response arrived at or after the stored target time minus L.
+2. The new target is more than M beyond the stored window end, or beyond the target time when there is
+   no window end. A coarser precision than stored (Time TBD, Date TBD, Month…) always counts.
+3. Neither LL2's new status nor the stored one reports liftoff or an outcome (In Flight, Success,
+   Failure, Partial Failure, Payload Deployed). An unseen status is not liftoff evidence.
+
+A scrub records a Derived fact (status `Scrubbed`, rule `scrub-inference` version `1`) on the held
+Launch, derived from it, with the LL2 response as its source and evidence text such as "Scrub
+inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC". The
+held Launch is then frozen and the next try is a new Launch with the same LL2 id, linked back to it.
+When the new target is not one we keep (coarser than Month, or beyond the window), the next try is
+created when LL2 next offers one. Nothing is inferred from silence, from LL2's free-text update notes,
+or reversed later. L and M are starting guesses; the owner tunes them after watching real scrubs.
+
 ### Settings
 
 All settings are vars in `wrangler.jsonc`, except the API key.
@@ -150,6 +173,8 @@ All settings are vars in `wrangler.jsonc`, except the API key.
 | `LL2_SWEEP_INTERVAL_MINUTES` | `360` | Time between full sweeps of the window |
 | `LL2_HOT_LEAD_MINUTES` | `120` | A Launch is hot this long before an hour-or-better target time, and after that time until a final outcome is recorded |
 | `LL2_CURSOR_OVERLAP_MINUTES` | `5` | Subtracted from the last successful incremental poll's start time to form the changed-since cursor |
+| `LL2_SCRUB_LEAD_MINUTES` | `360` | Scrub inference, L: a try is under way from this long before its target time |
+| `LL2_SCRUB_MARGIN_MINUTES` | `360` | Scrub inference, M: a move is a scrub only if the new target is more than this beyond the stored window end |
 | `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
 
 When the budget runs short, sweeps give way first, then lookups. Incremental polls slow down last.

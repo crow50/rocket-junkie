@@ -120,12 +120,17 @@ export async function getLaunchPollState(db: D1Database, launchId: number): Prom
 // The live Launch for each source identifier is the latest one sharing it (ADR-0004).
 const LIVE = `l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)`;
 
-/** Live, upcoming Launches, for deciding the cadence. */
+/**
+ * Live, upcoming Launches, for deciding the cadence. A Scrubbed try still waiting for its next try
+ * (#6) is left out: its frozen target time has passed, and it would otherwise keep polling hot.
+ */
 export async function upcomingLaunches(db: D1Database): Promise<HeldLaunch[]> {
   const { results } = await db
     .prepare(
       `SELECT l.target_time, l.target_time_precision, l.status_source_id FROM launch l
-       JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE}`,
+       JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE}
+         AND NOT EXISTS (SELECT 1 FROM fact f WHERE f.subject_type = 'launch' AND f.subject_id = l.id
+                         AND f.key = 'status' AND f.value = 'Scrubbed')`,
     )
     .all<{ target_time: string | null; target_time_precision: string | null; status_source_id: string | null }>();
   return results.map((r) => ({

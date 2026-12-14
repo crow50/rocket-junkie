@@ -17,6 +17,8 @@ describe("LL2 settings", () => {
       idleIntervalMinutes: 60,
       sweepIntervalMinutes: 360,
       hotLeadMinutes: 120,
+      scrubLeadMinutes: 360,
+      scrubMarginMinutes: 360,
     });
     expect(s.apiKey).toBeNull();
   });
@@ -31,6 +33,8 @@ describe("LL2 settings", () => {
       LL2_SWEEP_INTERVAL_MINUTES: "120",
       LL2_HOT_LEAD_MINUTES: "90",
       LL2_CURSOR_OVERLAP_MINUTES: "10",
+      LL2_SCRUB_LEAD_MINUTES: "480",
+      LL2_SCRUB_MARGIN_MINUTES: "240",
       LL2_DETAIL_LEVEL: "detailed",
     });
     expect(s).toMatchObject({
@@ -41,6 +45,8 @@ describe("LL2 settings", () => {
       sweepIntervalMinutes: 120,
       hotLeadMinutes: 90,
       cursorOverlapMinutes: 10,
+      scrubLeadMinutes: 480,
+      scrubMarginMinutes: 240,
       detailLevel: "detailed",
     });
   });
@@ -69,6 +75,8 @@ describe("LL2 settings", () => {
     expect(() => parseSettings({ ...base, LL2_CALLS_PER_HOUR: "0.5" })).toThrow(SettingsError);
     expect(() => parseSettings({ ...base, LL2_CALLS_PER_HOUR: "12.5" })).toThrow(SettingsError);
     expect(() => parseSettings({ ...base, LL2_WINDOW_DAYS: "lots" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_SCRUB_LEAD_MINUTES: "-60" })).toThrow(SettingsError);
+    expect(() => parseSettings({ ...base, LL2_SCRUB_MARGIN_MINUTES: "soon" })).toThrow(SettingsError);
     expect(() => parseSettings({ ...base, LL2_DETAIL_LEVEL: "verbose" })).toThrow(SettingsError);
   });
 
@@ -95,6 +103,8 @@ describe("production configuration in wrangler.jsonc", () => {
   it("is valid once CONTACT_URL is set, uses the production host and has no API key in vars", () => {
     const s = parseSettings({ ...vars, CONTACT_URL: "https://example.org/contact" });
     expect(s).toMatchObject({ baseUrl: "https://ll.thespacedevs.com", apiVersion: "2.3.0", detailLevel: "normal", callsPerHour: 15 });
+    expect(s).toMatchObject({ scrubLeadMinutes: 360, scrubMarginMinutes: 360 });
+    expect(vars.LL2_SCRUB_LEAD_MINUTES).toBe("360");
     expect(vars.LL2_API_KEY).toBeUndefined();
   });
 });

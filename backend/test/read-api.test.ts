@@ -359,3 +359,72 @@ describe("GET /launches/:id", () => {
     });
   });
 });
+
+describe("Scrubbed tries (#6)", () => {
+  // A SYNTHETIC sequence: fixture Launch 1 at Dec 5 10:00, then moved later while the try was under way.
+  const launch1 = (net: string, precision = "Minute") => ({
+    ...upcoming.results[0],
+    net,
+    window_start: net,
+    window_end: net,
+    net_precision: { id: 1, name: precision, abbrev: "", description: "" },
+  });
+  const pageOf = (...results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
+  const at = (iso: string) => Date.parse(iso);
+  const body = async (path: string) => (await (await get(path)).json()) as Record<string, any>;
+
+  it("shows the scrub's evidence and Provenance, and links each try to the previous and the next", async () => {
+    await poll(pageOf(launch1("2026-12-05T10:00:00Z")), at("2026-12-04T12:00:00Z"));
+    const a = (await liveLaunchForSource(db, U(1)))!.item.id;
+    await poll(pageOf(launch1("2026-12-06T10:00:00Z")), at("2026-12-05T07:30:00Z"));
+    const b = (await liveLaunchForSource(db, U(1)))!.item.id;
+    await poll(pageOf(launch1("2026-12-07T10:00:00Z")), at("2026-12-06T09:00:00Z"));
+    const c = (await liveLaunchForSource(db, U(1)))!.item.id;
+
+    const first = (await body(`/launches/${a}`)).launch;
+    expect(first).toMatchObject({
+      targetTime: "2026-12-05T10:00:00Z",
+      status: "Go for Launch", // the last status LL2 gave the try; the scrub is ours, shown beside it
+      previousLaunchId: null,
+      nextLaunchId: String(b),
+      scrub: {
+        evidence: "Scrub inferred: moved to Dec 6 2026, 10:00 UTC, 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
+        provenance: {
+          class: "Derived",
+          agent: { kind: "rule", name: "scrub-inference", version: "1" },
+          method: "target-time-moved",
+          retrievedAt: "2026-12-05T07:30:00.000Z",
+          sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
+        },
+      },
+    });
+    expect((await body(`/launches/${b}`)).launch).toMatchObject({
+      previousLaunchId: String(a),
+      nextLaunchId: String(c),
+      scrub: { evidence: "Scrub inferred: moved to Dec 7 2026, 10:00 UTC, 1 h before the target of Dec 6 2026, 10:00 UTC" },
+    });
+    const latest = (await body(`/launches/${c}`)).launch;
+    expect(latest).toMatchObject({ previousLaunchId: String(b), nextLaunchId: null, scrub: null });
+
+    // The list shows only the live try.
+    const listed = (await body("/launches")).launches;
+    expect(listed.map((l: { id: string }) => l.id)).toEqual([String(c)]);
+    expect(listed[0]).toEqual(latest);
+  });
+
+  it("lists a scrubbed try still waiting for its next try, marked as scrubbed", async () => {
+    await poll(pageOf(launch1("2026-12-05T10:00:00Z")), at("2026-12-04T12:00:00Z"));
+    await poll(pageOf(launch1("2026-12-31T00:00:00Z", "Year")), at("2026-12-05T07:30:00Z"));
+    const [only] = (await body("/launches")).launches;
+    expect(only).toMatchObject({ targetTime: "2026-12-05T10:00:00Z", previousLaunchId: null, nextLaunchId: null });
+    expect(only.scrub.evidence).toBe(
+      "Scrub inferred: moved to 2026 (Year), 2 h 30 min before the target of Dec 5 2026, 10:00 UTC",
+    );
+  });
+
+  it("a Launch never scrubbed has no scrub and no links", async () => {
+    await poll(upcoming);
+    const launches = (await body("/launches")).launches;
+    for (const l of launches) expect(l).toMatchObject({ scrub: null, previousLaunchId: null, nextLaunchId: null });
+  });
+});

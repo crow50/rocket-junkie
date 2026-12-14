@@ -28,7 +28,10 @@
     "LL2_IDLE_INTERVAL_MINUTES": "60",
     "LL2_SWEEP_INTERVAL_MINUTES": "360",
     "LL2_HOT_LEAD_MINUTES": "120",
-    "LL2_CURSOR_OVERLAP_MINUTES": "5"
+    "LL2_CURSOR_OVERLAP_MINUTES": "5",
+    // Scrub inference (issue #6): lead time L and margin M. Starting guesses; tune after real scrubs.
+    "LL2_SCRUB_LEAD_MINUTES": "360",
+    "LL2_SCRUB_MARGIN_MINUTES": "360"
   },
   "triggers": {
     // One tick a minute; the tick itself decides whether an LL2 call is due.

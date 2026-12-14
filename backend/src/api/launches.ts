@@ -100,7 +100,68 @@ function attachedJson(r: AttachedRow) {
   return { url: r.url, title: r.title, provenance: provenance(r) };
 }
 
-function toJson(r: LaunchRow, streams: Attached, references: Attached) {
+interface ScrubRow extends ProvenanceRow {
+  launch_id: number;
+  evidence: string | null;
+}
+type Scrubs = Map<number, { evidence: string | null; provenance: ReturnType<typeof provenance> }>;
+
+/**
+ * The scrub of each Scrubbed Launch in `scope` (#6): the inferred fact's evidence and its Derived
+ * Provenance, which names the rule and its version.
+ */
+async function scrubs(db: D1Database, scope: Scope): Promise<Scrubs> {
+  const { results } = await db
+    .prepare(
+      `SELECT f.subject_id AS launch_id, f.evidence, ${PROVENANCE_COLUMNS("e")}
+       FROM fact f
+       JOIN prov_entity e ON e.id = f.entity_id ${PROVENANCE_JOINS("e")}
+       WHERE f.subject_type = 'launch' AND f.key = 'status' AND f.value = 'Scrubbed'
+         AND f.subject_id IN (${scope.sql}) AND e.class != 'Unverified'
+       ORDER BY f.id`,
+    )
+    .bind(...scope.binds)
+    .all<ScrubRow>();
+  const out: Scrubs = new Map();
+  for (const r of results) {
+    if (!out.has(r.launch_id)) out.set(r.launch_id, { evidence: r.evidence, provenance: provenance(r) });
+  }
+  return out;
+}
+
+interface Links {
+  previous: Map<number, number>;
+  next: Map<number, number>;
+}
+
+/** Each Launch's link to its previous try and from its next try, for the Launches in `scope`. */
+async function links(db: D1Database, scope: Scope): Promise<Links> {
+  const { results } = await db
+    .prepare(
+      `SELECT lp.launch_id, lp.previous_launch_id FROM launch_previous lp
+       JOIN prov_entity e ON e.id = lp.entity_id
+       WHERE e.class != 'Unverified' AND (lp.launch_id IN (${scope.sql}) OR lp.previous_launch_id IN (${scope.sql}))`,
+    )
+    .bind(...scope.binds, ...scope.binds)
+    .all<{ launch_id: number; previous_launch_id: number }>();
+  const out: Links = { previous: new Map(), next: new Map() };
+  for (const r of results) {
+    out.previous.set(r.launch_id, r.previous_launch_id);
+    out.next.set(r.previous_launch_id, r.launch_id);
+  }
+  return out;
+}
+
+const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
+
+interface Related {
+  streams: Attached;
+  references: Attached;
+  scrubs: Scrubs;
+  links: Links;
+}
+
+function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related) {
   return {
     id: String(r.id),
     name: r.name,
@@ -118,6 +179,9 @@ function toJson(r: LaunchRow, streams: Attached, references: Attached) {
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
     streams: streams.get(r.id) ?? [],
     references: references.get(r.id) ?? [],
+    scrub: scrubs.get(r.id) ?? null,
+    previousLaunchId: idOrNull(links.previous.get(r.id)),
+    nextLaunchId: idOrNull(links.next.get(r.id)),
     provenance: provenance(r),
   };
 }
@@ -148,9 +212,13 @@ async function launches(db: D1Database, scope: Scope) {
     )
     .bind(...scope.binds)
     .all<LaunchRow>();
-  const streams = await attached(db, "stream", scope);
-  const references = await attached(db, "reference", scope);
-  return results.map((r) => toJson(r, streams, references));
+  const related: Related = {
+    streams: await attached(db, "stream", scope),
+    references: await attached(db, "reference", scope),
+    scrubs: await scrubs(db, scope),
+    links: await links(db, scope),
+  };
+  return results.map((r) => toJson(r, related));
 }
 
 /** Body of `GET /launches`: the live, upcoming Launches in Target time order. */

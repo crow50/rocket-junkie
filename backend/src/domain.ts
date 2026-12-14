@@ -110,6 +110,8 @@ export interface Fact {
   subject: Subject;
   key: string;
   value: string;
+  /** Human-readable evidence assembled from what the fact was derived from. */
+  evidence: string | null;
 }
 
 export type NewLaunch = { type: "launch"; name: string } & Partial<Omit<Launch, "id" | "name">>;
@@ -323,14 +325,16 @@ export async function attach(
 export async function recordInferredFact(
   db: D1Database,
   subject: Subject,
-  fact: { key: string; value: string },
+  fact: { key: string; value: string; evidence?: string | null },
   prov: DerivedInput,
 ): Promise<{ id: number; entityId: number }> {
   await requireSubject(db, subject);
   const entityId = await writeProvenance(db, "fact", prov);
   const row = await db
-    .prepare("INSERT INTO fact (entity_id, subject_type, subject_id, key, value) VALUES (?, ?, ?, ?, ?) RETURNING id")
-    .bind(entityId, subject.type, subject.id, fact.key, fact.value)
+    .prepare(
+      "INSERT INTO fact (entity_id, subject_type, subject_id, key, value, evidence) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(entityId, subject.type, subject.id, fact.key, fact.value, fact.evidence ?? null)
     .first<{ id: number }>();
   return { id: row!.id, entityId };
 }
@@ -361,7 +365,7 @@ export type LaunchPatch = { [K in keyof Omit<Launch, "id">]?: Launch[K] | null }
 /**
  * Apply an asserted update to a Launch. A missing (undefined or null) field never erases a stored
  * value; a detail field the source explicitly emptied is erased only when listed in `clear`. Target time (with its precision) and status keep the replaced value in history. Once a
- * Launch is Scrubbed its target time and status never change again.
+ * Launch is Scrubbed (as a status, or by an inferred fact) its target time and status never change again.
  */
 /** Detail fields a source can explicitly empty. Name, Pad, source id, target time and status cannot. */
 export type ClearableLaunchField = Exclude<LaunchDetailKey, "name" | "padId" | "sourceId">;
@@ -392,7 +396,7 @@ export async function updateLaunch(
   const otherChanged = detailKeys.some((k) => merged(k) !== row[LAUNCH_DETAIL_COLUMNS[k]]);
   if (!timeChanged && !statusChanged && !otherChanged) return;
 
-  if (row.status === FROZEN_STATUS && (timeChanged || statusChanged)) {
+  if ((timeChanged || statusChanged) && (row.status === FROZEN_STATUS || (await scrubbedAmong(db, [launchId])).has(launchId))) {
     throw new DomainError(`Launch ${launchId} is Scrubbed; its target time and status cannot change`);
   }
   const nextPad = merged("padId") as number | null;
@@ -494,6 +498,23 @@ export async function getItem<K extends ItemType>(
   if (!r) return null;
   if (r.p_class === "Unverified" && !options.includeUnverified) return null;
   return toStored(db, type, r);
+}
+
+/** The Launches among `launchIds` marked Scrubbed by an inferred fact. */
+export async function scrubbedAmong(db: D1Database, launchIds: number[]): Promise<Set<number>> {
+  const out = new Set<number>();
+  for (let i = 0; i < launchIds.length; i += 90) {
+    const chunk = launchIds.slice(i, i + 90);
+    const { results } = await db
+      .prepare(
+        `SELECT DISTINCT subject_id FROM fact WHERE subject_type = 'launch' AND key = 'status' AND value = ?
+         AND subject_id IN (${chunk.map(() => "?").join(", ")})`,
+      )
+      .bind(FROZEN_STATUS, ...chunk)
+      .all<{ subject_id: number }>();
+    for (const r of results) out.add(r.subject_id);
+  }
+  return out;
 }
 
 /** The live Launch for a source identifier: the latest Launch sharing it. */
@@ -625,16 +646,16 @@ export async function listAttachments(
 export async function listFacts(db: D1Database, subject: Subject, options: ReadOptions = {}): Promise<Stored<Fact>[]> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.key, t.value, ${PROV_COLUMNS} FROM fact t ${provJoins("t")}
+      `SELECT t.id, t.key, t.value, t.evidence, ${PROV_COLUMNS} FROM fact t ${provJoins("t")}
        WHERE t.subject_type = ? AND t.subject_id = ? ORDER BY t.id`,
     )
     .bind(subject.type, subject.id)
-    .all<Row & { key: string; value: string }>();
+    .all<Row & { key: string; value: string; evidence: string | null }>();
   const out: Stored<Fact>[] = [];
   for (const r of results) {
     if (r.p_class === "Unverified" && !options.includeUnverified) continue;
     out.push({
-      item: { id: r.id as number, subject, key: r.key, value: r.value },
+      item: { id: r.id as number, subject, key: r.key, value: r.value, evidence: r.evidence },
       entityId: r.p_entity_id,
       provenance: await toProvenance(db, r),
     });
