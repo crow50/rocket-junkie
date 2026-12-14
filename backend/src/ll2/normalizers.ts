@@ -16,7 +16,6 @@ import {
   setPreviousLaunch,
   updateLaunch,
   updatePad,
-  type AssertedInput,
   type ClearableLaunchField,
   type DerivedInput,
   type Launch,
@@ -26,10 +25,10 @@ import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
-import type { Ll2Launch } from "./shape";
+import { ll2Assertion, type Ll2Launch } from "./shape";
+import { references } from "./references";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
-export const SOURCE_NAME = "Launch Library 2";
 export type PollOrigin = "incremental" | "sweep" | "lookup";
 
 /** Counts of what a poll skipped or did, for the log. */
@@ -44,6 +43,10 @@ export interface PollCounts {
   frozen: number;
   /** Held tries inferred Scrubbed (#6). */
   scrubbed: number;
+  /** Links not made References (#10): an unlisted `info_urls` type, social media, or not https. */
+  linksUnlistedType: number;
+  linksSocial: number;
+  linksNotHttps: number;
 }
 export const emptyCounts = (): PollCounts => ({
   received: 0,
@@ -55,6 +58,9 @@ export const emptyCounts = (): PollCounts => ({
   updated: 0,
   frozen: 0,
   scrubbed: 0,
+  linksUnlistedType: 0,
+  linksSocial: 0,
+  linksNotHttps: 0,
 });
 
 export interface NormalizeContext {
@@ -73,16 +79,6 @@ export interface Normalizer {
   name: string;
   /** Handle one page of valid launch objects from a single response. */
   normalizePage(launches: Ll2Launch[], ctx: NormalizeContext): Promise<void>;
-}
-
-function asserted(ctx: NormalizeContext, sourceUrl: string | null): AssertedInput {
-  return {
-    class: "Asserted",
-    source: SOURCE_NAME,
-    method: `ll2-${ctx.origin}`,
-    retrievedAt: ctx.retrievedAt,
-    sourceUrl: sourceUrl ?? ctx.requestUrl,
-  };
 }
 
 /** Inside the window ahead with precision Month or finer: the only Launches we keep. */
@@ -203,10 +199,10 @@ export const launchAndPad: Normalizer = {
         const padFields = { name: l.pad.name, latitude: l.pad.latitude, longitude: l.pad.longitude };
         const pad = pads.get(l.pad.id);
         if (pad) {
-          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, asserted(ctx, l.pad.url));
+          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, ll2Assertion(ctx, l.pad.url));
           padId = pad.id;
         } else {
-          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, asserted(ctx, l.pad.url)));
+          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, ll2Assertion(ctx, l.pad.url)));
         }
         pads.set(l.pad.id, { id: padId, sourceId: l.pad.id, ...padFields });
       }
@@ -223,7 +219,7 @@ export const launchAndPad: Normalizer = {
           scrubbedTry = current;
         } else {
           try {
-            await updateLaunch(db, current.id, fields, asserted(ctx, l.url), { clear });
+            await updateLaunch(db, current.id, fields, ll2Assertion(ctx, l.url), { clear });
             ctx.counts.updated++;
           } catch (e) {
             // Frozen by a status the source itself gave as Scrubbed.
@@ -240,7 +236,7 @@ export const launchAndPad: Normalizer = {
         if (scrubbedTry) ctx.counts.frozen++;
         launchId = current.id;
       } else {
-        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, asserted(ctx, l.url)));
+        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, ll2Assertion(ctx, l.url)));
         ctx.counts.created++;
         if (scrubbedTry) await linkToScrubbed(ctx, launchId, scrubbedTry.id, l);
       }
@@ -250,4 +246,4 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, references];

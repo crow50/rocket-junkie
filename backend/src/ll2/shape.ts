@@ -1,6 +1,26 @@
 // The parts of a Launch Library 2 launch object (2.3.0, `normal` level) that normalizers rely on.
 // A launch object that fails this check is skipped and counted; the rest of the poll proceeds.
 
+import type { AssertedInput } from "../domain";
+
+/** The source name LL2 assertions are recorded under. */
+export const SOURCE_NAME = "Launch Library 2";
+
+/** The Provenance of something a response states. */
+export function ll2Assertion(
+  response: { origin: string; retrievedAt: string; requestUrl: string },
+  /** The record's own URL; the request's stands in when it has none. */
+  sourceUrl: string | null,
+): AssertedInput {
+  return {
+    class: "Asserted",
+    source: SOURCE_NAME,
+    method: `ll2-${response.origin}`,
+    retrievedAt: response.retrievedAt,
+    sourceUrl: sourceUrl ?? response.requestUrl,
+  };
+}
+
 export interface Ll2Named {
   id: string;
   name: string;
@@ -31,8 +51,8 @@ export interface Ll2Launch {
 }
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 const id = (v: unknown): string | null =>
   typeof v === "number" && Number.isFinite(v) ? String(v) : str(v);
 const time = (v: unknown): string | null | undefined => {
