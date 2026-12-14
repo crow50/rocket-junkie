@@ -1,16 +1,24 @@
 package app.rocketjunkie
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.rocketjunkie.launchlist.LaunchListRoute
@@ -29,6 +37,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 15 draws every app under the system bars. Do the same on older versions, with dark
+        // bar icons because the app's colours are light.
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // Visible means refreshing: on coming to the foreground, then on the refresh interval.
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
@@ -42,24 +54,29 @@ class MainActivity : ComponentActivity() {
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         setContent {
             MaterialTheme {
-                // Only two kinds of screen, so a saved stack of ids stands in for a navigation library.
-                var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-                // A page already open is returned to, so following a scrub chain back and forth
-                // does not pile up copies.
-                fun open(id: String) {
-                    val at = openPages.indexOf(id)
-                    openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
-                }
-                fun back() {
-                    openPages = ArrayList(openPages.dropLast(1))
-                }
-                val id = openPages.lastOrNull()
-                if (id == null) {
-                    LaunchListRoute(viewModel, onOpen = ::open)
-                } else {
-                    BackHandler(onBack = ::back)
-                    // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
-                    key(id) { LaunchPageRoute(pages, id, onBack = ::back, onOpenLaunch = ::open) }
+                // The background reaches the screen's edges; what is on it keeps clear of the bars.
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.safeDrawingPadding()) {
+                        // Only two kinds of screen, so a saved stack of ids stands in for a navigation library.
+                        var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+                        // A page already open is returned to, so following a scrub chain back and forth
+                        // does not pile up copies.
+                        fun open(id: String) {
+                            val at = openPages.indexOf(id)
+                            openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
+                        }
+                        fun back() {
+                            openPages = ArrayList(openPages.dropLast(1))
+                        }
+                        val id = openPages.lastOrNull()
+                        if (id == null) {
+                            LaunchListRoute(viewModel, onOpen = ::open)
+                        } else {
+                            BackHandler(onBack = ::back)
+                            // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
+                            key(id) { LaunchPageRoute(pages, id, onBack = ::back, onOpenLaunch = ::open) }
+                        }
+                    }
                 }
             }
         }

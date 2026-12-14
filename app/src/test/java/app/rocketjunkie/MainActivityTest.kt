@@ -1,5 +1,9 @@
 package app.rocketjunkie
 
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +23,7 @@ import app.rocketjunkie.launchpage.FakeDetailSource
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.MemoryDetailCache
 import app.rocketjunkie.launchpage.detailFresh
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +81,36 @@ class MainActivityTest {
         // Going back to a page already open does not stack it again: one Back reaches the list.
         composeRule.onNodeWithText("Back").performClick()
         composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "1").assertExists()
+    }
+
+    /** Android 15 draws apps under the system bars, so the app has to keep clear of them itself. */
+    @Test
+    fun nothingIsDrawnUnderTheStatusBar() {
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, STATUS_BAR, 0, 0))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(composeRule.activity.window.decorView, insets)
+        }
+        waitFor("Hour precision, Go")
+
+        fun top(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue("list title at ${top("Rocket Junkie")}", top("Rocket Junkie") >= STATUS_BAR)
+        openRow("1")
+        assertTrue("page's Back at ${top("Back")}", top("Back") >= STATUS_BAR)
+    }
+
+    @Test
+    fun theStatusBarsIconsAreDarkOnOurLightBackground() {
+        composeRule.runOnUiThread {
+            val window = composeRule.activity.window
+            assertTrue(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+        }
+    }
+
+    private companion object {
+        const val STATUS_BAR = 100
     }
 }
 
