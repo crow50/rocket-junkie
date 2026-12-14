@@ -255,13 +255,15 @@ export async function saveStreamObservation(db: D1Database, launchId: number, s:
 }
 
 /**
- * A lookup happened. It settles the first lookup, any event (including one the response itself
- * shows) and the milestones that were due, for the target time they were due for: the response may
- * have shown the target move.
+ * A lookup happened. It settles any event (including one the response itself shows) and, for the
+ * target time it was made for, the milestones that were due and the first lookup: the response may
+ * have shown the target move. One made before the hour was known leaves the first lookup owed.
  */
 export async function markLookupDone(db: D1Database, launchId: number, targetTime: string | null, milestones: Milestone[]): Promise<void> {
   await db.batch([
-    db.prepare("UPDATE stream_lookup SET first_done = 1, event_pending = 0 WHERE launch_id = ?").bind(launchId),
+    db
+      .prepare("UPDATE stream_lookup SET first_done = MAX(first_done, ?), event_pending = 0 WHERE launch_id = ?")
+      .bind(Number(targetTime !== null), launchId),
     ...milestones.map((m) =>
       db.prepare(`UPDATE stream_lookup SET ${m}_done = 1 WHERE launch_id = ? AND target_time = ?`).bind(launchId, targetTime),
     ),

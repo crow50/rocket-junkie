@@ -24,6 +24,20 @@ describe("the first lookup", () => {
   });
 });
 
+describe("the first lookup, after an event lookup", () => {
+  it("is still owed if the target time was not yet known to the hour", async () => {
+    const ll2 = fakeLl2();
+    ll2.show(launch(TWO_DAYS, { precision: "Day", webcastLive: true }));
+    await ll2.tickAt(T0);
+    await ll2.tickAt(T0 + MIN);
+    expect(ll2.lookups).toHaveLength(1); // for the webcast
+
+    ll2.show(launch(TWO_DAYS, { precision: "Hour", webcastLive: true }));
+    await ll2.runTo(T0 + 3 * HOUR);
+    expect(ll2.lookups).toHaveLength(2);
+  });
+});
+
 describe("lookups before liftoff", () => {
   const liftoff = T0 + 48 * HOUR;
 
