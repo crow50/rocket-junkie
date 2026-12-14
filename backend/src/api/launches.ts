@@ -70,17 +70,34 @@ interface AttachedRow extends ProvenanceRow {
   title: string | null;
 }
 
-type Attached = Map<number, ReturnType<typeof attachedJson>[]>;
+interface StreamRow extends AttachedRow {
+  id: number;
+  publisher: string | null;
+  type_id: string | null;
+  type_name: string | null;
+  language: string | null;
+  live: number | null;
+  start_time: string | null;
+  end_time: string | null;
+}
+
+type Grouped<T> = Map<number, T[]>;
 
 /**
  * Streams or References attached to the Launches in `scope`, grouped by Launch,
  * each with the Provenance of its attachment: how it came to be attached. Hidden when either the
  * attachment or the item itself is Unverified.
  */
-async function attached(db: D1Database, type: "stream" | "reference", scope: Scope): Promise<Attached> {
+async function attached<Row extends AttachedRow, T>(
+  db: D1Database,
+  type: "stream" | "reference",
+  scope: Scope,
+  columns: string,
+  json: (r: Row) => T,
+): Promise<Grouped<T>> {
   const { results } = await db
     .prepare(
-      `SELECT a.subject_id AS launch_id, i.url, i.title, ${PROVENANCE_COLUMNS("e")}
+      `SELECT a.subject_id AS launch_id, ${columns}, ${PROVENANCE_COLUMNS("e")}
        FROM attachment a
        JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
        JOIN ${type} i ON i.id = a.item_id
@@ -90,14 +107,31 @@ async function attached(db: D1Database, type: "stream" | "reference", scope: Sco
        ORDER BY a.id`,
     )
     .bind(...scope.binds)
-    .all<AttachedRow>();
-  const out: Attached = new Map();
-  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), attachedJson(r)]);
+    .all<Row>();
+  const out: Grouped<T> = new Map();
+  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), json(r)]);
   return out;
 }
 
-function attachedJson(r: AttachedRow) {
-  return { url: r.url, title: r.title, provenance: provenance(r) };
+const referenceJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provenance: provenance(r) });
+
+const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.language, i.live,
+  i.start_time, i.end_time`;
+
+function streamJson(r: StreamRow) {
+  return {
+    id: String(r.id),
+    url: r.url,
+    title: r.title,
+    publisher: r.publisher,
+    // LL2's own classification, repeated as given: we never call a Stream official ourselves.
+    ll2Type: r.type_name === null ? null : { id: r.type_id, name: r.type_name },
+    language: r.language,
+    live: r.live === 1,
+    startTime: r.start_time,
+    endTime: r.end_time,
+    provenance: provenance(r),
+  };
 }
 
 interface ScrubRow extends ProvenanceRow {
@@ -155,8 +189,8 @@ async function links(db: D1Database, scope: Scope): Promise<Links> {
 const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
 
 interface Related {
-  streams: Attached;
-  references: Attached;
+  streams: Grouped<ReturnType<typeof streamJson>>;
+  references: Grouped<ReturnType<typeof referenceJson>>;
   scrubs: Scrubs;
   links: Links;
 }
@@ -213,8 +247,8 @@ async function launches(db: D1Database, scope: Scope) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
-    streams: await attached(db, "stream", scope),
-    references: await attached(db, "reference", scope),
+    streams: await attached(db, "stream", scope, STREAM_COLUMNS, streamJson),
+    references: await attached(db, "reference", scope, "i.url, i.title", referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
   };

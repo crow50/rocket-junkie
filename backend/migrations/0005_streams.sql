@@ -1,5 +1,16 @@
 -- Streams from Launch Library 2 (issue #7, ADR-0006).
 
+-- A Stream's fields as LL2 gives them, holding only their latest value (ADR-0004). Images are not
+-- stored (#30). `live` is LL2's flag (1 or 0), trusted only while the Launch's webcast_live is 1.
+ALTER TABLE stream ADD COLUMN publisher TEXT;
+ALTER TABLE stream ADD COLUMN type_id TEXT;
+ALTER TABLE stream ADD COLUMN type_name TEXT;
+ALTER TABLE stream ADD COLUMN priority INTEGER;
+ALTER TABLE stream ADD COLUMN language TEXT;
+ALTER TABLE stream ADD COLUMN live INTEGER;
+ALTER TABLE stream ADD COLUMN start_time TEXT;
+ALTER TABLE stream ADD COLUMN end_time TEXT;
+
 -- Launch fields this adds to the Launch-and-Pad normalizer: whether LL2 says the webcast is on
 -- (1 or 0; NULL if never stated). A stored Stream counts as live only while this is 1.
 ALTER TABLE launch ADD COLUMN webcast_live INTEGER;

@@ -1,0 +1,189 @@
+{
+  "_synthetic": "SYNTHETIC: hand-built to Launch Library 2 2.3.0's documented 'detailed' shape, not captured from the live API. See ../README.md.",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+  "name": "Falcon 9 Block 5 | Starlink Group 12-1",
+  "response_mode": "detailed",
+  "slug": "falcon-9-block-5-starlink-group-12-1",
+  "launch_designator": null,
+  "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Go for Launch."
+  },
+  "last_updated": "2026-12-09T08:00:00Z",
+  "net": "2026-12-12T03:15:00Z",
+  "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "Minute precision."
+  },
+  "window_end": "2026-12-12T07:45:00Z",
+  "window_start": "2026-12-12T03:15:00Z",
+  "image": {
+    "id": 1,
+    "name": "[AUTO] placeholder",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+    "credit": "Synthetic",
+    "license": {
+      "id": 1,
+      "name": "Unknown",
+      "priority": 9,
+      "link": null
+    },
+    "single_use": false,
+    "variants": []
+  },
+  "infographic": null,
+  "probability": null,
+  "weather_concerns": null,
+  "failreason": "",
+  "hashtag": null,
+  "launch_service_provider": {
+    "response_mode": "list",
+    "id": 121,
+    "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+    "name": "SpaceX",
+    "abbrev": "Spa",
+    "type": {
+      "id": 3,
+      "name": "Commercial"
+    }
+  },
+  "rocket": {
+    "id": 9000,
+    "configuration": {
+      "response_mode": "list",
+      "id": 164,
+      "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+      "name": "Falcon 9",
+      "families": [],
+      "full_name": "Falcon 9 Block 5",
+      "variant": ""
+    }
+  },
+  "mission": {
+    "id": 7000,
+    "name": "Starlink Group 12-1",
+    "type": "Communications",
+    "description": "A batch of satellites for the Starlink mega-constellation.",
+    "image": null,
+    "orbit": {
+      "id": 8,
+      "name": "Low Earth Orbit",
+      "abbrev": "LEO",
+      "celestial_body": {
+        "id": 1,
+        "name": "Earth"
+      }
+    },
+    "agencies": [],
+    "info_urls": [],
+    "vid_urls": []
+  },
+  "pad": {
+    "id": 80,
+    "url": "https://ll.thespacedevs.com/2.3.0/pads/80/",
+    "active": true,
+    "agencies": [],
+    "name": "Space Launch Complex 40",
+    "image": null,
+    "description": null,
+    "info_url": null,
+    "wiki_url": null,
+    "map_url": null,
+    "latitude": 28.56194122,
+    "longitude": -80.57735736,
+    "country": {
+      "id": 2,
+      "name": "United States of America",
+      "alpha_2_code": "US",
+      "alpha_3_code": "USA"
+    },
+    "map_image": null,
+    "total_launch_count": 100,
+    "orbital_launch_attempt_count": 100,
+    "fastest_turnaround": "P2D",
+    "location": {
+      "response_mode": "normal",
+      "id": 12,
+      "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+      "name": "Cape Canaveral SFS, FL, USA",
+      "celestial_body": {
+        "id": 1,
+        "name": "Earth"
+      },
+      "active": true,
+      "country": {
+        "id": 2,
+        "name": "United States of America"
+      },
+      "description": null,
+      "image": null,
+      "map_image": null,
+      "longitude": -80.6,
+      "latitude": 28.5,
+      "timezone_name": "America/New_York",
+      "total_launch_count": 100,
+      "total_landing_count": 0
+    }
+  },
+  "webcast_live": false,
+  "program": [],
+  "orbital_launch_attempt_count": 1,
+  "location_launch_attempt_count": 1,
+  "pad_launch_attempt_count": 1,
+  "agency_launch_attempt_count": 1,
+  "orbital_launch_attempt_count_year": 1,
+  "location_launch_attempt_count_year": 1,
+  "pad_launch_attempt_count_year": 1,
+  "agency_launch_attempt_count_year": 1,
+  "info_urls": [],
+  "vid_urls": [
+    {
+      "priority": 10,
+      "source": "www.youtube.com",
+      "publisher": "NASA",
+      "title": "NASA's live coverage",
+      "description": "Synthetic.",
+      "feature_image": "https://example.org/synthetic-feature-image.jpg",
+      "url": "https://www.youtube.com/watch?v=synthetic05",
+      "type": {
+        "id": 1,
+        "name": "Official Webcast"
+      },
+      "language": {
+        "id": 1,
+        "name": "English",
+        "code": "en"
+      },
+      "start_time": null,
+      "end_time": null,
+      "live": false
+    },
+    {
+      "priority": 9,
+      "source": "plus.nasa.gov",
+      "publisher": "NASA+",
+      "title": "NASA+ coverage",
+      "description": "Synthetic.",
+      "feature_image": "https://example.org/synthetic-feature-image.jpg",
+      "url": "https://plus.nasa.gov/scheduled-video/synthetic-launch/",
+      "type": {
+        "id": 1,
+        "name": "Official Webcast"
+      },
+      "language": {
+        "id": 1,
+        "name": "English",
+        "code": "en"
+      },
+      "start_time": null,
+      "end_time": null,
+      "live": false
+    }
+  ]
+}

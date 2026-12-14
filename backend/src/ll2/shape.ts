@@ -115,3 +115,45 @@ export function validateLaunch(v: unknown): Ll2Launch | null {
     raw: v,
   };
 }
+
+/** One entry of a `detailed` launch object's `vid_urls`. Its images are deliberately not read. */
+export interface Ll2Stream {
+  url: string;
+  title: string | null;
+  publisher: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  priority: number | null;
+  language: string | null;
+  live: boolean | null;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+/**
+ * The stream list of a launch object, or null if it carries none. Only the URL is required of an
+ * entry; anything else missing or malformed is stored as not stated.
+ */
+export function streamList(raw: Record<string, unknown>): Ll2Stream[] | null {
+  if (!Array.isArray(raw.vid_urls)) return null;
+  const out: Ll2Stream[] = [];
+  for (const v of raw.vid_urls) {
+    if (!isObj(v)) continue;
+    const url = str(v.url);
+    if (!url) continue;
+    const type = isObj(v.type) ? v.type : {};
+    out.push({
+      url,
+      title: str(v.title),
+      publisher: str(v.publisher),
+      typeId: id(type.id),
+      typeName: str(type.name),
+      priority: typeof v.priority === "number" && Number.isInteger(v.priority) ? v.priority : null,
+      language: isObj(v.language) ? str(v.language.name) : null,
+      live: typeof v.live === "boolean" ? v.live : null,
+      startTime: time(v.start_time) ?? null,
+      endTime: time(v.end_time) ?? null,
+    });
+  }
+  return out;
+}

@@ -98,7 +98,30 @@ export interface Pad {
   longitude: number | null;
   sourceId: string | null;
 }
-export interface Stream {
+/** A Stream's fields beyond its URL and title, as the source gives them. */
+export interface StreamDetail {
+  publisher: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  priority: number | null;
+  language: string | null;
+  /** 1 or 0 as the source says; trusted only while the Launch's webcast is on. */
+  live: number | null;
+  startTime: string | null;
+  endTime: string | null;
+}
+const STREAM_DETAIL_COLUMNS: Record<keyof StreamDetail, string> = {
+  publisher: "publisher",
+  typeId: "type_id",
+  typeName: "type_name",
+  priority: "priority",
+  language: "language",
+  live: "live",
+  startTime: "start_time",
+  endTime: "end_time",
+};
+const STREAM_DETAIL_KEYS = Object.keys(STREAM_DETAIL_COLUMNS) as (keyof StreamDetail)[];
+export interface Stream extends StreamDetail {
   id: number;
   url: string;
   title: string | null;
@@ -121,7 +144,7 @@ export type NewLaunch = { type: "launch"; name: string } & Partial<Omit<Launch, 
 export type NewItem =
   | NewLaunch
   | { type: "pad"; name: string; latitude?: number | null; longitude?: number | null; sourceId?: string | null }
-  | { type: "stream"; url: string; title?: string | null }
+  | ({ type: "stream"; url: string; title?: string | null } & Partial<StreamDetail>)
   | { type: "reference"; url: string; title?: string | null };
 
 type ItemMap = { launch: Launch; pad: Pad; stream: Stream; reference: Reference };
@@ -277,7 +300,17 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
         .bind(entityId, item.name, item.latitude ?? null, item.longitude ?? null, item.sourceId ?? null)
         .first();
       break;
-    case "stream":
+    case "stream": {
+      const columns = STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k]);
+      row = await db
+        .prepare(
+          `INSERT INTO stream (entity_id, url, title, ${columns.join(", ")})
+           VALUES (?, ?, ?, ${columns.map(() => "?").join(", ")}) RETURNING id`,
+        )
+        .bind(entityId, item.url, item.title ?? null, ...STREAM_DETAIL_KEYS.map((k) => item[k] ?? null))
+        .first();
+      break;
+    }
     case "reference":
       row = await db
         .prepare(`INSERT INTO ${item.type} (entity_id, url, title) VALUES (?, ?, ?) RETURNING id`)
@@ -463,7 +496,7 @@ const ITEM_SQL: Record<ItemType, string> = {
     .map((c) => `t.${c}`)
     .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
-  stream: "t.id, t.url, t.title",
+  stream: ["t.id", "t.url", "t.title", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
   reference: "t.id, t.url, t.title",
 };
 
@@ -478,6 +511,13 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
       ) as unknown as ItemMap[K];
     case "pad":
       return { id, name: r.name, latitude: r.latitude, longitude: r.longitude, sourceId: r.source_id } as ItemMap[K];
+    case "stream":
+      return {
+        id,
+        url: r.url,
+        title: r.title,
+        ...Object.fromEntries(STREAM_DETAIL_KEYS.map((k) => [k, r[STREAM_DETAIL_COLUMNS[k]] ?? null])),
+      } as ItemMap[K];
     default:
       return { id, url: r.url, title: r.title } as ItemMap[K];
   }
@@ -708,4 +748,16 @@ export async function getLaunchHistory(db: D1Database, launchId: number): Promis
       sourceUrl: r.source_url,
     },
   }));
+}
+
+/** The URLs of the Streams attached to a Launch. */
+export async function streamUrls(db: D1Database, launchId: number): Promise<Set<string>> {
+  const { results } = await db
+    .prepare(
+      `SELECT i.url FROM attachment a JOIN stream i ON i.id = a.item_id
+       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'`,
+    )
+    .bind(launchId)
+    .all<{ url: string }>();
+  return new Set(results.map((r) => r.url));
 }

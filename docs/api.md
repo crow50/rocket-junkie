@@ -84,8 +84,15 @@ countdown, using the flags below.
       },
       "streams": [
         {
+          "id": "1",
           "url": "https://www.youtube.com/watch?v=example",
           "title": "Starlink Mission",
+          "publisher": null,
+          "ll2Type": null,
+          "language": null,
+          "live": false,
+          "startTime": null,
+          "endTime": null,
           "provenance": {
             "class": "Derived",
             "agent": {
@@ -242,8 +249,15 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     },
     "streams": [
       {
+        "id": "1",
         "url": "https://www.youtube.com/watch?v=example",
         "title": "Starlink Mission",
+        "publisher": null,
+        "ll2Type": null,
+        "language": null,
+        "live": false,
+        "startTime": null,
+        "endTime": null,
         "provenance": {
           "class": "Derived",
           "agent": {

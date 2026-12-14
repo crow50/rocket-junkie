@@ -3,6 +3,7 @@
 // images #30) plug in here without another LL2 call. No raw payloads are stored (ADR-0004).
 
 import {
+  attach,
   DomainError,
   getItem,
   launchPatchChanges,
@@ -14,6 +15,7 @@ import {
   recordInferredFact,
   scrubbedAmong,
   setPreviousLaunch,
+  streamUrls,
   updateLaunch,
   updatePad,
   type AssertedInput,
@@ -25,8 +27,8 @@ import {
 import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
-import type { Settings } from "./settings";
-import type { Ll2Launch } from "./shape";
+import type { DetailLevel, Settings } from "./settings";
+import { streamList, type Ll2Launch, type Ll2Stream } from "./shape";
 import {
   launchPollStates,
   saveStreamObservation,
@@ -69,6 +71,8 @@ export interface NormalizeContext {
   settings: Settings;
   now: number;
   origin: PollOrigin;
+  /** The detail level the response was asked for. */
+  detail: DetailLevel;
   /** A lookup of a Launch missing from the last sweep, which settles what became of it. */
   absent: boolean;
   /** When the response was received. */
@@ -264,6 +268,19 @@ export const launchAndPad: Normalizer = {
   },
 };
 
+/** Attach each Stream in a Launch's stream list that it does not hold yet: one per distinct URL. */
+async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2Stream[], sourceUrl: string | null) {
+  const { db } = ctx;
+  const prov: AssertedInput = { ...asserted(ctx, sourceUrl), method: "vid_urls" };
+  const held = await streamUrls(db, launchId);
+  for (const { live, ...stream } of list) {
+    if (held.has(stream.url)) continue;
+    held.add(stream.url);
+    const { id } = await recordAssertion(db, { type: "stream", ...stream, live: live === null ? null : Number(live) }, prov);
+    await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
+  }
+}
+
 /** The Stream normalizer (issue #7). Runs after `launchAndPad`, on the Launches that one holds. */
 export const launchStreams: Normalizer = {
   name: "streams",
@@ -275,6 +292,13 @@ export const launchStreams: Normalizer = {
       const before = states.get(launch.id);
       const after = observeLaunch(before, launch, ctx.retrievedAt);
       if (after !== before) await saveStreamObservation(db, launch.id, after);
+    }
+    // Only a `detailed` response carries the whole stream list.
+    if (ctx.detail !== "detailed") return;
+    for (const l of launches) {
+      const launch = held.get(l.id);
+      const list = streamList(l.raw);
+      if (launch && list) await storeStreams(ctx, launch.id, list, l.url);
     }
   },
 };
