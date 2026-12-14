@@ -23,7 +23,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 - JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
 - Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
-- Point the app at a deployed backend with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set `rocketjunkie.apiBaseUrl` in `~/.gradle/gradle.properties`). Without it the app uses a placeholder address that never resolves, so it shows its offline state.
+- The app reads from the deployed Worker named by `rocketjunkie.apiBaseUrl` in `gradle.properties`. Point a build somewhere else with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set it in `~/.gradle/gradle.properties`).
 
 ### Debug signing key
 
