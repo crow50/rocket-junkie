@@ -5,7 +5,7 @@
 import { BudgetExhaustedError, Ll2Client, Ll2RequestError, Ll2UnavailableError } from "./client";
 import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalizer, type PollCounts, type PollOrigin } from "./normalizers";
 import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
-import type { DetailLevel, Settings } from "./settings";
+import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
 import {
@@ -75,14 +75,13 @@ async function ingest(
   origin: PollOrigin,
   requestUrl: string,
   receivedAt: number,
-  { absent = false, detail = run.deps.settings.detailLevel }: { absent?: boolean; detail?: DetailLevel } = {},
+  { absent = false } = {},
 ) {
   const ctx: NormalizeContext = {
     db: run.deps.db,
     settings: run.deps.settings,
     now: receivedAt,
     origin,
-    detail,
     absent,
     retrievedAt: iso(receivedAt),
     requestUrl,
@@ -193,7 +192,7 @@ async function runStreamLookups(run: Run, priority: "urgent" | "spare", limit: n
     try {
       const response = await run.client.get(url, "lookup");
       // A 404 says nothing about Streams. Whether the Launch is gone is for the sweep to decide.
-      if (response.status !== 404) await ingest(run, [response.body], "lookup", url, response.receivedAt, { detail: "detailed" });
+      if (response.status !== 404) await ingest(run, [response.body], "lookup", url, response.receivedAt);
     } catch (e) {
       // 429/5xx and budget stop the tick and leave the lookup owed. Any other refusal concerns this
       // id only: give up on it rather than repeat it every minute.

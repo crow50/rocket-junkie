@@ -127,13 +127,21 @@ export interface Stream extends StreamDetail {
   id: number;
   url: string;
   title: string | null;
-  /** When its source stopped listing it; null while listed. */
-  withdrawnAt: string | null;
 }
-export interface Reference {
+/** What a Reference links to: an official page, a Wikipedia article, or a map (of a Pad). */
+export type ReferenceKind = "official" | "wikipedia" | "map";
+/** What the linked page is about: the Launch itself, or something it involves. */
+export type ReferenceAbout = "launch" | "rocket" | "agency" | "pad" | "program";
+/** What a Reference says about its page. Each is null when the source did not say. */
+export interface ReferenceDetails {
+  title: string | null;
+  kind: ReferenceKind | null;
+  about: ReferenceAbout | null;
+  aboutName: string | null;
+}
+export interface Reference extends ReferenceDetails {
   id: number;
   url: string;
-  title: string | null;
 }
 export interface Fact {
   id: number;
@@ -149,7 +157,7 @@ export type NewItem =
   | NewLaunch
   | { type: "pad"; name: string; latitude?: number | null; longitude?: number | null; sourceId?: string | null }
   | ({ type: "stream"; url: string; title?: string | null } & Partial<StreamDetail>)
-  | { type: "reference"; url: string; title?: string | null };
+  | ({ type: "reference"; url: string } & Partial<ReferenceDetails>);
 
 type ItemMap = { launch: Launch; pad: Pad; stream: Stream; reference: Reference };
 export type ItemType = keyof ItemMap;
@@ -318,8 +326,10 @@ async function recordItem(db: D1Database, item: NewItem, prov: ProvenanceInput):
     }
     case "reference":
       row = await db
-        .prepare(`INSERT INTO ${item.type} (entity_id, url, title) VALUES (?, ?, ?) RETURNING id`)
-        .bind(entityId, item.url, item.title ?? null)
+        .prepare(
+          "INSERT INTO reference (entity_id, url, title, kind, about, about_name) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+        )
+        .bind(entityId, item.url, item.title ?? null, item.kind ?? null, item.about ?? null, item.aboutName ?? null)
         .first();
       break;
   }
@@ -341,12 +351,16 @@ export function recordUnverified(db: D1Database, item: NewItem, prov: Unverified
   return recordItem(db, item, prov);
 }
 
-/** Attach a Stream or Reference to a subject; the attachment carries its own Provenance. */
+/**
+ * Attach a Stream or Reference to a subject; the attachment carries its own Provenance, including
+ * the fields of the source's record the item was seen in, where the source is such a record.
+ */
 export async function attach(
   db: D1Database,
   subject: Subject,
   item: { type: "stream" | "reference"; id: number },
   prov: ProvenanceInput,
+  fields: string[] = [],
 ): Promise<{ id: number; entityId: number }> {
   await requireSubject(db, subject);
   if (!(await exists(db, item.type, item.id))) {
@@ -359,7 +373,35 @@ export async function attach(
     )
     .bind(entityId, subject.type, subject.id, item.type, item.id)
     .first<{ id: number }>();
+  await addAttachmentFields(db, row!.id, fields);
   return { id: row!.id, entityId };
+}
+
+/** Record further fields an attached item was seen in. Fields already recorded are left alone. */
+export async function addAttachmentFields(db: D1Database, attachmentId: number, fields: string[]): Promise<void> {
+  for (const field of fields) {
+    await db
+      .prepare("INSERT OR IGNORE INTO attachment_field (attachment_id, field) VALUES (?, ?)")
+      .bind(attachmentId, field)
+      .run();
+  }
+}
+
+/**
+ * Withdraw an attachment its source no longer lists: kept for history, hidden from reads. `prov` is
+ * the retrieval that showed it gone.
+ */
+export async function withdrawAttachment(db: D1Database, attachmentId: number, prov: AssertedInput): Promise<void> {
+  const activityId = await writeActivity(db, prov);
+  await db
+    .prepare("UPDATE attachment SET withdrawn_activity_id = ? WHERE id = ? AND withdrawn_activity_id IS NULL")
+    .bind(activityId, attachmentId)
+    .run();
+}
+
+/** A withdrawn attachment its source lists again is current again. */
+export async function reinstateAttachment(db: D1Database, attachmentId: number): Promise<void> {
+  await db.prepare("UPDATE attachment SET withdrawn_activity_id = NULL WHERE id = ?").bind(attachmentId).run();
 }
 
 /** Record an inferred fact about a subject (for example status "Scrubbed"). Always Derived. */
@@ -515,6 +557,26 @@ export async function updateStream(db: D1Database, stream: Stream, next: StreamF
     .run();
 }
 
+/** Apply an asserted change to what a Reference says about its page. */
+export async function updateReference(
+  db: D1Database,
+  referenceId: number,
+  details: ReferenceDetails,
+  prov: AssertedInput,
+): Promise<void> {
+  const row = await db
+    .prepare("SELECT entity_id FROM reference WHERE id = ?")
+    .bind(referenceId)
+    .first<{ entity_id: number }>();
+  if (!row) throw new DomainError(`Reference ${referenceId} does not exist`);
+  const activityId = await writeActivity(db, prov);
+  await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
+  await db
+    .prepare("UPDATE reference SET title = ?, kind = ?, about = ?, about_name = ? WHERE id = ?")
+    .bind(details.title, details.kind, details.about, details.aboutName, referenceId)
+    .run();
+}
+
 // ---------- reading ----------
 
 const ITEM_SQL: Record<ItemType, string> = {
@@ -522,8 +584,8 @@ const ITEM_SQL: Record<ItemType, string> = {
     .map((c) => `t.${c}`)
     .join(", "),
   pad: "t.id, t.name, t.latitude, t.longitude, t.source_id",
-  stream: ["t.id", "t.url", "t.title", "t.withdrawn_at", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
-  reference: "t.id, t.url, t.title",
+  stream: ["t.id", "t.url", "t.title", ...Object.values(STREAM_DETAIL_COLUMNS).map((c) => `t.${c}`)].join(", "),
+  reference: "t.id, t.url, t.title, t.kind, t.about, t.about_name",
 };
 
 type Row = Record<string, unknown> & ProvRow;
@@ -542,9 +604,10 @@ function mapItem<K extends ItemType>(type: K, r: Row): ItemMap[K] {
         id,
         url: r.url,
         title: r.title,
-        withdrawnAt: r.withdrawn_at ?? null,
         ...Object.fromEntries(STREAM_DETAIL_KEYS.map((k) => [k, r[STREAM_DETAIL_COLUMNS[k]] ?? null])),
       } as ItemMap[K];
+    case "reference":
+      return { id, url: r.url, title: r.title, kind: r.kind, about: r.about, aboutName: r.about_name } as ItemMap[K];
     default:
       return { id, url: r.url, title: r.title } as ItemMap[K];
   }
@@ -570,11 +633,17 @@ export async function getItem<K extends ItemType>(
   return toStored(db, type, r);
 }
 
+/** D1 allows 100 bound values a query, so `IN` lists are queried in slices. */
+function chunks<T>(values: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < values.length; i += 90) out.push(values.slice(i, i + 90));
+  return out;
+}
+
 /** The Launches among `launchIds` marked Scrubbed by an inferred fact. */
 export async function scrubbedAmong(db: D1Database, launchIds: number[]): Promise<Set<number>> {
   const out = new Set<number>();
-  for (let i = 0; i < launchIds.length; i += 90) {
-    const chunk = launchIds.slice(i, i + 90);
+  for (const chunk of chunks(launchIds)) {
     const { results } = await db
       .prepare(
         `SELECT DISTINCT subject_id FROM fact WHERE subject_type = 'launch' AND key = 'status' AND value = ?
@@ -615,9 +684,7 @@ async function bySource<K extends "launch" | "pad">(
   sourceIds: string[],
 ): Promise<Map<string, ItemMap[K]>> {
   const out = new Map<string, ItemMap[K]>();
-  const unique = [...new Set(sourceIds)];
-  for (let i = 0; i < unique.length; i += 90) {
-    const chunk = unique.slice(i, i + 90);
+  for (const chunk of chunks([...new Set(sourceIds)])) {
     const { results } = await db
       .prepare(
         `SELECT ${ITEM_SQL[type]} FROM ${type} t WHERE t.source_id IN (${chunk.map(() => "?").join(", ")})
@@ -681,24 +748,137 @@ export interface StoredAttachment {
   item: { type: "stream" | "reference"; id: number; item: Stream | Reference };
   provenance: Provenance;
   entityId: number;
+  /** The fields of the source's record the item was seen in, alphabetically. */
+  fields: string[];
+  withdrawn: boolean;
 }
 
-/** Attachments of a subject. Hidden when the attachment or its item is Unverified, unless requested. */
+/** A Reference attached to a Launch by a source's own assertion, and still listed by it. */
+export interface AssertedReference extends ReferenceDetails {
+  attachmentId: number;
+  referenceId: number;
+  url: string;
+  fields: string[];
+}
+
+/**
+ * The References `source` asserts for each of `launchIds`, leaving out withdrawn ones. Attachments
+ * of any other origin, such as Unverified matches, are not the source's to repeat or withdraw.
+ */
+export async function referencesAssertedBy(
+  db: D1Database,
+  launchIds: number[],
+  source: string,
+): Promise<Map<number, AssertedReference[]>> {
+  const found = new Map<number, { launchId: number; ref: AssertedReference }>();
+  for (const chunk of chunks(launchIds)) {
+    const { results } = await db
+      .prepare(
+        `SELECT a.subject_id, a.id AS attachment_id, r.id AS reference_id, r.url, r.title, r.kind, r.about,
+                r.about_name, f.field
+         FROM attachment a
+         JOIN prov_entity e ON e.id = a.entity_id
+         JOIN prov_activity ac ON ac.id = e.activity_id
+         JOIN prov_agent ag ON ag.id = ac.agent_id
+         JOIN reference r ON r.id = a.item_id
+         LEFT JOIN attachment_field f ON f.attachment_id = a.id
+         WHERE a.subject_type = 'launch' AND a.item_type = 'reference' AND a.withdrawn_activity_id IS NULL
+           AND e.class = 'Asserted' AND ag.kind = 'source' AND ag.name = ?
+           AND a.subject_id IN (${chunk.map(() => "?").join(", ")})
+         ORDER BY a.id, f.field`,
+      )
+      .bind(source, ...chunk)
+      .all<{
+        subject_id: number;
+        attachment_id: number;
+        reference_id: number;
+        url: string;
+        title: string | null;
+        kind: ReferenceKind | null;
+        about: ReferenceAbout | null;
+        about_name: string | null;
+        field: string | null;
+      }>();
+    for (const r of results) {
+      const entry = found.get(r.attachment_id) ?? {
+        launchId: r.subject_id,
+        ref: {
+          attachmentId: r.attachment_id,
+          referenceId: r.reference_id,
+          url: r.url,
+          title: r.title,
+          kind: r.kind,
+          about: r.about,
+          aboutName: r.about_name,
+          fields: [],
+        },
+      };
+      if (r.field !== null) entry.ref.fields.push(r.field);
+      found.set(r.attachment_id, entry);
+    }
+  }
+  const out = new Map<number, AssertedReference[]>();
+  for (const { launchId, ref } of found.values()) out.set(launchId, [...(out.get(launchId) ?? []), ref]);
+  return out;
+}
+
+/** A Stream attached to a Launch by a source's own assertion. */
+export interface AssertedStream {
+  attachmentId: number;
+  withdrawn: boolean;
+  stream: Stream;
+}
+
+/**
+ * The Streams `source` asserts for a Launch, by URL. Withdrawn ones are included: a URL listed again
+ * is the same Stream. Attachments of any other origin are not the source's to change.
+ */
+export async function streamsAssertedBy(db: D1Database, launchId: number, source: string): Promise<Map<string, AssertedStream>> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${ITEM_SQL.stream}, a.id AS attachment_id, a.withdrawn_activity_id
+       FROM attachment a
+       JOIN prov_entity e ON e.id = a.entity_id
+       JOIN prov_activity ac ON ac.id = e.activity_id
+       JOIN prov_agent ag ON ag.id = ac.agent_id
+       JOIN stream t ON t.id = a.item_id
+       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'
+         AND e.class = 'Asserted' AND ag.kind = 'source' AND ag.name = ?
+       ORDER BY a.id`,
+    )
+    .bind(launchId, source)
+    .all<Row & { attachment_id: number; withdrawn_activity_id: number | null }>();
+  return new Map(
+    results.map((r) => [
+      r.url as string,
+      { attachmentId: r.attachment_id, withdrawn: r.withdrawn_activity_id !== null, stream: mapItem("stream", r) },
+    ]),
+  );
+}
+
+/**
+ * Attachments of a subject. Hidden when the attachment or its item is Unverified, or the attachment
+ * is withdrawn, unless requested.
+ */
 export async function listAttachments(
   db: D1Database,
   subject: Subject,
-  options: ReadOptions = {},
+  options: ReadOptions & { includeWithdrawn?: boolean } = {},
 ): Promise<StoredAttachment[]> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.item_type, t.item_id, ${PROV_COLUMNS} FROM attachment t ${provJoins("t")}
+      `SELECT t.id, t.item_type, t.item_id, t.withdrawn_activity_id,
+              (SELECT json_group_array(field) FROM attachment_field WHERE attachment_id = t.id) AS fields,
+              ${PROV_COLUMNS}
+       FROM attachment t ${provJoins("t")}
        WHERE t.subject_type = ? AND t.subject_id = ? ORDER BY t.id`,
     )
     .bind(subject.type, subject.id)
-    .all<Row & { item_type: "stream" | "reference"; item_id: number }>();
+    .all<Row & { item_type: "stream" | "reference"; item_id: number; withdrawn_activity_id: number | null; fields: string }>();
   const out: StoredAttachment[] = [];
   for (const r of results) {
     if (r.p_class === "Unverified" && !options.includeUnverified) continue;
+    if (r.withdrawn_activity_id !== null && !options.includeWithdrawn) continue;
     const item = await getItem(db, r.item_type, r.item_id, options);
     if (!item) continue;
     out.push({
@@ -707,6 +887,8 @@ export async function listAttachments(
       item: { type: r.item_type, id: r.item_id, item: item.item },
       provenance: await toProvenance(db, r),
       entityId: r.p_entity_id,
+      fields: (JSON.parse(r.fields) as string[]).sort(),
+      withdrawn: r.withdrawn_activity_id !== null,
     });
   }
   return out;
@@ -775,29 +957,4 @@ export async function getLaunchHistory(db: D1Database, launchId: number): Promis
       sourceUrl: r.source_url,
     },
   }));
-}
-
-/** The Streams a source asserts for a Launch, withdrawn ones included, by URL. */
-export async function assertedStreams(db: D1Database, launchId: number, source: string): Promise<Map<string, Stream>> {
-  const { results } = await db
-    .prepare(
-      `SELECT ${ITEM_SQL.stream} FROM attachment a JOIN stream t ON t.id = a.item_id
-       JOIN prov_entity e ON e.id = a.entity_id
-       JOIN prov_activity ac ON ac.id = e.activity_id
-       JOIN prov_agent ag ON ag.id = ac.agent_id
-       WHERE a.subject_type = 'launch' AND a.subject_id = ? AND a.item_type = 'stream'
-         AND e.class = 'Asserted' AND ag.name = ?
-       ORDER BY t.id`,
-    )
-    .bind(launchId, source)
-    .all<Row>();
-  return new Map(results.map((r) => [r.url as string, mapItem("stream", r)]));
-}
-
-/** Mark Streams as no longer listed by their source (with when), or listed again (null). */
-export async function setStreamsWithdrawn(db: D1Database, streamIds: number[], withdrawnAt: string | null): Promise<void> {
-  if (!streamIds.length) return;
-  await db.batch(
-    streamIds.map((id) => db.prepare("UPDATE stream SET withdrawn_at = ? WHERE id = ?").bind(withdrawnAt, id)),
-  );
 }

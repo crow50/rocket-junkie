@@ -111,8 +111,12 @@ countdown, using the flags below.
       ],
       "references": [
         {
-          "url": "https://www.spacex.com/launches/",
-          "title": "SpaceX launches",
+          "id": "1",
+          "url": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_40",
+          "title": null,
+          "kind": "wikipedia",
+          "about": "pad",
+          "aboutName": "Space Launch Complex 40",
           "provenance": {
             "class": "Asserted",
             "agent": {
@@ -120,9 +124,30 @@ countdown, using the flags below.
               "name": "Launch Library 2",
               "version": null
             },
-            "method": "info_urls",
+            "method": "ll2-sweep",
             "retrievedAt": "2026-12-10T12:00:00.000Z",
-            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+            "fields": ["pad.wiki_url"]
+          }
+        },
+        {
+          "id": "2",
+          "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+          "title": null,
+          "kind": "map",
+          "about": "pad",
+          "aboutName": "Space Launch Complex 40",
+          "provenance": {
+            "class": "Asserted",
+            "agent": {
+              "kind": "source",
+              "name": "Launch Library 2",
+              "version": null
+            },
+            "method": "ll2-sweep",
+            "retrievedAt": "2026-12-10T12:00:00.000Z",
+            "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+            "fields": ["pad.map_url"]
           }
         }
       ],
@@ -279,8 +304,12 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     ],
     "references": [
       {
-        "url": "https://www.spacex.com/launches/",
-        "title": "SpaceX launches",
+        "id": "1",
+        "url": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Launch_Complex_40",
+        "title": null,
+        "kind": "wikipedia",
+        "about": "pad",
+        "aboutName": "Space Launch Complex 40",
         "provenance": {
           "class": "Asserted",
           "agent": {
@@ -288,9 +317,30 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
             "name": "Launch Library 2",
             "version": null
           },
-          "method": "info_urls",
+          "method": "ll2-sweep",
           "retrievedAt": "2026-12-10T12:00:00.000Z",
-          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+          "fields": ["pad.wiki_url"]
+        }
+      },
+      {
+        "id": "2",
+        "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+        "title": null,
+        "kind": "map",
+        "about": "pad",
+        "aboutName": "Space Launch Complex 40",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-10T12:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/",
+          "fields": ["pad.map_url"]
         }
       }
     ],
@@ -353,14 +403,24 @@ countdown. The names are kept in `backend/src/ll2/precision.ts`.
 
 ### Streams and References
 
-Each item has a `url`, a `title` (which may be null) and a `provenance`. The `provenance` is that of
-the attachment: how the item came to be attached to this Launch, which is what the "Why am I seeing
-this?" sheet explains. An item is left out when its attachment or the item itself is Unverified
-(ADR-0004). References keep the order in which they were attached.
+Each item has a `url`, a `title` (which may be null) and a `provenance`. A Stream's other fields are
+[below](#stream-fields). A Reference also has `id`, `kind`, `about` and `aboutName`:
 
-The poller does not ingest References yet, so that list stays empty in production until
-[#10](https://github.com/crow50/rocket-junkie/issues/10) lands. This contract already covers them,
-so clients can be built against it now.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Our id for the Reference. Use it as an opaque string. |
+| `url` | string | The page. |
+| `title` | string or null | The source's title for the page, if it gave one. |
+| `kind` | string or null | `official` (an official page), `wikipedia` or `map`. A client should show a `null` or unknown `kind` as a plain page. |
+| `about` | string or null | What the page is about: `launch`, `rocket`, `agency`, `pad` or `program`. |
+| `aboutName` | string or null | That thing's name, so a client can label the page ("Falcon 9 · Wikipedia"). |
+
+References keep the order in which they were attached; Streams are [ranked](#stream-order). The
+`provenance` is that of the attachment: how the item came to be attached to this Launch, which is what the "Why am I seeing this?" sheet
+explains. A Reference's `provenance` also has `fields`, an array naming every field of the source's
+record the page was seen in, alphabetically; it is empty for a source that is not such a record. An
+item is left out when its attachment or the item itself is Unverified (ADR-0004), or when it has been
+withdrawn.
 
 #### Stream fields
 
@@ -394,6 +454,36 @@ only unhidden ones keeps the order.
 3. Within a group: LL2's priority (higher first), then live first, then the earlier start time.
 
 The type order, the sort-last types and publishers, and the priority direction are backend settings.
+
+#### References from LL2
+
+The poller attaches the pages LL2 asserts about a Launch and what it involves ([#10](https://github.com/crow50/rocket-junkie/issues/10)).
+Each is Asserted by `Launch Library 2`. The LL2 field decides `about` and `kind`:
+
+| `provenance.fields` entry | `about` | `kind` |
+| --- | --- | --- |
+| `rocket.configuration.info_url`, `rocket.configuration.wiki_url` | `rocket` | `official`, `wikipedia` |
+| `pad.wiki_url`, `pad.map_url` | `pad` | `wikipedia`, `map` |
+| `launch_service_provider.info_url`, `launch_service_provider.wiki_url` | `agency` | `official`, `wikipedia` |
+| `program.info_url`, `program.wiki_url` | `program` | `official`, `wikipedia` |
+| `info_urls` | `launch` | `official` |
+
+A page seen in several fields is listed once, and takes `about`, `kind` and `aboutName` from the
+first of them in this table. Two URLs are the same page when they differ only in the case of scheme
+and host, or a trailing slash. `title` comes from `info_urls`, the only field where LL2 gives one.
+
+Some links are never ingested: anything that is not `https`, social media and video hosts, and
+`info_urls` entries whose LL2 type is not allowed (only `Official Page` by default). LL2 gives no
+Wikipedia article for the mission itself.
+
+The Launch's `info_urls` arrive only with `detailed` responses
+([ADR-0006](adr/0006-stream-details-fetched-at-milestones.md)), so they are listed once the Launch has
+had a detailed lookup, the same ones that fetch its Streams. The other fields are read at the `normal`
+level the poller uses. Which of them LL2 includes there is not yet confirmed from real responses.
+
+A page is withdrawn when a `detailed` response no longer lists it and includes every field it was
+seen in. A `normal` response never withdraws, nor does an absent object. A scrubbed try's References
+are never changed.
 
 ### Scrubbed tries
 
@@ -445,7 +535,8 @@ response that showed the move.
 
 The examples above come from the hand-built LL2 fixtures in
 [`backend/test/fixtures/ll2/`](../backend/test/fixtures/ll2/). Launches 1, 2 and 8 of
-`upcoming-normal.json` are polled at `2026-12-10T12:00:00Z`, and Launch 1 gets one Derived Stream
-and one Asserted Reference.
+`upcoming-normal.json` are polled at `2026-12-10T12:00:00Z`. Launch 1's pad is given a
+`wiki_url` and a `map_url`, which the poller ingests as two References, and Launch 1 gets one
+Derived Stream.
 `backend/test/api-contract.test.ts` makes the same requests and fails if a response differs from
 the example in this file. So if the contract changes, this document must change with it.

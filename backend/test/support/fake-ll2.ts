@@ -80,7 +80,10 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
     const answered = answer?.(n);
     if (answered) return answered;
     const found = [...byIdOnly, ...launches].find((l) => l.id === id);
-    return found ? Response.json(found) : Response.json({ detail: "Not found" }, { status: 404 });
+    // LL2 says which level of detail it answered with.
+    return found
+      ? Response.json({ ...found, response_mode: url.searchParams.get("mode") })
+      : Response.json({ detail: "Not found" }, { status: 404 });
   }) as typeof fetch;
   const settings = parseSettings({
     APP_NAME: "RocketJunkie",

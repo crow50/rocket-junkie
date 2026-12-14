@@ -53,6 +53,10 @@ export interface Settings {
   /** Streams (#7): how long before liftoff each of the two milestone lookups is made. */
   streamEarlyLookupMinutes: number;
   streamLateLookupMinutes: number;
+  /** The LL2 types of a Launch's `info_urls` entries that become References (#10). */
+  referenceLinkTypes: string[];
+  /** Social media and video hosts, never made References; subdomains included. */
+  socialHosts: string[];
   appName: string;
   appVersion: string;
   contactUrl: string;
@@ -68,6 +72,18 @@ function text(env: Env, key: string, fallback?: string): string {
   if (fallback !== undefined) return fallback;
   throw new SettingsError(`${key} must be set`);
 }
+
+/** A comma-separated setting. */
+function list(env: Env, key: string, fallback: string): string[] {
+  return text(env, key, fallback)
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+/** Video hosts are here too: a video is a Stream (#7), not a Reference. */
+const DEFAULT_SOCIAL_HOSTS =
+  "x.com,twitter.com,facebook.com,instagram.com,threads.net,tiktok.com,linkedin.com,reddit.com,bsky.app,mastodon.social,t.me,youtube.com,youtu.be";
 
 function positive(env: Env, key: string, fallback: number): number {
   const raw = env[key];
@@ -123,6 +139,8 @@ export function parseSettings(env: Env): Settings {
     scrubMarginMinutes: positive(env, "LL2_SCRUB_MARGIN_MINUTES", 360),
     streamEarlyLookupMinutes: positive(env, "LL2_STREAM_EARLY_LOOKUP_MINUTES", 1440),
     streamLateLookupMinutes: positive(env, "LL2_STREAM_LATE_LOOKUP_MINUTES", 60),
+    referenceLinkTypes: list(env, "LL2_REFERENCE_LINK_TYPES", "Official Page"),
+    socialHosts: list(env, "REFERENCE_SOCIAL_HOSTS", DEFAULT_SOCIAL_HOSTS).map((h) => h.toLowerCase()),
     appName: text(env, "APP_NAME"),
     appVersion: text(env, "VERSION", "dev"),
     contactUrl: text(env, "CONTACT_URL"),
@@ -140,12 +158,6 @@ export function requestHeaders(s: Settings): Record<string, string> {
   return headers;
 }
 
-/** A comma-separated list, or the fallback when unset. */
-function list(env: Env, key: string, fallback: string[]): string[] {
-  const value = text(env, key, "");
-  return value ? value.split(",").map((v) => v.trim()).filter(Boolean) : fallback;
-}
-
 const PRIORITY_DIRECTIONS = ["higher-first", "lower-first"];
 
 /**
@@ -158,9 +170,9 @@ export function parseStreamRanking(env: Env): StreamRanking {
     throw new SettingsError(`LL2_STREAM_PRIORITY must be one of ${PRIORITY_DIRECTIONS.join(", ")}`);
   }
   return {
-    typeOrder: list(env, "LL2_STREAM_TYPE_ORDER", DEFAULT_RANKING.typeOrder),
-    lastTypes: list(env, "LL2_STREAM_LAST_TYPES", DEFAULT_RANKING.lastTypes),
-    lastPublishers: list(env, "LL2_STREAM_LAST_PUBLISHERS", DEFAULT_RANKING.lastPublishers),
+    typeOrder: list(env, "LL2_STREAM_TYPE_ORDER", DEFAULT_RANKING.typeOrder.join(",")),
+    lastTypes: list(env, "LL2_STREAM_LAST_TYPES", DEFAULT_RANKING.lastTypes.join(",")),
+    lastPublishers: list(env, "LL2_STREAM_LAST_PUBLISHERS", DEFAULT_RANKING.lastPublishers.join(",")),
     higherPriorityFirst: priority === "higher-first",
   };
 }

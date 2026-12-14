@@ -40,7 +40,10 @@
     "LL2_STREAM_TYPE_ORDER": "Official Webcast,Official Re-stream,Unofficial Webcast,Unofficial Re-stream,Technical Webcast,24/7 Live Feed,Web Conference,Video",
     "LL2_STREAM_LAST_TYPES": "Recap",
     "LL2_STREAM_LAST_PUBLISHERS": "The Space Devs",
-    "LL2_STREAM_PRIORITY": "higher-first"
+    "LL2_STREAM_PRIORITY": "higher-first",
+    // References (issue #10): which `info_urls` types are kept, and hosts never kept.
+    "LL2_REFERENCE_LINK_TYPES": "Official Page",
+    "REFERENCE_SOCIAL_HOSTS": "x.com,twitter.com,facebook.com,instagram.com,threads.net,tiktok.com,linkedin.com,reddit.com,bsky.app,mastodon.social,t.me,youtube.com,youtu.be"
   },
   "triggers": {
     // One tick a minute; the tick itself decides whether an LL2 call is due.

@@ -68,12 +68,19 @@ function provenance(r: ProvenanceRow) {
 
 interface AttachedRow extends ProvenanceRow {
   launch_id: number;
+  item_id: number;
   url: string;
   title: string | null;
 }
+interface ReferenceRow extends AttachedRow {
+  kind: string | null;
+  about: string | null;
+  about_name: string | null;
+  /** A JSON array. */
+  fields: string;
+}
 
 interface StreamRow extends AttachedRow {
-  id: number;
   publisher: string | null;
   type_id: string | null;
   type_name: string | null;
@@ -85,47 +92,12 @@ interface StreamRow extends AttachedRow {
   end_time: string | null;
 }
 
-type Grouped<T> = Map<number, T[]>;
-
-/**
- * Streams or References attached to the Launches in `scope`, grouped by Launch,
- * each with the Provenance of its attachment: how it came to be attached. Hidden when either the
- * attachment or the item itself is Unverified.
- */
-async function attached<Row extends AttachedRow, T>(
-  db: D1Database,
-  type: "stream" | "reference",
-  scope: Scope,
-  columns: string,
-  json: (r: Row) => T,
-  also = "",
-): Promise<Grouped<T>> {
-  const { results } = await db
-    .prepare(
-      `SELECT a.subject_id AS launch_id, ${columns}, ${PROVENANCE_COLUMNS("e")}
-       FROM attachment a
-       JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
-       JOIN ${type} i ON i.id = a.item_id
-       JOIN prov_entity ie ON ie.id = i.entity_id
-       WHERE a.subject_type = 'launch' AND a.item_type = '${type}' AND a.subject_id IN (${scope.sql})
-         AND e.class != 'Unverified' AND ie.class != 'Unverified' ${also}
-       ORDER BY a.id`,
-    )
-    .bind(...scope.binds)
-    .all<Row>();
-  const out: Grouped<T> = new Map();
-  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), json(r)]);
-  return out;
-}
-
-const referenceJson = (r: AttachedRow) => ({ url: r.url, title: r.title, provenance: provenance(r) });
-
-const STREAM_COLUMNS = `i.id, i.url, i.title, i.publisher, i.type_id, i.type_name, i.priority, i.language, i.live,
-  i.start_time, i.end_time, i.hidden_reason`;
+const STREAM_COLUMNS = `i.publisher, i.type_id, i.type_name, i.priority, i.language, i.live, i.start_time, i.end_time,
+  i.hidden_reason`;
 
 function streamJson(r: StreamRow, webcastLive: boolean) {
   return {
-    id: String(r.id),
+    id: String(r.item_id),
     url: r.url,
     title: r.title,
     publisher: r.publisher,
@@ -141,6 +113,50 @@ function streamJson(r: StreamRow, webcastLive: boolean) {
     endTime: r.end_time,
     provenance: provenance(r),
   };
+}
+
+const referenceJson = (r: ReferenceRow) => ({
+  id: String(r.item_id),
+  url: r.url,
+  title: r.title,
+  kind: r.kind,
+  about: r.about,
+  aboutName: r.about_name,
+  provenance: { ...provenance(r), fields: (JSON.parse(r.fields) as string[]).sort() },
+});
+
+const REFERENCE_COLUMNS = `i.kind, i.about, i.about_name,
+  (SELECT json_group_array(field) FROM attachment_field WHERE attachment_id = a.id) AS fields`;
+
+/**
+ * Streams or References attached to the Launches in `scope`, grouped by Launch,
+ * each with the Provenance of its attachment: how it came to be attached. Hidden when either the
+ * attachment or the item itself is Unverified, or the attachment is withdrawn.
+ */
+async function attached<Row extends AttachedRow, Json>(
+  db: D1Database,
+  type: "stream" | "reference",
+  scope: Scope,
+  columns: string[],
+  toJson: (r: Row) => Json,
+): Promise<Map<number, Json[]>> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${["a.subject_id AS launch_id", "a.item_id", "i.url", "i.title", ...columns].join(", ")},
+       ${PROVENANCE_COLUMNS("e")}
+       FROM attachment a
+       JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
+       JOIN ${type} i ON i.id = a.item_id
+       JOIN prov_entity ie ON ie.id = i.entity_id
+       WHERE a.subject_type = 'launch' AND a.item_type = '${type}' AND a.subject_id IN (${scope.sql})
+         AND e.class != 'Unverified' AND ie.class != 'Unverified' AND a.withdrawn_activity_id IS NULL
+       ORDER BY a.id`,
+    )
+    .bind(...scope.binds)
+    .all<Row>();
+  const out = new Map<number, Json[]>();
+  for (const r of results) out.set(r.launch_id, [...(out.get(r.launch_id) ?? []), toJson(r)]);
+  return out;
 }
 
 interface ScrubRow extends ProvenanceRow {
@@ -198,8 +214,8 @@ async function links(db: D1Database, scope: Scope): Promise<Links> {
 const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
 
 interface Related {
-  streams: Grouped<StreamRow>;
-  references: Grouped<ReturnType<typeof referenceJson>>;
+  streams: Map<number, StreamRow[]>;
+  references: Map<number, ReturnType<typeof referenceJson>[]>;
   scrubs: Scrubs;
   links: Links;
 }
@@ -266,9 +282,8 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
-    // A withdrawn Stream is history: never served.
-    streams: await attached(db, "stream", scope, STREAM_COLUMNS, (row: StreamRow) => row, "AND i.withdrawn_at IS NULL"),
-    references: await attached(db, "reference", scope, "i.url, i.title", referenceJson),
+    streams: await attached(db, "stream", scope, [STREAM_COLUMNS], (row: StreamRow) => row),
+    references: await attached(db, "reference", scope, [REFERENCE_COLUMNS], referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
   };

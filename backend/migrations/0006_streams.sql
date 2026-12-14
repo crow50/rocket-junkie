@@ -12,8 +12,7 @@ ALTER TABLE stream ADD COLUMN start_time TEXT;
 ALTER TABLE stream ADD COLUMN end_time TEXT;
 -- Ours, not the source's: why the Stream is hidden by default, or NULL if it is not.
 ALTER TABLE stream ADD COLUMN hidden_reason TEXT;
--- When LL2's stream list stopped including it: kept for history, never served. NULL while listed.
-ALTER TABLE stream ADD COLUMN withdrawn_at TEXT;
+-- A Stream LL2 stops listing is withdrawn on its attachment (0005_references.sql).
 
 -- Launch fields this adds to the Launch-and-Pad normalizer: whether LL2 says the webcast is on
 -- (1 or 0; NULL if never stated). A stored Stream counts as live only while this is 1.

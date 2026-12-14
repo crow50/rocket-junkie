@@ -5,7 +5,7 @@ A Cloudflare Worker with a D1 database, per
 component that talks to Launch Library 2. Terms follow [`CONTEXT.md`](../CONTEXT.md).
 
 It serves the read API for upcoming Launches, and a scheduled poller keeps Launches, Pads and
-their Streams current (see [Polling Launch Library 2](#polling-launch-library-2)):
+their Streams and References current (see [Polling Launch Library 2](#polling-launch-library-2)):
 
 | Route               | Response                                                        |
 | ------------------- | --------------------------------------------------------------- |
@@ -88,7 +88,8 @@ module writes; it checks attachment subjects and derivation sources, which the d
 | `prov_agent` | **Agent**: the source that asserted, or the rule and its version that derived |
 | `prov_derivation` | **wasDerivedFrom**: a Derived entity to the entities it came from |
 | `launch`, `pad`, `stream`, `reference` | item rows, each pointing at its entity |
-| `attachment` | a Stream or Reference attached to a subject (`subject_type`, `subject_id`; `launch` only in v1) |
+| `attachment` | a Stream or Reference attached to a subject (`subject_type`, `subject_id`; `launch` only in v1), and the retrieval that withdrew it, if one has |
+| `attachment_field` | each field of the source's record that an attached item was seen in |
 | `launch_previous` | a Launch's link to its previous try, with its own entity |
 | `fact` | an inferred fact such as status `Scrubbed`, with optional `evidence` text; always Derived |
 | `launch_history` | earlier target time and status values only |
@@ -111,7 +112,9 @@ whether anything is due. Most ticks make no call.
 | `schedule.ts` | Holds the cadence (hot, idle and sweep), the sliding 60-minute call budget and the priorities. These are pure functions of an injected clock. |
 | `client.ts` | Makes HTTP calls. Every call is checked against the budget and logged. It throws on 429 and 5xx and reads `Retry-After`. |
 | `shape.ts` | Validates the shape of an LL2 launch object. A malformed launch object is skipped and counted. |
-| `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer: Launch-and-Pad, then Streams. References and images will add their own. |
+| `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. Holds the Launch-and-Pad normalizer; images will add their own. |
+| `references.ts` | The References normalizer ([#10](https://github.com/crow50/rocket-junkie/issues/10)): which pages a response lists, and which it withdraws. See [the read API](../docs/api.md#references-from-ll2). |
+| `streams.ts` | The Streams normalizer ([#7](https://github.com/crow50/rocket-junkie/issues/7)): which Streams a response lists, and which it withdraws. See [Streams](#streams). |
 | `stream-lookups.ts` | Decides which detailed lookups for [Streams](#streams) are due. Pure functions of an injected clock. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
 | `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |
@@ -130,13 +133,15 @@ honouring `Retry-After` or otherwise doubling the wait from 1 minute up to 60. W
 stored data stays as it is and the timestamps stop advancing.
 
 **D1 queries per run.** Workers cap D1 queries per invocation: 50 on the Free plan and 1,000 on
-Paid. The normalizer loads a page's held Launches, Pads and poll state in a few queries, and an
-unchanged Launch costs no write. A new Launch costs about ten queries, though, so the first sweep of
-a full window needs the Paid plan's limit. On the Free plan it fails part-way through, and each
-retry keeps what the earlier attempts stored. This is not yet measured against real data
-(ADR-0005). A Stream lookup has the same limit: in tests, a tick with a first lookup issued about 32
-statements plus 12 for each new Stream, so two or more new Streams pass the Free plan's 50. The
-lookup then stays owed, and each retry costs another LL2 call.
+Paid. The normalizers load a page's held Launches, Pads, poll state and References in a few queries,
+and an unchanged record costs no write. A new Launch costs about ten queries, though, and each new
+Reference about thirteen more (measured on the synthetic fixtures). So the first sweep of a full
+window can exceed even the Paid plan's limit: a hundred Launches with two References each would need
+about 3,600. A run that hits the limit fails part-way through, and each retry keeps what the earlier
+attempts stored. This is not yet measured against real data (ADR-0005). Stream lookups meet the Free
+plan's limit: in tests, a tick with a first lookup issued about 38 statements, plus 12 for each new
+Stream and 13 for each new `info_urls` Reference. A lookup cut off part-way stays owed, and each
+retry costs another LL2 call.
 
 ### Streams
 
@@ -153,7 +158,8 @@ lookup then stays owed, and each retry costs another LL2 call.
 One lookup settles everything due for its Launch. A throttled lookup is retried after backing off; a
 refused one (for example a 400) is dropped. A Scrubbed try gets no more lookups. "Spare budget" keeps
 free, where the budget allows, enough calls for a sweep and two deadline lookups. Lookups are not
-batched.
+batched. The same lookups bring the Launch's `info_urls`, which become References
+([#10](https://github.com/crow50/rocket-junkie/issues/10)).
 
 Each distinct URL in a Launch's list is one Stream, attached with Asserted Provenance. Only a
 `detailed` response can **withdraw** one that is no longer listed: it is kept, and never served. A
@@ -202,6 +208,8 @@ All settings are vars in `wrangler.jsonc`, except the API key.
 | `LL2_CURSOR_OVERLAP_MINUTES` | `5` | Subtracted from the last successful incremental poll's start time to form the changed-since cursor |
 | `LL2_SCRUB_LEAD_MINUTES` | `360` | Scrub inference, L: a try is under way from this long before its target time |
 | `LL2_SCRUB_MARGIN_MINUTES` | `360` | Scrub inference, M: a move is a scrub only if the new target is more than this beyond the stored window end |
+| `LL2_REFERENCE_LINK_TYPES` | `Official Page` | Comma-separated LL2 types of a Launch's `info_urls` entries that become References |
+| `REFERENCE_SOCIAL_HOSTS` | social media and video hosts, as in `wrangler.jsonc` | Comma-separated hosts, with their subdomains, never made References |
 | `LL2_STREAM_EARLY_LOOKUP_MINUTES` | `1440` | Streams: how long before liftoff the early lookup is made |
 | `LL2_STREAM_LATE_LOOKUP_MINUTES` | `60` | Streams: how long before liftoff the late lookup is made |
 | `LL2_STREAM_TYPE_ORDER` | *(the eight LL2 types)* | Comma-separated LL2 type names, best first |

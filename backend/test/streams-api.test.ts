@@ -5,6 +5,7 @@ import { attach, listAttachments, liveLaunchForSource, recordDerivation, type De
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nasa from "./fixtures/ll2/synthetic/lookup-detailed-nasa.json";
 import detailedStreams from "./fixtures/ll2/synthetic/lookup-detailed-streams.json";
+import spacexWithLinks from "./fixtures/ll2/synthetic/references-spacex-detailed.json";
 import xOnly from "./fixtures/ll2/synthetic/lookup-detailed-x-only.json";
 import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0, U } from "./support/fake-ll2";
 
@@ -16,8 +17,9 @@ beforeEach(resetDb);
  * Two ticks: the sweep stores the Launch, then it gets its detailed lookup.
  */
 export async function looked(record: Record<string, unknown>, ll2 = fakeLl2()) {
-  const { vid_urls: _, ...listed } = record;
-  ll2.show(listed);
+  // A `normal` record carries neither list.
+  const { vid_urls: _, info_urls: __, ...listed } = record;
+  ll2.show({ ...listed, response_mode: "normal" });
   ll2.showById(record);
   await ll2.tickAt(T0);
   await ll2.tickAt(T0 + MIN);
@@ -190,8 +192,8 @@ describe("a Stream LL2 no longer lists", () => {
   /** Every Stream URL stored for the Launch, listed or not. */
   const stored = async () => {
     const [{ id }] = (await read("/launches")).launches;
-    const attached = await listAttachments(db, { type: "launch", id: Number(id) });
-    return attached.map((a) => a.item.item.url).sort();
+    const attached = await listAttachments(db, { type: "launch", id: Number(id) }, { includeWithdrawn: true });
+    return attached.filter((a) => a.item.type === "stream").map((a) => a.item.item.url).sort();
   };
 
   it("is withdrawn: no longer listed, but kept", async () => {
@@ -340,5 +342,14 @@ describe("what LL2 sends is untrusted", () => {
   it("puts the higher priority first among Streams of one type, as LL2 gives priority", async () => {
     await looked({ ...launch(T0 + 30 * HOUR), vid_urls: [vid(A, { priority: 2 }), vid(B, { priority: 8 })] });
     expect((await streams()).map((s) => s.url)).toEqual([B, A]);
+  });
+});
+
+describe("the lookup that fetches Streams", () => {
+  it("also brings the Launch's own info_urls, which become References (#10)", async () => {
+    await looked(spacexWithLinks.results[0]);
+    const [listed] = (await read("/launches")).launches;
+    const fromTheLaunch = listed.references.filter((r: any) => r.provenance.fields.includes("info_urls"));
+    expect(fromTheLaunch.map((r: any) => r.url)).toContain("https://www.spacex.com/launches/sl-12-7");
   });
 });

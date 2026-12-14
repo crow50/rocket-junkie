@@ -1,0 +1,143 @@
+{
+  "_synthetic": "SYNTHETIC: built by hand for #10 in LL2 2.3.0's documented `normal` shape. Not captured.",
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000041",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000041/",
+      "name": "Electron | Synthetic Payload",
+      "response_mode": "normal",
+      "slug": "electron-synthetic-payload",
+      "launch_designator": null,
+      "status": {
+        "id": 1,
+        "name": "Go for Launch",
+        "abbrev": "Go",
+        "description": "Go for Launch."
+      },
+      "last_updated": "2026-12-09T08:00:00Z",
+      "net": "2026-12-12T03:15:00Z",
+      "net_precision": {
+        "id": 1,
+        "name": "Minute",
+        "abbrev": "MIN",
+        "description": "Minute precision."
+      },
+      "window_end": "2026-12-12T07:45:00Z",
+      "window_start": "2026-12-12T03:15:00Z",
+      "image": {
+        "id": 1,
+        "name": "[AUTO] placeholder",
+        "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder.jpg",
+        "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/placeholder_thumb.jpg",
+        "credit": "Synthetic",
+        "license": {
+          "id": 1,
+          "name": "Unknown",
+          "priority": 9,
+          "link": null
+        },
+        "single_use": false,
+        "variants": []
+      },
+      "infographic": null,
+      "probability": null,
+      "weather_concerns": null,
+      "failreason": "",
+      "hashtag": null,
+      "launch_service_provider": {
+        "response_mode": "list",
+        "id": 147,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/147/",
+        "name": "Rocket Lab",
+        "abbrev": "RL",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        }
+      },
+      "rocket": {
+        "id": 9041,
+        "configuration": {
+          "response_mode": "list",
+          "id": 26,
+          "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/26/",
+          "name": "Electron",
+          "families": [],
+          "full_name": "Electron",
+          "variant": ""
+        }
+      },
+      "mission": {
+        "id": 7041,
+        "name": "Synthetic Payload",
+        "type": "Earth Science",
+        "description": "A small satellite.",
+        "image": null,
+        "orbit": null,
+        "agencies": [],
+        "info_urls": [],
+        "vid_urls": []
+      },
+      "pad": {
+        "id": 85,
+        "url": "https://ll.thespacedevs.com/2.3.0/pads/85/",
+        "active": true,
+        "agencies": [],
+        "name": "Rocket Lab Launch Complex 1A",
+        "image": null,
+        "description": null,
+        "info_url": "https://www.rocketlabusa.com/launch/complexes/",
+        "wiki_url": "https://en.wikipedia.org/wiki/Rocket_Lab_Launch_Complex_1",
+        "map_url": "https://www.google.com/maps?q=-39.262833,177.864469",
+        "latitude": -39.262833,
+        "longitude": 177.864469,
+        "country": {
+          "id": 2,
+          "name": "United States of America",
+          "alpha_2_code": "US",
+          "alpha_3_code": "USA"
+        },
+        "map_image": null,
+        "total_launch_count": 100,
+        "orbital_launch_attempt_count": 100,
+        "fastest_turnaround": "P2D",
+        "location": {
+          "response_mode": "normal",
+          "id": 12,
+          "url": "https://ll.thespacedevs.com/2.3.0/locations/12/",
+          "name": "Cape Canaveral SFS, FL, USA",
+          "celestial_body": {
+            "id": 1,
+            "name": "Earth"
+          },
+          "active": true,
+          "country": {
+            "id": 2,
+            "name": "United States of America"
+          },
+          "description": null,
+          "image": null,
+          "map_image": null,
+          "longitude": -80.6,
+          "latitude": 28.5,
+          "timezone_name": "America/New_York",
+          "total_launch_count": 100,
+          "total_landing_count": 0
+        }
+      },
+      "webcast_live": false,
+      "program": [],
+      "orbital_launch_attempt_count": 1,
+      "location_launch_attempt_count": 1,
+      "pad_launch_attempt_count": 1,
+      "agency_launch_attempt_count": 1,
+      "orbital_launch_attempt_count_year": 1,
+      "location_launch_attempt_count_year": 1,
+      "pad_launch_attempt_count_year": 1,
+      "agency_launch_attempt_count_year": 1
+    }
+  ]
+}

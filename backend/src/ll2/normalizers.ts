@@ -3,8 +3,6 @@
 // images #30) plug in here without another LL2 call. No raw payloads are stored (ADR-0004).
 
 import {
-  assertedStreams,
-  attach,
   DomainError,
   getItem,
   launchPatchChanges,
@@ -16,11 +14,8 @@ import {
   recordInferredFact,
   scrubbedAmong,
   setPreviousLaunch,
-  setStreamsWithdrawn,
   updateLaunch,
   updatePad,
-  updateStream,
-  type AssertedInput,
   type ClearableLaunchField,
   type DerivedInput,
   type Launch,
@@ -29,18 +24,12 @@ import {
 import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
-import type { DetailLevel, Settings } from "./settings";
-import { streamList, type Ll2Launch, type Ll2Stream } from "./shape";
-import {
-  launchPollStates,
-  saveStreamObservation,
-  setLaunchPollState,
-  streamLookupStates,
-  type LaunchPollState,
-} from "./state";
-import { observeLaunch } from "./stream-lookups";
+import type { Settings } from "./settings";
+import { ll2Assertion, type Ll2Launch } from "./shape";
+import { references } from "./references";
+import { streams } from "./streams";
+import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
-export const SOURCE_NAME = "Launch Library 2";
 export type PollOrigin = "incremental" | "sweep" | "lookup";
 
 /** Counts of what a poll skipped or did, for the log. */
@@ -55,6 +44,10 @@ export interface PollCounts {
   frozen: number;
   /** Held tries inferred Scrubbed (#6). */
   scrubbed: number;
+  /** Links not made References (#10): an unlisted `info_urls` type, social media, or not https. */
+  linksUnlistedType: number;
+  linksSocial: number;
+  linksNotHttps: number;
 }
 export const emptyCounts = (): PollCounts => ({
   received: 0,
@@ -66,6 +59,9 @@ export const emptyCounts = (): PollCounts => ({
   updated: 0,
   frozen: 0,
   scrubbed: 0,
+  linksUnlistedType: 0,
+  linksSocial: 0,
+  linksNotHttps: 0,
 });
 
 export interface NormalizeContext {
@@ -73,8 +69,6 @@ export interface NormalizeContext {
   settings: Settings;
   now: number;
   origin: PollOrigin;
-  /** The detail level the response was asked for. */
-  detail: DetailLevel;
   /** A lookup of a Launch missing from the last sweep, which settles what became of it. */
   absent: boolean;
   /** When the response was received. */
@@ -88,16 +82,6 @@ export interface Normalizer {
   name: string;
   /** Handle one page of valid launch objects from a single response. */
   normalizePage(launches: Ll2Launch[], ctx: NormalizeContext): Promise<void>;
-}
-
-function asserted(ctx: NormalizeContext, sourceUrl: string | null): AssertedInput {
-  return {
-    class: "Asserted",
-    source: SOURCE_NAME,
-    method: `ll2-${ctx.origin}`,
-    retrievedAt: ctx.retrievedAt,
-    sourceUrl: sourceUrl ?? ctx.requestUrl,
-  };
 }
 
 /** Inside the window ahead with precision Month or finer: the only Launches we keep. */
@@ -219,10 +203,10 @@ export const launchAndPad: Normalizer = {
         const padFields = { name: l.pad.name, latitude: l.pad.latitude, longitude: l.pad.longitude };
         const pad = pads.get(l.pad.id);
         if (pad) {
-          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, asserted(ctx, l.pad.url));
+          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, ll2Assertion(ctx, l.pad.url));
           padId = pad.id;
         } else {
-          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, asserted(ctx, l.pad.url)));
+          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, ll2Assertion(ctx, l.pad.url)));
         }
         pads.set(l.pad.id, { id: padId, sourceId: l.pad.id, ...padFields });
       }
@@ -239,7 +223,7 @@ export const launchAndPad: Normalizer = {
           scrubbedTry = current;
         } else {
           try {
-            await updateLaunch(db, current.id, fields, asserted(ctx, l.url), { clear });
+            await updateLaunch(db, current.id, fields, ll2Assertion(ctx, l.url), { clear });
             ctx.counts.updated++;
           } catch (e) {
             // Frozen by a status the source itself gave as Scrubbed.
@@ -256,7 +240,7 @@ export const launchAndPad: Normalizer = {
         if (scrubbedTry) ctx.counts.frozen++;
         launchId = current.id;
       } else {
-        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, asserted(ctx, l.url)));
+        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, ll2Assertion(ctx, l.url)));
         ctx.counts.created++;
         if (scrubbedTry) await linkToScrubbed(ctx, launchId, scrubbedTry.id, l);
       }
@@ -270,55 +254,4 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-/**
- * Store a Launch's whole stream list (ADR-0006): one Stream per distinct URL, holding what LL2 now
- * says. One it asserted before and no longer lists is withdrawn.
- */
-async function storeStreams(ctx: NormalizeContext, launchId: number, list: Ll2Stream[], sourceUrl: string | null) {
-  const { db } = ctx;
-  const prov: AssertedInput = { ...asserted(ctx, sourceUrl), method: "vid_urls" };
-  const held = await assertedStreams(db, launchId, SOURCE_NAME);
-  // A URL listed twice is one Stream; the first entry stands.
-  const byUrl = new Map<string, Ll2Stream>();
-  for (const s of list) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
-  for (const { url, live, ...rest } of byUrl.values()) {
-    const fields = { ...rest, live: live === null ? null : Number(live) };
-    const stream = held.get(url);
-    if (stream) {
-      await updateStream(db, stream, fields, prov);
-      if (stream.withdrawnAt !== null) await setStreamsWithdrawn(db, [stream.id], null);
-    } else {
-      const { id } = await recordAssertion(db, { type: "stream", url, ...fields }, prov);
-      await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
-    }
-  }
-  const gone = [...held.values()].filter((s) => !byUrl.has(s.url) && s.withdrawnAt === null);
-  await setStreamsWithdrawn(db, gone.map((s) => s.id), ctx.retrievedAt);
-}
-
-/** The Stream normalizer (issue #7). Runs after `launchAndPad`, on the Launches that one holds. */
-export const launchStreams: Normalizer = {
-  name: "streams",
-  async normalizePage(launches, ctx) {
-    const { db } = ctx;
-    const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
-    // LL2's record of a Scrubbed try now describes the next one: nothing in it is about this try.
-    const scrubbed = await scrubbedAmong(db, [...held.values()].map((l) => l.id));
-    for (const [sourceId, launch] of held) if (scrubbed.has(launch.id)) held.delete(sourceId);
-    const states = await streamLookupStates(db, [...held.values()].map((l) => l.id));
-    for (const launch of held.values()) {
-      const before = states.get(launch.id);
-      const after = observeLaunch(before, launch, ctx.retrievedAt);
-      if (after !== before) await saveStreamObservation(db, launch.id, after);
-    }
-    // Only a `detailed` response carries the whole stream list.
-    if (ctx.detail !== "detailed") return;
-    for (const l of launches) {
-      const launch = held.get(l.id);
-      const list = streamList(l.raw);
-      if (launch && list) await storeStreams(ctx, launch.id, list, l.url);
-    }
-  },
-};
-
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, launchStreams];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references];
