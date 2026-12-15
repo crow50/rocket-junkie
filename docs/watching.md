@@ -13,7 +13,7 @@ revisions listed on the revision-history page (1 June and 4 May) concern analyti
 | Nothing is drawn over any part of the player, and the player is not modified. | The title, Live pill, info button and "Open in YouTube" sit beneath it. It has no rounded clip, tint or controls of ours. |
 | An autoplaying player starts only when more than half of it is visible; one per screen. | A tap on Watch (or on another Stream) starts it and scrolls the page to the top. There is only one player. |
 | Videos the owner does not allow embedding fail with 101 or 150 (100 if removed or private). | Any player error shows a message and an "Open in YouTube" button; it opens `https://www.youtube.com/watch?v=<id>`. |
-| A player that never starts is not left as a black box. | The page reports when YouTube's player is ready. If its load fails, or 15 s pass without it, the panel shows the same "Open in YouTube" fallback. `adb logcat -s StreamPlayer` shows the page's console and load errors. |
+| A player that never starts is not left as a black box. | The page reports when YouTube's player is ready. If its load fails, or 15 s pass without it, the panel shows the same "Open in YouTube" fallback. In a debug build a line under the player shows the last things the page said (page loaded, iframe api ready, player ready, state, HTTP and load errors); `adb logcat -s StreamPlayer` has the console. |
 | No background playback. | The video is paused when the activity stops, and not resumed on return. A picture-in-picture window only pauses the activity, so it keeps playing. |
 
 ## Which Streams play in the app

@@ -33,13 +33,20 @@ object PlayerPage {
               wanted = id;
               if (player && player.loadVideoById) { player.loadVideoById(id); }
             }
-            window.onerror = function () { $BRIDGE.onError(${StreamPlayback.PAGE_ERROR}); };
+            function say(text) { $BRIDGE.onLog(String(text)); }
+            window.onerror = function (message) {
+              say('script error: ' + message);
+              $BRIDGE.onError(${StreamPlayback.PAGE_ERROR});
+            };
+            say('page loaded');
             function onYouTubeIframeAPIReady() {
+              say('iframe api ready');
               player = new YT.Player('player', {
                 width: '100%', height: '100%', videoId: wanted,
                 playerVars: { playsinline: 1, autoplay: 1, rel: 0, origin: '${baseUrl(appId)}' },
                 events: {
-                  onReady: function () { $BRIDGE.onReady(); },
+                  onReady: function () { say('player ready'); $BRIDGE.onReady(); },
+                  onStateChange: function (e) { say('state ' + e.data); },
                   onError: function (e) { $BRIDGE.onError(e.data); }
                 }
               });

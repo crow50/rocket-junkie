@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.rocketjunkie.BuildConfig
 import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
@@ -165,6 +166,8 @@ private fun LoadedPage(
             is Playback.OpenLink -> uris.openWebPage(playback.url)
         }
     }
+    // What the player page last said; shown in debug builds only, to see why a video does not start.
+    var playerStatus by remember { mutableStateOf(emptyList<String>()) }
     val side = if (inPip) 0.dp else 16.dp
     Column(
         modifier = Modifier
@@ -197,7 +200,12 @@ private fun LoadedPage(
             inPip = inPip,
             why = selected?.let { why(streamKey(it.stream)) },
             onWatch = { selected?.let(::watch) },
-            onFailure = { code -> selected?.let { failed = it.stream.id to StreamPlayback.failure(code) } },
+            onFailure = { code ->
+                playerStatus = (playerStatus + "error $code").takeLast(6)
+                selected?.let { failed = it.stream.id to StreamPlayback.failure(code) }
+            },
+            status = playerStatus,
+            onStatus = { playerStatus = (playerStatus + it).takeLast(6) },
         )
 
         if (!inPip) {
@@ -333,6 +341,13 @@ private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: ()
     }
 }
 
+/** In a debug build: the last things the player said, so a video that will not start can be told apart. */
+@Composable
+private fun PlayerStatus(status: List<String>) {
+    if (!BuildConfig.DEBUG || status.isEmpty()) return
+    Text("player: " + status.joinToString(" › "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** What the Watch panel is doing. */
 private sealed interface WatchMode {
     /** Nothing playing: the panel invites a tap. */
@@ -362,6 +377,8 @@ private fun WatchPanel(
     why: (@Composable () -> Unit)?,
     onWatch: () -> Unit,
     onFailure: (Int) -> Unit,
+    status: List<String>,
+    onStatus: (String) -> Unit,
 ) {
     val stream = entry?.stream
     val uris = LocalUriHandler.current
@@ -372,8 +389,10 @@ private fun WatchPanel(
             LocalStreamPlayer.current.Player(
                 videoId = mode.videoId,
                 onError = onFailure,
+                onStatus = onStatus,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
+            PlayerStatus(status)
             if (!inPip) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -439,6 +458,7 @@ private fun WatchPanel(
                             Button(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
                                 Text(stringResource(R.string.open_in_youtube))
                             }
+                            PlayerStatus(status)
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
