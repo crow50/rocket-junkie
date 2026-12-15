@@ -1,5 +1,8 @@
 package app.rocketjunkie.launchlist
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -17,6 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Duration
+import java.time.Instant
 
 /** Seam: the "Live now / Next up" strip as the user sees it on the list screen, driven by fixtures. */
 @RunWith(RobolectricTestRunner::class)
@@ -109,5 +114,36 @@ class LiveStripScreenTest {
         show(loaded(), LaunchListSettings(stripNextUp = 1))
         stripItem("3").assertExists()
         stripItem("2").assertDoesNotExist()
+    }
+
+    private fun Instant.plusSeconds(n: Long): Instant = plus(Duration.ofSeconds(n))
+
+    @Test
+    fun aRefreshThatFlipsAStreamToLiveMovesItsLaunchIntoLiveNow() {
+        val before = loaded()
+        val flipped = before.copy(launches = before.launches.map { if (it.id == "2") it.copy(liveStreamId = "2") else it })
+        var state by mutableStateOf<LaunchListState>(before)
+        composeRule.setContent {
+            LaunchListScreen(state, false, moment, LaunchListSettings(), {}, {}, onWatch = { l, s -> watched += l to s })
+        }
+        composeRule.onAllNodes(inStrip("Live now")).assertCountEquals(2)
+        state = flipped
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(inStrip("Live now")).assertCountEquals(3)
+        stripItem("2").performScrollTo().performClick()
+        assertEquals(listOf("2" to "2"), watched)
+    }
+
+    @Test
+    fun theStripKeepsTickingOffline() {
+        val offline = loaded().copy(offline = true, refreshFailed = true)
+        var now by mutableStateOf(moment)
+        composeRule.setContent {
+            LaunchListScreen(offline, false, now, LaunchListSettings(), {}, {})
+        }
+        assertEquals(true, stripItemTexts("2").contains("T-01:00:00"))
+        now = Moment(NOW.plusSeconds(61), elapsedMillis = 5_000)
+        composeRule.waitForIdle()
+        assertEquals(true, stripItemTexts("2").contains("T-00:58:59"))
     }
 }
