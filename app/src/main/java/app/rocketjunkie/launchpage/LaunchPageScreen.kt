@@ -152,7 +152,12 @@ private fun LoadedPage(
 }
 
 /** What one info control explains. */
-private data class Why(val subject: String, val provenance: Provenance, val evidence: String?)
+private data class Why(
+    val subject: String,
+    val provenance: Provenance,
+    val statement: String? = null,
+    val evidence: String? = null,
+)
 
 private const val SCRUB = "scrub"
 private const val PREVIOUS = "previous"
@@ -163,14 +168,19 @@ private fun referenceKey(reference: ApiReference) = "reference:${reference.id}"
 @Composable
 private fun whys(state: LaunchPageState.Loaded): Map<String, Why> = buildMap {
     val detail = state.detail
-    detail.streams.forEach { put(streamKey(it), Why(streamTitle(it), it.provenance, evidence = null)) }
-    detail.references.forEach { put(referenceKey(it), Why(referenceLabel(it), it.provenance, evidence = null)) }
+    val resources = LocalContext.current.resources
+    detail.streams.forEach {
+        put(streamKey(it), Why(streamTitle(it), it.provenance, statement = stringResource(R.string.statement_stream)))
+    }
+    detail.references.forEach {
+        put(referenceKey(it), Why(referenceLabel(it), it.provenance, statement = referenceStatement(it, resources)))
+    }
     detail.scrub?.let { scrub ->
-        scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, scrub.evidence)) }
+        scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, evidence = scrub.evidence)) }
     }
     // What makes this a retry is the earlier try's scrub.
     state.previous?.scrub?.let { scrub ->
-        scrub.provenance?.let { put(PREVIOUS, Why(stringResource(R.string.scrub_previous_subject), it, scrub.evidence)) }
+        scrub.provenance?.let { put(PREVIOUS, Why(stringResource(R.string.scrub_previous_subject), it, evidence = scrub.evidence)) }
     }
 }
 
@@ -186,21 +196,19 @@ private fun WhyButton(subject: String, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: () -> Unit) {
-    val sheet = provenanceSheet(why.provenance, why.evidence, now, LocalContext.current.resources, display)
+    val sheet = provenanceSheet(why.provenance, why.statement, why.evidence, now, LocalContext.current.resources, display)
     // Read here: the sheet is its own window, which would bring the platform's handler back.
     val uris = LocalUriHandler.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.why_title), style = MaterialTheme.typography.titleLarge)
-            Text(why.subject, style = MaterialTheme.typography.bodyMedium)
-            Text(sheet.origin, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-            SectionTitle(R.string.why_how)
-            sheet.how.forEach { Text(it) }
-            SectionTitle(R.string.why_based_on)
-            sheet.basedOn.forEach { Text(it) }
-            sheet.sourcePage?.let { page -> LinkText(page.text, underline = true) { uris.openWebPage(page.url) } }
-            SectionTitle(R.string.why_when)
-            Text(sheet.retrieved)
+            Text(why.subject, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(sheet.origin, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            sheet.detail.forEach { Text(it, modifier = Modifier.padding(bottom = 4.dp)) }
+            Text(sheet.added, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            sheet.sourcePage?.let { page ->
+                Button(onClick = { uris.openWebPage(page.url) }, modifier = Modifier.padding(top = 12.dp)) { Text(page.text) }
+            }
         }
     }
 }

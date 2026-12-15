@@ -216,7 +216,7 @@ class LaunchPageScreenTest {
     }
 
     private fun why(subject: String) {
-        composeRule.onNodeWithContentDescription("Why am I seeing this? $subject").performClick()
+        composeRule.onNodeWithContentDescription("Where this came from: $subject").performClick()
         composeRule.waitForIdle()
     }
 
@@ -228,8 +228,8 @@ class LaunchPageScreenTest {
             "Agency webcast", "Fan stream",
             "Space Launch Complex 40 · Map", "Falcon 9 · Wikipedia", "Synthetic Agency · Official page",
         )
-        for (s in subjects) composeRule.onNodeWithContentDescription("Why am I seeing this? $s").assertExists()
-        composeRule.onAllNodesWithContentDescription("Why am I seeing this?", substring = true).assertCountEquals(5)
+        for (s in subjects) composeRule.onNodeWithContentDescription("Where this came from: $s").assertExists()
+        composeRule.onAllNodesWithContentDescription("Where this came from:", substring = true).assertCountEquals(5)
     }
 
     @Test
@@ -239,11 +239,10 @@ class LaunchPageScreenTest {
         why("Falcon 9 · Wikipedia")
 
         assertShows(
-            "Why am I seeing this?", "From Launch Library 2",
-            "How it got here", "Source: Launch Library 2",
-            "Based on", "Source fields: rocket.configuration.wiki_url",
-            "Source page: https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
-            "When", "Retrieved 2 h ago · Dec 14, 2026, 10:00 AM UTC",
+            "Where this came from", "Listed by Launch Library 2",
+            "It's their Wikipedia article for this rocket.",
+            "Added 2 h ago · Dec 14, 2026, 10:00 AM UTC",
+            "See their record ›",
         )
     }
 
@@ -254,9 +253,10 @@ class LaunchPageScreenTest {
         why("Fan stream")
 
         assertShows(
-            "Matched by us", "Rule: stream-match, version 1", "Method: channel+window+mission",
-            "Based on", "Not given", "Retrieved 30 min ago · Dec 14, 2026, 11:30 AM UTC",
+            "Matched by us", "Rule: stream-match, version 1", "Matched on: channel+window+mission",
+            "Added 30 min ago · Dec 14, 2026, 11:30 AM UTC",
         )
+        assertNowhere("they list")
     }
 
     @Test
@@ -323,7 +323,7 @@ class LaunchPageScreenTest {
         why("Falcon 9 · Wikipedia")
 
         // The sheet is a separate window, which simulated touches do not reach here: run its click.
-        composeRule.onNodeWithText("Source page: https://ll.thespacedevs.com/2.3.0/launches/synthetic/")
+        composeRule.onNodeWithText("See their record ›")
             .assertHasClickAction()
             .performSemanticsAction(SemanticsActions.OnClick)
 

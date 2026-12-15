@@ -37,22 +37,24 @@
     <string name="back">Back</string>
 
     <!-- "Why am I seeing this?" (issue #12). The owner should check this wording on real data. -->
-    <string name="why_title">Why am I seeing this?</string>
-    <string name="why_about">Why am I seeing this? %1$s</string>
-    <string name="why_how">How it got here</string>
-    <string name="why_based_on">Based on</string>
-    <string name="why_when">When</string>
-    <string name="why_from_source">From %1$s</string>
+    <string name="why_title">Where this came from</string>
+    <string name="why_about">Where this came from: %1$s</string>
+    <string name="why_listed_by">Listed by %1$s</string>
+    <string name="why_some_source">a source we check</string>
     <string name="why_matched_by_us">Matched by us</string>
-    <string name="why_source">Source: %1$s</string>
     <string name="why_rule">Rule: %1$s</string>
     <string name="why_rule_version">Rule: %1$s, version %2$s</string>
-    <string name="why_method">Method: %1$s</string>
-    <string name="why_fields">Source fields: %1$s</string>
-    <string name="why_source_page">Source page: %1$s</string>
+    <string name="why_method">Matched on: %1$s</string>
     <string name="why_not_given">Not given</string>
-    <string name="why_retrieved">Retrieved %1$s · %2$s</string>
-    <string name="why_retrieved_not_given">Retrieval time not given</string>
+    <string name="why_see_record">See their record ›</string>
+    <string name="why_added">Added %1$s · %2$s</string>
+    <string name="why_added_not_given">Time added not given</string>
+    <string name="statement_official">It\'s their official page for this %1$s.</string>
+    <string name="statement_wikipedia">It\'s their Wikipedia article for this %1$s.</string>
+    <string name="statement_map">It\'s their map link for this %1$s.</string>
+    <string name="statement_page">It\'s their web page for this %1$s.</string>
+    <string name="statement_page_unplaced">It\'s a page they list.</string>
+    <string name="statement_stream">It\'s a stream they list for this launch.</string>
     <string name="ago_just_now">just now</string>
     <string name="ago_minutes">%1$d min ago</string>
     <string name="ago_hours">%1$d h ago</string>

@@ -18,10 +18,10 @@ class ProvenanceSheetTest {
     private val display = TimeDisplay(Locale.US, ZoneId.of("UTC"))
     private val now = Instant.parse("2026-12-10T14:00:00Z")
 
-    private fun sheet(provenance: Provenance, evidence: String? = null) =
-        provenanceSheet(provenance, evidence, now, resources, display).let { s ->
+    private fun sheet(provenance: Provenance, statement: String? = null, evidence: String? = null) =
+        provenanceSheet(provenance, statement, evidence, now, resources, display).let { s ->
             // Newer locale data puts a narrow no-break space before "PM"; read it as a space.
-            s.copy(retrieved = s.retrieved.replace(' ', ' '))
+            s.copy(added = s.added.replace('\u202f', ' '))
         }
 
     private val asserted = Provenance(
@@ -37,19 +37,15 @@ class ProvenanceSheetTest {
     )
 
     @Test
-    fun anAssertedItemSaysWhichSourceStatedIt() {
+    fun anAssertedItemSaysWhichSourceListedItAndAsWhat() {
         assertEquals(
             ProvenanceSheet(
-                origin = "From Launch Library 2",
-                how = listOf("Source: Launch Library 2"),
-                basedOn = listOf("Source fields: pad.wiki_url, pad.map_url"),
-                sourcePage = SourcePage(
-                    "Source page: https://ll.thespacedevs.com/2.3.0/launches/1/",
-                    "https://ll.thespacedevs.com/2.3.0/launches/1/",
-                ),
-                retrieved = "Retrieved 2 h ago · Dec 10, 2026, 12:00 PM UTC",
+                origin = "Listed by Launch Library 2",
+                detail = listOf("It's their map link for this pad."),
+                sourcePage = SourcePage("See their record ›", "https://ll.thespacedevs.com/2.3.0/launches/1/"),
+                added = "Added 2 h ago · Dec 10, 2026, 12:00 PM UTC",
             ),
-            sheet(asserted),
+            sheet(asserted, statement = "It's their map link for this pad."),
         )
     }
 
@@ -60,12 +56,12 @@ class ProvenanceSheetTest {
         assertEquals(
             ProvenanceSheet(
                 origin = "Matched by us",
-                how = listOf("Rule: scrub-inference, version 1", "Method: target-time-moved"),
-                basedOn = listOf(evidence),
+                detail = listOf("Rule: scrub-inference, version 1", "Matched on: target-time-moved", evidence),
                 sourcePage = null,
-                retrieved = "Retrieved 12 min ago · Dec 10, 2026, 1:48 PM UTC",
+                added = "Added 12 min ago · Dec 10, 2026, 1:48 PM UTC",
             ),
-            sheet(derived, evidence),
+            // What a source "lists it as" is never said of something we matched ourselves.
+            sheet(derived, statement = "It's a stream they list for this launch.", evidence = evidence),
         )
     }
 
@@ -74,12 +70,29 @@ class ProvenanceSheetTest {
         assertEquals(
             ProvenanceSheet(
                 origin = "Matched by us",
-                how = listOf("Rule: scrub-inference"),
-                basedOn = listOf("Not given"),
+                detail = listOf("Rule: scrub-inference"),
                 sourcePage = null,
-                retrieved = "Retrieval time not given",
+                added = "Time added not given",
             ),
             sheet(derived.copy(agentVersion = null, method = null, retrievedAt = null)),
+        )
+    }
+
+    private fun reference(kind: String?, about: String?) =
+        ApiReference("1", "https://example.test/", null, kind, about, "Name", asserted)
+
+    @Test
+    fun aReferenceIsDescribedByItsKindAndWhatItIsAbout() {
+        assertEquals(
+            listOf(
+                "It's their map link for this pad.",
+                "It's their official page for this rocket.",
+                "It's their Wikipedia article for this agency.",
+                "It's their web page for this program.",
+                "It's a page they list.",
+            ),
+            listOf("map" to "pad", "official" to "rocket", "wikipedia" to "agency", null to "program", "official" to null)
+                .map { (kind, about) -> referenceStatement(reference(kind, about), resources) },
         )
     }
 }
