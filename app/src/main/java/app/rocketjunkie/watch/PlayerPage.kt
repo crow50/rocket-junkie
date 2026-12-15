@@ -6,10 +6,11 @@ package app.rocketjunkie.watch
  * YouTube asks every embedded player to identify its app through the `Referer` header, in the form
  * `https://<app id>`; without it the player fails with error 153. Loading this page with that address as
  * its base URL (`loadDataWithBaseURL`) is how the WebView sends it. Nothing else is added to the player:
- * no overlay, no change to its controls. It starts playing at once, so the caller shows it only after the user has chosen to watch.
+ * no overlay, no change to its controls. It starts playing at once, so the caller shows it only after the user has
+ * chosen to watch.
  */
 object PlayerPage {
-    /** The name the page calls to tell the app a video could not be played. */
+    /** The name the page calls to tell the app that the player is ready, or that a video could not be played. */
     const val BRIDGE = "RocketJunkiePlayer"
 
     /** The address the page is loaded as, which is what YouTube sees as the Referer. */
@@ -38,33 +39,12 @@ object PlayerPage {
               wanted = id;
               if (player && player.loadVideoById) { player.loadVideoById(id); }
             }
-            function say(text) { $BRIDGE.onLog(String(text)); }
-            window.onerror = function (message) {
-              say('script error: ' + message);
-              $BRIDGE.onError(${StreamPlayback.PAGE_ERROR});
-            };
-            say('page loaded');
-            // For finding out why a video draws nothing: how big the player is and what it knows of the video.
-            function probe() {
-              setTimeout(function () {
-                try {
-                  var f = document.querySelector('iframe');
-                  var r = f ? f.getBoundingClientRect() : null;
-                  var d = player.getVideoData ? player.getVideoData() : {};
-                  say('iframe ' + (r ? Math.round(r.width) + 'x' + Math.round(r.height) : 'none') +
-                    ' page ' + innerWidth + 'x' + innerHeight + ' live=' + d.isLive +
-                    ' state=' + player.getPlayerState() + ' title=' + d.title);
-                } catch (e) { say('probe failed: ' + e); }
-              }, 4000);
-            }
             function onYouTubeIframeAPIReady() {
-              say('iframe api ready');
               player = new YT.Player('player', {
                 width: '100%', height: '100%', videoId: wanted,
                 playerVars: { playsinline: 1, autoplay: 1, rel: 0, origin: '${baseUrl(appId)}' },
                 events: {
-                  onReady: function () { say('player ready'); $BRIDGE.onReady(); probe(); },
-                  onStateChange: function (e) { say('state ' + e.data); },
+                  onReady: function () { $BRIDGE.onReady(); },
                   onError: function (e) { $BRIDGE.onError(e.data); }
                 }
               });

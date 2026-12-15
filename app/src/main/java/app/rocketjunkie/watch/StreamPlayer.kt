@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
-import android.webkit.ConsoleMessage
 import java.io.ByteArrayInputStream
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -47,7 +46,7 @@ import kotlinx.coroutines.delay
 fun interface StreamPlayer {
     /** Plays [videoId] when it enters the composition, and reports a failure by its YouTube error code. */
     @Composable
-    fun Player(videoId: String, onError: (Int) -> Unit, onStatus: (String) -> Unit, modifier: Modifier)
+    fun Player(videoId: String, onError: (Int) -> Unit, modifier: Modifier)
 }
 
 val LocalStreamPlayer = staticCompositionLocalOf<StreamPlayer> { WebViewStreamPlayer }
@@ -64,11 +63,10 @@ private const val READY_WITHIN_MILLIS = 15_000L
 object WebViewStreamPlayer : StreamPlayer {
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
-    override fun Player(videoId: String, onError: (Int) -> Unit, onStatus: (String) -> Unit, modifier: Modifier) {
+    override fun Player(videoId: String, onError: (Int) -> Unit, modifier: Modifier) {
         val context = LocalContext.current
         val uris = LocalUriHandler.current
         val onErrorNow by rememberUpdatedState(onError)
-        val onStatusNow by rememberUpdatedState(onStatus)
         val openOutside by rememberUpdatedState({ url: String -> openWebPage(uris, url) })
         var ready by remember { mutableStateOf(false) }
         val readyNow = { ready = true }
@@ -99,11 +97,6 @@ object WebViewStreamPlayer : StreamPlayer {
                         }
 
                         @JavascriptInterface
-                        fun onLog(text: String) {
-                            main.post { onStatusNow(text.take(200)) }
-                        }
-
-                        @JavascriptInterface
                         fun onError(code: Int) {
                             main.post { onErrorNow(code) }
                         }
@@ -121,12 +114,7 @@ object WebViewStreamPlayer : StreamPlayer {
 
                     // The page or YouTube's script could not be loaded (no network, blocked): say so, so the
                     // user is not left with a black box.
-                    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                        main.post { onStatusNow("HTTP ${response.statusCode} ${request.url.host}${request.url.path}") }
-                    }
-
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                        main.post { onStatusNow("load error ${error.errorCode} ${error.description} ${request.url.host}${request.url.path}") }
                         val script = request.url.host?.endsWith("youtube.com") == true && request.url.path == "/iframe_api"
                         if (request.isForMainFrame || script) {
                             Log.w(TAG, "Player load failed: ${request.url} ${error.description}")
@@ -154,12 +142,6 @@ object WebViewStreamPlayer : StreamPlayer {
 
                     override fun onHideCustomView() {
                         fullScreen = null
-                    }
-
-                    override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                        Log.d(TAG, "${message.message()} (${message.sourceId()}:${message.lineNumber()})")
-                        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) main.post { onStatusNow("console: ${message.message().take(100)}") }
-                        return true
                     }
                 }
                 loadDataWithBaseURL(
