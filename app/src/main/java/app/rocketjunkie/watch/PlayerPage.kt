@@ -21,7 +21,12 @@ object PlayerPage {
             <!DOCTYPE html>
             <html><head>
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>html,body{margin:0;height:100%;background:#000}#player{width:100%;height:100%}</style>
+            <style>
+            html,body{margin:0;background:#000;overflow:hidden}
+            /* The API swaps the div for an iframe that keeps its id. Fixed to the viewport, it fills the
+               WebView without depending on a percentage height, which measured 0 on a real phone. */
+            #player,iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}
+            </style>
             </head><body>
             <div id="player"></div>
             <script src="https://www.youtube.com/iframe_api"></script>
