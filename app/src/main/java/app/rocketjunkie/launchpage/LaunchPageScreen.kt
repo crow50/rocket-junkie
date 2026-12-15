@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchpage
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,9 +30,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.Centered
@@ -137,7 +140,8 @@ private fun LoadedPage(
             pages.forEach { ReferenceRow(it, why(referenceKey(it))) }
         }
 
-        StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings)
+        // The page already has side padding, so the banners add none.
+        StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings, sidePadding = 0.dp)
     }
 
     // The item may be gone after a refresh; then there is nothing left to explain.
@@ -183,6 +187,8 @@ private fun WhyButton(subject: String, onClick: () -> Unit) {
 @Composable
 private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: () -> Unit) {
     val sheet = provenanceSheet(why.provenance, why.evidence, now, LocalContext.current.resources, display)
+    // Read here: the sheet is its own window, which would bring the platform's handler back.
+    val uris = LocalUriHandler.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.why_title), style = MaterialTheme.typography.titleLarge)
@@ -192,6 +198,7 @@ private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: ()
             sheet.how.forEach { Text(it) }
             SectionTitle(R.string.why_based_on)
             sheet.basedOn.forEach { Text(it) }
+            sheet.sourcePage?.let { page -> LinkText(page.text, underline = true) { uris.openWebPage(page.url) } }
             SectionTitle(R.string.why_when)
             Text(sheet.retrieved)
         }
@@ -211,7 +218,7 @@ private fun StreamRow(stream: ApiStream, why: (@Composable () -> Unit)?) {
         if (stream.live) Text(stringResource(R.string.stream_live), style = MaterialTheme.typography.labelLarge)
         // Playing a Stream is #13's; until then only a plain link can be opened.
         if (stream.playbackKind == "open_link") {
-            TextButton(onClick = { uris.openWebPage(stream.url) }) { Text(stringResource(R.string.stream_open_link)) }
+            LinkText(stringResource(R.string.stream_open_link)) { uris.openWebPage(stream.url) }
         }
     }
 }
@@ -236,10 +243,25 @@ private fun ReferenceRow(reference: ApiReference, why: (@Composable () -> Unit)?
     val uris = LocalUriHandler.current
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.weight(1f)) {
-            TextButton(onClick = { uris.openWebPage(reference.url) }) { Text(label) }
+            LinkText(label) { uris.openWebPage(reference.url) }
         }
         why?.invoke()
     }
+}
+
+/**
+ * A tappable line in the link colour. It has no side padding, unlike a text button, so it lines up
+ * with the text above and below; the vertical padding keeps it big enough to tap.
+ */
+@Composable
+private fun LinkText(text: String, underline: Boolean = false, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.bodyLarge,
+        textDecoration = if (underline) TextDecoration.Underline else null,
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+    )
 }
 
 /** Opens a web page outside the app. Anything that is not a web address is ignored. */
@@ -273,12 +295,10 @@ private fun ScrubBanners(
                 Text(stringResource(R.string.scrub_no_new_date))
             } else {
                 val date = state.next?.let { dateOf(it, display) }
-                TextButton(onClick = { onOpenLaunch(nextId) }) {
-                    Text(
-                        if (date == null) stringResource(R.string.scrub_next_try_undated)
-                        else stringResource(R.string.scrub_next_try, date),
-                    )
-                }
+                LinkText(
+                    if (date == null) stringResource(R.string.scrub_next_try_undated)
+                    else stringResource(R.string.scrub_next_try, date),
+                ) { onOpenLaunch(nextId) }
             }
         }
     }
@@ -287,12 +307,10 @@ private fun ScrubBanners(
             val date = state.previous?.let { dateOf(it, display) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.weight(1f)) {
-                    TextButton(onClick = { onOpenLaunch(previousId) }) {
-                        Text(
-                            if (date == null) stringResource(R.string.scrub_previous_try_undated)
-                            else stringResource(R.string.scrub_previous_try, date),
-                        )
-                    }
+                    LinkText(
+                        if (date == null) stringResource(R.string.scrub_previous_try_undated)
+                        else stringResource(R.string.scrub_previous_try, date),
+                    ) { onOpenLaunch(previousId) }
                 }
                 whyPrevious?.invoke()
             }

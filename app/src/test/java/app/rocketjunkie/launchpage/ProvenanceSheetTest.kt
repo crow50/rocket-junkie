@@ -42,9 +42,10 @@ class ProvenanceSheetTest {
             ProvenanceSheet(
                 origin = "From Launch Library 2",
                 how = listOf("Source: Launch Library 2"),
-                basedOn = listOf(
-                    "Source fields: pad.wiki_url, pad.map_url",
+                basedOn = listOf("Source fields: pad.wiki_url, pad.map_url"),
+                sourcePage = SourcePage(
                     "Source page: https://ll.thespacedevs.com/2.3.0/launches/1/",
+                    "https://ll.thespacedevs.com/2.3.0/launches/1/",
                 ),
                 retrieved = "Retrieved 2 h ago · Dec 10, 2026, 12:00 PM UTC",
             ),
@@ -61,6 +62,7 @@ class ProvenanceSheetTest {
                 origin = "Matched by us",
                 how = listOf("Rule: scrub-inference, version 1", "Method: target-time-moved"),
                 basedOn = listOf(evidence),
+                sourcePage = null,
                 retrieved = "Retrieved 12 min ago · Dec 10, 2026, 1:48 PM UTC",
             ),
             sheet(derived, evidence),
@@ -74,6 +76,7 @@ class ProvenanceSheetTest {
                 origin = "Matched by us",
                 how = listOf("Rule: scrub-inference"),
                 basedOn = listOf("Not given"),
+                sourcePage = null,
                 retrieved = "Retrieval time not given",
             ),
             sheet(derived.copy(agentVersion = null, method = null, retrievedAt = null)),

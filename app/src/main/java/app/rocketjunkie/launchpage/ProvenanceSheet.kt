@@ -15,9 +15,14 @@ data class ProvenanceSheet(
     val how: List<String>,
     /** What it is based on. */
     val basedOn: List<String>,
+    /** The source's own page, also part of what it is based on, and openable. */
+    val sourcePage: SourcePage?,
     /** When it was retrieved. */
     val retrieved: String,
 )
+
+/** A line of the sheet that opens [url]. */
+data class SourcePage(val text: String, val url: String)
 
 /**
  * Words a Provenance record for the viewer. Every value comes from the record (or [evidence], the
@@ -55,13 +60,14 @@ fun provenanceSheet(
         evidence,
         provenance.fields.takeIf { it.isNotEmpty() }
             ?.let { resources.getString(R.string.why_fields, it.joinToString(", ")) },
-        provenance.sourceUrl?.let { resources.getString(R.string.why_source_page, it) },
     )
+    val sourcePage = provenance.sourceUrl?.let { SourcePage(resources.getString(R.string.why_source_page, it), it) }
     val notGiven = resources.getString(R.string.why_not_given)
     return ProvenanceSheet(
         origin = origin,
         how = how.ifEmpty { listOf(notGiven) },
-        basedOn = basedOn.ifEmpty { listOf(notGiven) },
+        basedOn = if (basedOn.isEmpty() && sourcePage == null) listOf(notGiven) else basedOn,
+        sourcePage = sourcePage,
         retrieved = provenance.retrievedAt?.let {
             resources.getString(R.string.why_retrieved, ago(it, now, resources), display.dateTime(it))
         } ?: resources.getString(R.string.why_retrieved_not_given),

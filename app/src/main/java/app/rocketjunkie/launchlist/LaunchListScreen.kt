@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import kotlinx.coroutines.delay
@@ -162,9 +163,10 @@ internal fun StatusBanners(
     refreshFailed: Boolean,
     moment: Moment,
     settings: LaunchListSettings,
+    sidePadding: Dp = 16.dp,
 ) {
     val age = freshness.age(moment.elapsedMillis, moment.wall)
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = sidePadding, vertical = 4.dp)) {
         if (offline) Banner(stringResource(R.string.banner_offline))
         if (refreshFailed) Banner(stringResource(R.string.banner_refresh_failed))
         if (age == null) {

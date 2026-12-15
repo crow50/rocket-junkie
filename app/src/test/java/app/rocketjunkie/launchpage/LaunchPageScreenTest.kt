@@ -3,7 +3,10 @@ package app.rocketjunkie.launchpage
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -312,5 +315,31 @@ class LaunchPageScreenTest {
         show(page())
 
         assertShows("Target time: Dec 14, 2026, 7:00 AM PST")
+    }
+
+    @Test
+    fun theSheetsSourcePageCanBeOpened() {
+        show(page())
+        why("Falcon 9 · Wikipedia")
+
+        // The sheet is a separate window, which simulated touches do not reach here: run its click.
+        composeRule.onNodeWithText("Source page: https://ll.thespacedevs.com/2.3.0/launches/synthetic/")
+            .assertHasClickAction()
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf("https://ll.thespacedevs.com/2.3.0/launches/synthetic/"), opened)
+    }
+
+    private fun left(text: String) =
+        composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
+
+    @Test
+    fun linksAndTheDataAgeLineUpWithTheRestOfThePage() {
+        show(page())
+
+        val edge = left("Timing")
+        for (t in listOf("Space Launch Complex 40 · Map", "Falcon 9 · Wikipedia", "Open link", "Updated 5 min ago")) {
+            assertEquals(t, edge, left(t), 0.5f)
+        }
     }
 }
