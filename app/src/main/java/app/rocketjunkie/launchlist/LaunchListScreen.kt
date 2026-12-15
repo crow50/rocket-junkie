@@ -1,26 +1,36 @@
 package app.rocketjunkie.launchlist
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,18 +39,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
-import kotlinx.coroutines.delay
-import java.time.Duration
+import app.rocketjunkie.launchpage.openWebPage
+import app.rocketjunkie.theme.BigCountdown
+import app.rocketjunkie.theme.Flame
+import app.rocketjunkie.theme.Pill
+import app.rocketjunkie.theme.SectionLabel
+import app.rocketjunkie.theme.Sky
+import app.rocketjunkie.theme.SkyDim
+import app.rocketjunkie.theme.SkyText
+import app.rocketjunkie.theme.ThemeChoice
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Test tags for the parts of the list a test needs to find. */
 object LaunchListTags {
@@ -62,7 +84,12 @@ fun rememberMoment(environment: Clocks): Moment {
 
 /** The route: wires the view model to the stateless [LaunchListScreen]. */
 @Composable
-fun LaunchListRoute(viewModel: LaunchListViewModel, onOpen: (String) -> Unit) {
+fun LaunchListRoute(
+    viewModel: LaunchListViewModel,
+    onOpen: (String) -> Unit,
+    theme: ThemeChoice,
+    onTheme: (ThemeChoice) -> Unit,
+) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     val settings by viewModel.settings.collectAsState()
@@ -74,6 +101,8 @@ fun LaunchListRoute(viewModel: LaunchListViewModel, onOpen: (String) -> Unit) {
         settings = settings,
         onRefresh = viewModel::refresh,
         onOpen = onOpen,
+        theme = theme,
+        onTheme = onTheme,
     )
 }
 
@@ -86,14 +115,23 @@ fun LaunchListScreen(
     settings: LaunchListSettings,
     onRefresh: () -> Unit,
     onOpen: (String) -> Unit,
+    theme: ThemeChoice = ThemeChoice.SYSTEM,
+    onTheme: (ThemeChoice) -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeButton(theme, onTheme)
+            }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 when (state) {
                     LaunchListState.Loading -> Centered {
@@ -123,6 +161,34 @@ internal fun Centered(content: @Composable () -> Unit) {
 }
 
 @Composable
+private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.theme)
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text("◐", style = MaterialTheme.typography.headlineSmall)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ThemeChoice.entries.forEach { choice ->
+                val name = when (choice) {
+                    ThemeChoice.SYSTEM -> R.string.theme_system
+                    ThemeChoice.LIGHT -> R.string.theme_light
+                    ThemeChoice.DARK -> R.string.theme_dark
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(name)) },
+                    trailingIcon = if (choice == theme) ({ Text("✓") }) else null,
+                    onClick = {
+                        open = false
+                        onTheme(choice)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: LaunchListSettings, onOpen: (String) -> Unit) {
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
@@ -131,7 +197,8 @@ private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: 
     val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor) {
         LaunchTiming.rows(state.launches, moment.wall, settings.recentFor)
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+    val spotlight = LaunchTiming.spotlight(rows)
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // Before the first poll the status line already says "Waiting for first update".
         if (rows.isEmpty() && state.freshness.dataAsOf != null) {
@@ -143,14 +210,58 @@ private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: 
                 )
             }
         }
-        var lastGroup: LaunchGroup? = null
-        for (row in rows) {
-            if (row.group != lastGroup) {
-                lastGroup = row.group
-                val group = row.group
-                item(key = "group-$group") { GroupHeader(group) }
+        for (group in LaunchGroup.entries) {
+            val members = rows.filter { it.group == group }
+            if (members.isEmpty()) continue
+            item(key = "group-$group") { GroupHeader(group) }
+            if (spotlight?.group == group) {
+                item(key = spotlight.launch.id) { SpotlightCard(spotlight, display, onOpen) }
             }
-            item(key = row.launch.id) { LaunchRowView(row, display, onOpen) }
+            items(members.filter { it != spotlight }, key = { it.launch.id }) { LaunchRowView(it, display, onOpen) }
+        }
+    }
+}
+
+/** The leading Launch, large, on the night sky, with its Stream one tap away. */
+@Composable
+private fun SpotlightCard(row: LaunchRow, display: TimeDisplay, onOpen: (String) -> Unit) {
+    val launch = row.launch
+    val uris = LocalUriHandler.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onOpen(launch.id) }
+            .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id },
+    ) {
+        Sky(launch.id.hashCode(), Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides SkyText) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatusLine(launch)
+                Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+                val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
+                if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium, color = SkyDim)
+                val timing = row.timing
+                if (timing is RowTiming.Countdown) {
+                    BigCountdown(timing.remaining, stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)), SkyText, SkyDim)
+                    Text(display.dateTime(timing.target), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    TimingText(timing, display)
+                }
+                val url = launch.watchUrl
+                if (url != null) {
+                    Button(
+                        onClick = { uris.openWebPage(url) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }
+                } else {
+                    Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(12.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -201,57 +312,115 @@ private fun GroupHeader(group: LaunchGroup) {
         LaunchGroup.DATE_TBD -> R.string.group_date_tbd
         LaunchGroup.RECENT -> R.string.group_recent
     }
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
+    SectionLabel(stringResource(title), Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }
 
 @Composable
 private fun LaunchRowView(row: LaunchRow, display: TimeDisplay, onOpen: (String) -> Unit) {
     val launch = row.launch
-    Column {
-        Column(
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+    ) {
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
                 .clickable { onOpen(launch.id) }
                 .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(launch.name, style = MaterialTheme.typography.titleMedium)
-            val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
-            if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium)
-            StatusLine(launch)
-            TimingText(row.timing, display)
+            DateTile(launch, display)
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(launch.name, style = MaterialTheme.typography.titleMedium)
+                val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
+                if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                RowTimingText(row.timing, display)
+                RowStatus(launch)
+            }
+            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        HorizontalDivider()
     }
 }
 
-/** The status as Launch Library 2 gives it, with a chip for a hold or an outcome. */
+/** The status in a row: its colour as a dot, the words, and whether there is a Stream. */
+@Composable
+private fun RowStatus(launch: ApiLaunch) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val colour = statusColour(launch.state)
+        Canvas(Modifier.size(9.dp)) { drawCircle(colour) }
+        val status = if (launch.state == LaunchState.SCRUBBED) {
+            stringResource(R.string.outcome_scrubbed)
+        } else {
+            launch.status ?: stringResource(R.string.status_unknown)
+        }
+        Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (launch.state == LaunchState.HOLD) {
+            Text(stringResource(R.string.chip_on_hold), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour)
+        }
+        if (launch.watchUrl != null) {
+            Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** The day, at a glance. "TBD" where the day is not known. */
+@Composable
+private fun DateTile(launch: ApiLaunch, display: TimeDisplay) {
+    val target = launch.targetTime
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.width(56.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+            if (launch.dateTbd || target == null) {
+                Text(stringResource(R.string.tile_tbd), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            } else {
+                val (month, day) = display.tile(target, coarse = launch.timeTbd)
+                Text(month, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(day, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
+/** The row's timing. The tile has the date, so a dated Launch shows only its time. */
+@Composable
+private fun RowTimingText(timing: RowTiming, display: TimeDisplay) {
+    when (timing) {
+        is RowTiming.Countdown -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(display.timeOfDay(timing.target), style = MaterialTheme.typography.bodySmall)
+        }
+        is RowTiming.TargetTime -> Text(display.timeOfDay(timing.target), style = MaterialTheme.typography.bodyMedium)
+        else -> TimingText(timing, display)
+    }
+}
+
+/** The status as Launch Library 2 gives it, in its colour, with a second pill for a hold or an outcome. */
 @Composable
 internal fun StatusLine(launch: ApiLaunch) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (launch.state != LaunchState.SCRUBBED) {
-            Text(launch.status ?: stringResource(R.string.status_unknown), style = MaterialTheme.typography.labelLarge)
-        }
+        val colour = statusColour(launch.state)
+        if (launch.state != LaunchState.SCRUBBED) Pill(launch.status ?: stringResource(R.string.status_unknown), colour)
         when (launch.state) {
-            LaunchState.HOLD -> Chip(stringResource(R.string.chip_on_hold))
-            LaunchState.SUCCESS -> Chip(stringResource(R.string.outcome_success))
-            LaunchState.FAILURE -> Chip(stringResource(R.string.outcome_failure))
-            LaunchState.SCRUBBED -> Chip(stringResource(R.string.outcome_scrubbed))
+            LaunchState.HOLD -> Pill(stringResource(R.string.chip_on_hold), colour)
+            LaunchState.SUCCESS -> Pill(stringResource(R.string.outcome_success), colour)
+            LaunchState.FAILURE -> Pill(stringResource(R.string.outcome_failure), colour)
+            LaunchState.SCRUBBED -> Pill(stringResource(R.string.outcome_scrubbed), colour)
             else -> Unit
         }
     }
 }
 
-@Composable
-private fun Chip(text: String) {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
-        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
+private fun statusColour(state: LaunchState): Color = when (state) {
+    LaunchState.GO, LaunchState.SUCCESS -> Color(0xFF2E7D32)
+    LaunchState.TO_BE_CONFIRMED -> Color(0xFF7A5F00)
+    LaunchState.HOLD, LaunchState.SCRUBBED -> Color(0xFFA14A07)
+    LaunchState.FAILURE -> Color(0xFFB3261E)
+    LaunchState.IN_FLIGHT -> Color(0xFF1565C0)
+    LaunchState.UNKNOWN -> Color(0xFF5F6368)
 }
 
 @Composable

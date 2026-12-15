@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.rocketjunkie.launchlist.DataFreshness
 import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.fixture
@@ -105,10 +107,10 @@ class LaunchPageScreenTest {
 
         assertShows(
             "Hour precision, Go", "Go for Launch", "T-03:00:00",
-            "Target time: Dec 14, 2026, 3:00 PM UTC", "Precision: Hour",
-            "Window: Dec 14, 2026, 3:00 PM UTC – Dec 14, 2026, 5:00 PM UTC",
-            "Pad: Space Launch Complex 40", "Rocket: Falcon 9 Block 5", "Agency: Synthetic Agency",
-            "Mission: Synthetic Mission One", "A synthetic batch of test satellites.",
+            "Dec 14, 2026, 3:00 PM UTC", "Time is good to the hour",
+            "Window 3:00 PM UTC – 5:00 PM UTC",
+            "Lifts off from", "Space Launch Complex 40", "Rocket", "Falcon 9 Block 5", "Flown by Synthetic Agency",
+            "Synthetic Mission One", "A synthetic batch of test satellites.",
             "Updated 5 min ago",
         )
     }
@@ -135,7 +137,7 @@ class LaunchPageScreenTest {
     fun aScrubbedTryLinksToTheNextTryAndHasNoCountdown() {
         show(page("launch-detail-scrubbed.json", next = "launch-detail-retry.json"))
 
-        assertShows("Scrubbed", "This try was scrubbed.", "Target time: Dec 14, 2026, 2:00 AM UTC")
+        assertShows("Scrubbed", "This try was scrubbed.", "Dec 14, 2026, 2:00 AM UTC")
         assertNowhere("T-")
         composeRule.onNodeWithText("Next try: Dec 16, 2026, 2:00", substring = true).performClick()
         assertEquals(listOf("12"), openedLaunches)
@@ -170,30 +172,57 @@ class LaunchPageScreenTest {
     private fun top(label: String) = composeRule.onNodeWithText(label).fetchSemanticsNode().positionInRoot.y
 
     @Test
-    fun streamsAreListedInTheApisOrderWithoutTheHiddenOnes() {
+    fun theBestStreamLeadsThePageAndTheRestFollowInTheApisOrder() {
         show(page())
 
-        assertShows("Streams", "Agency webcast", "Synthetic Agency TV · English", "Live", "Fan stream", "Synthetic Spaceflight · German")
+        assertShows("Watch", "Agency webcast", "Synthetic Agency TV · English", "Live", "Other streams", "Fan stream", "Synthetic Spaceflight · German")
         assertNowhere("Post on X")
+        assertTrue(top("Hour precision, Go") < top("Watch"))
         assertTrue(top("Agency webcast") < top("Fan stream"))
         assertEquals(1, texts().count { it == "Live" })
     }
 
     @Test
-    fun onlyAnOpenLinkStreamOffersToOpenItsLink() {
+    fun watchOpensTheBestStreamAndTheOthersOpenTheirs() {
         show(page())
 
-        // The first Stream is YouTube (#13 will play it); the only "Open link" is the second's.
-        composeRule.onNodeWithText("Open link").performClick()
-        assertEquals(listOf("https://example.test/stream3"), opened)
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Fan stream").performClick()
+
+        assertEquals(listOf("https://example.test/stream1", "https://example.test/stream3"), opened)
+    }
+
+    @Test
+    fun aLaunchWithNoStreamSaysSoWhereTheStreamWouldBe() {
+        show(page("launch-detail-time-tbd.json"))
+
+        assertShows("No stream listed yet", "We'll show one here when it's listed.")
+        composeRule.onAllNodes(hasText("Watch")).assertCountEquals(0)
+    }
+
+    @Test
+    fun aTryThatIsOverDoesNotPromiseAStream() {
+        show(page("launch-detail-scrubbed.json"))
+
+        assertShows("No stream was listed")
+        assertNowhere("when it's listed")
+    }
+
+    @Test
+    fun aFlownLaunchOffersTheReplay() {
+        val loaded = page()
+        val flown = loaded.detail.launch.copy(state = LaunchState.SUCCESS, status = "Launch Successful")
+        show(loaded.copy(detail = loaded.detail.copy(launch = flown)))
+
+        assertShows("Watch replay")
     }
 
     @Test
     fun referencesAreLabelledWithWhatTheyAreAboutAndOpenOutsideTheApp() {
         show(page())
 
-        assertShows("References", "Falcon 9 · Wikipedia", "Synthetic Agency · Official page")
-        composeRule.onNodeWithText("Falcon 9 · Wikipedia").performClick()
+        assertShows("Read up", "Falcon 9", "Wikipedia", "Synthetic Agency", "Official page")
+        composeRule.onNodeWithText("Falcon 9").performClick()
         assertEquals(listOf("https://en.wikipedia.org/wiki/Falcon_9"), opened)
     }
 
@@ -201,10 +230,9 @@ class LaunchPageScreenTest {
     fun thePadsMapSitsWithThePad() {
         show(page())
 
-        val map = "Space Launch Complex 40 · Map"
-        assertTrue(top("Pad: Space Launch Complex 40") < top(map))
-        assertTrue(top(map) < top("Rocket: Falcon 9 Block 5"))
-        composeRule.onNodeWithText(map).performClick()
+        assertTrue(top("Lifts off from") < top("Open map ↗"))
+        assertTrue(top("Open map ↗") < top("Read up"))
+        composeRule.onNodeWithText("Open map ↗").performClick()
         assertEquals(listOf("https://www.google.com/maps?q=28.56194122,-80.57735736"), opened)
     }
 
@@ -212,11 +240,11 @@ class LaunchPageScreenTest {
     fun aLaunchWithNoStreamsOrReferencesHasNoEmptyHeadings() {
         show(page("launch-detail-date-tbd.json"))
 
-        assertTrue(texts().none { it == "Streams" || it == "References" })
+        assertTrue(texts().none { it == "Other streams" || it == "Read up" })
     }
 
     private fun why(subject: String) {
-        composeRule.onNodeWithContentDescription("Why am I seeing this? $subject").performClick()
+        composeRule.onNodeWithContentDescription("Where this came from: $subject").performClick()
         composeRule.waitForIdle()
     }
 
@@ -228,8 +256,8 @@ class LaunchPageScreenTest {
             "Agency webcast", "Fan stream",
             "Space Launch Complex 40 · Map", "Falcon 9 · Wikipedia", "Synthetic Agency · Official page",
         )
-        for (s in subjects) composeRule.onNodeWithContentDescription("Why am I seeing this? $s").assertExists()
-        composeRule.onAllNodesWithContentDescription("Why am I seeing this?", substring = true).assertCountEquals(5)
+        for (s in subjects) composeRule.onNodeWithContentDescription("Where this came from: $s").assertExists()
+        composeRule.onAllNodesWithContentDescription("Where this came from:", substring = true).assertCountEquals(5)
     }
 
     @Test
@@ -239,11 +267,10 @@ class LaunchPageScreenTest {
         why("Falcon 9 · Wikipedia")
 
         assertShows(
-            "Why am I seeing this?", "From Launch Library 2",
-            "How it got here", "Source: Launch Library 2",
-            "Based on", "Source fields: rocket.configuration.wiki_url",
-            "Source page: https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
-            "When", "Retrieved 2 h ago · Dec 14, 2026, 10:00 AM UTC",
+            "Where this came from", "Listed by Launch Library 2",
+            "It's their Wikipedia article for this rocket.",
+            "Added 2 h ago · Dec 14, 2026, 10:00 AM UTC",
+            "See their record ›",
         )
     }
 
@@ -254,9 +281,10 @@ class LaunchPageScreenTest {
         why("Fan stream")
 
         assertShows(
-            "Matched by us", "Rule: stream-match, version 1", "Method: channel+window+mission",
-            "Based on", "Not given", "Retrieved 30 min ago · Dec 14, 2026, 11:30 AM UTC",
+            "Matched by us", "Rule: stream-match, version 1", "Matched on: channel+window+mission",
+            "Added 30 min ago · Dec 14, 2026, 11:30 AM UTC",
         )
+        assertNowhere("they list")
     }
 
     @Test
@@ -314,7 +342,7 @@ class LaunchPageScreenTest {
         TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
         show(page())
 
-        assertShows("Target time: Dec 14, 2026, 7:00 AM PST")
+        assertShows("Dec 14, 2026, 7:00 AM PST")
     }
 
     @Test
@@ -323,23 +351,11 @@ class LaunchPageScreenTest {
         why("Falcon 9 · Wikipedia")
 
         // The sheet is a separate window, which simulated touches do not reach here: run its click.
-        composeRule.onNodeWithText("Source page: https://ll.thespacedevs.com/2.3.0/launches/synthetic/")
+        composeRule.onNodeWithText("See their record ›")
             .assertHasClickAction()
             .performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf("https://ll.thespacedevs.com/2.3.0/launches/synthetic/"), opened)
     }
 
-    private fun left(text: String) =
-        composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
-
-    @Test
-    fun linksAndTheDataAgeLineUpWithTheRestOfThePage() {
-        show(page())
-
-        val edge = left("Timing")
-        for (t in listOf("Space Launch Complex 40 · Map", "Falcon 9 · Wikipedia", "Open link", "Updated 5 min ago")) {
-            assertEquals(t, edge, left(t), 0.5f)
-        }
-    }
 }

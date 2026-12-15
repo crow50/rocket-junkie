@@ -7,7 +7,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onNodeWithContentDescription
+import app.rocketjunkie.theme.ThemeChoice
+import java.util.TimeZone
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithTag
 import org.junit.Assert.assertEquals
@@ -225,4 +231,70 @@ class LaunchListScreenTest {
     }
 
     private fun Instant.plusSeconds(n: Long): Instant = plus(Duration.ofSeconds(n))
+
+    private val opened = mutableListOf<String>()
+    private var chosen: ThemeChoice? = null
+
+    /** The list without the Launch in flight or the one 30 minutes out, so Launch 13 leads. */
+    private fun showSpotlight(watchUrl: String? = null) {
+        val state = loaded()
+        val launches = state.launches.filterNot { it.id == "8" || it.id == "16" }.map { if (it.id == "13") it.copy(watchUrl = watchUrl) else it }
+        val uris = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides uris) {
+                LaunchListScreen(state.copy(launches = launches), false, moment, LaunchListSettings(), {}, {})
+            }
+        }
+    }
+
+    @Test
+    fun theSpotlightCountsDownAndOffersToWatch() {
+        showSpotlight(watchUrl = "https://example.test/watch")
+
+        assertEquals(true, rowTexts("13").contains("T-02:00:00"))
+        composeRule.onNodeWithText("Watch").performClick()
+        assertEquals(listOf("https://example.test/watch"), opened)
+    }
+
+    @Test
+    fun theSpotlightSaysWhenNoStreamIsListed() {
+        showSpotlight()
+
+        assertEquals(true, rowTexts("13").contains("No stream listed yet"))
+        composeRule.onAllNodes(hasText("Watch")).assertCountEquals(0)
+    }
+
+    @Test
+    fun aRowCarriesADateTileThatKeepsACoarseDateInAnyZone() {
+        val zone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+            show(loaded())
+            // 00:00 UTC on the 20th is still the 19th in Los Angeles: a day-precision date must not move.
+            assertEquals(listOf("DEC", "20"), rowTexts("3").take(2))
+            assertEquals("TBD", rowTexts("6").first())
+            // Hour precision is shown in the phone's zone.
+            assertEquals(true, rowTexts("1").any { it.startsWith("7:00") && it.endsWith("PST") })
+        } finally {
+            TimeZone.setDefault(zone)
+        }
+    }
+
+    @Test
+    fun theThemeCanBeChosenFromTheList() {
+        composeRule.setContent {
+            LaunchListScreen(loaded(), false, moment, LaunchListSettings(), {}, {}, theme = ThemeChoice.SYSTEM, onTheme = { chosen = it })
+        }
+
+        composeRule.onNodeWithContentDescription("Theme").performClick()
+        composeRule.onNodeWithText("Match system").assertIsDisplayed()
+        composeRule.onNodeWithText("Light").assertIsDisplayed()
+        composeRule.onNodeWithText("Dark").performClick()
+
+        assertEquals(ThemeChoice.DARK, chosen)
+    }
 }

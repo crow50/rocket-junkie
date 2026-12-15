@@ -1,17 +1,24 @@
 package app.rocketjunkie.launchpage
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -19,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,17 +34,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchTiming
@@ -47,6 +60,14 @@ import app.rocketjunkie.launchlist.StatusLine
 import app.rocketjunkie.launchlist.TimeDisplay
 import app.rocketjunkie.launchlist.TimingText
 import app.rocketjunkie.launchlist.currentLocale
+import app.rocketjunkie.theme.BigCountdown
+import app.rocketjunkie.theme.Flame
+import app.rocketjunkie.theme.Pill
+import app.rocketjunkie.theme.PlayBadge
+import app.rocketjunkie.theme.SectionLabel
+import app.rocketjunkie.theme.Sky
+import app.rocketjunkie.theme.SkyDim
+import app.rocketjunkie.theme.SkyText
 import java.time.Instant
 import java.time.ZoneId
 
@@ -103,11 +124,11 @@ private fun LoadedPage(
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(launch.name, style = MaterialTheme.typography.headlineSmall)
+        // Which Launch this is, before anything about it.
+        Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         StatusLine(launch)
-        // The list's own rule, so the header and the row can never disagree.
-        TimingText(LaunchTiming.timing(launch, moment.wall), display)
         ScrubBanners(
             state = state,
             display = display,
@@ -116,28 +137,61 @@ private fun LoadedPage(
             whyPrevious = why(PREVIOUS),
         )
 
-        SectionTitle(R.string.section_timing)
-        Timing(detail, display)
-
-        SectionTitle(R.string.section_where_what)
-        launch.padName?.let { Text(stringResource(R.string.page_pad, it)) }
-        // The pad's map sits with the pad; every other Reference is listed under References.
-        val (maps, pages) = detail.references.partition { it.about == "pad" && it.kind == "map" }
-        maps.forEach { ReferenceRow(it, why(referenceKey(it))) }
-        launch.rocket?.let { Text(stringResource(R.string.page_rocket, it)) }
-        detail.agency?.let { Text(stringResource(R.string.page_agency, it)) }
-        detail.mission?.let { Text(stringResource(R.string.page_mission, it)) }
-        detail.missionDescription?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-
         val streams = detail.streams.filterNot { it.hidden }
-        if (streams.isNotEmpty()) {
-            SectionTitle(R.string.section_streams)
-            streams.forEach { StreamRow(it, why(streamKey(it))) }
+        WatchPanel(launch, streams.firstOrNull(), streams.firstOrNull()?.let { why(streamKey(it)) })
+
+        When(detail, moment, display)
+
+        val others = streams.drop(1)
+        if (others.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.section_other_streams))
+            CardGroup(others) { stream ->
+                val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
+                LinkRow(
+                    mark = "▶",
+                    title = streamTitle(stream),
+                    under = by,
+                    live = stream.live,
+                    url = stream.url,
+                    why = why(streamKey(stream)),
+                )
+            }
+        }
+
+        SectionLabel(stringResource(R.string.section_mission))
+        if (detail.mission != null || detail.missionDescription != null) {
+            Fact(detail.mission ?: stringResource(R.string.fact_mission)) {
+                detail.missionDescription?.let { Text(it) }
+            }
+        }
+        if (launch.rocket != null || detail.agency != null) {
+            Fact(stringResource(R.string.fact_rocket)) {
+                launch.rocket?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                detail.agency?.let { Text(stringResource(R.string.fact_flown_by, it)) }
+            }
+        }
+        // The pad's map sits with the pad; every other Reference is listed to read.
+        val (maps, pages) = detail.references.partition { it.about == "pad" && it.kind == "map" }
+        launch.padName?.let { pad ->
+            Fact(stringResource(R.string.fact_pad)) {
+                Text(pad, fontWeight = FontWeight.SemiBold)
+                maps.forEach { MapLink(it, why(referenceKey(it))) }
+            }
         }
 
         if (pages.isNotEmpty()) {
-            SectionTitle(R.string.section_references)
-            pages.forEach { ReferenceRow(it, why(referenceKey(it))) }
+            SectionLabel(stringResource(R.string.section_read_up))
+            CardGroup(pages) { reference ->
+                val type = referenceType(reference)
+                LinkRow(
+                    mark = if (reference.kind == "wikipedia") "W" else "↗",
+                    title = reference.aboutName ?: type,
+                    under = if (reference.aboutName == null) "" else type,
+                    live = false,
+                    url = reference.url,
+                    why = why(referenceKey(reference)),
+                )
+            }
         }
 
         // The page already has side padding, so the banners add none.
@@ -152,7 +206,12 @@ private fun LoadedPage(
 }
 
 /** What one info control explains. */
-private data class Why(val subject: String, val provenance: Provenance, val evidence: String?)
+private data class Why(
+    val subject: String,
+    val provenance: Provenance,
+    val statement: String? = null,
+    val evidence: String? = null,
+)
 
 private const val SCRUB = "scrub"
 private const val PREVIOUS = "previous"
@@ -163,14 +222,19 @@ private fun referenceKey(reference: ApiReference) = "reference:${reference.id}"
 @Composable
 private fun whys(state: LaunchPageState.Loaded): Map<String, Why> = buildMap {
     val detail = state.detail
-    detail.streams.forEach { put(streamKey(it), Why(streamTitle(it), it.provenance, evidence = null)) }
-    detail.references.forEach { put(referenceKey(it), Why(referenceLabel(it), it.provenance, evidence = null)) }
+    val resources = LocalContext.current.resources
+    detail.streams.forEach {
+        put(streamKey(it), Why(streamTitle(it), it.provenance, statement = stringResource(R.string.statement_stream)))
+    }
+    detail.references.forEach {
+        put(referenceKey(it), Why(referenceLabel(it), it.provenance, statement = referenceStatement(it, resources)))
+    }
     detail.scrub?.let { scrub ->
-        scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, scrub.evidence)) }
+        scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, evidence = scrub.evidence)) }
     }
     // What makes this a retry is the earlier try's scrub.
     state.previous?.scrub?.let { scrub ->
-        scrub.provenance?.let { put(PREVIOUS, Why(stringResource(R.string.scrub_previous_subject), it, scrub.evidence)) }
+        scrub.provenance?.let { put(PREVIOUS, Why(stringResource(R.string.scrub_previous_subject), it, evidence = scrub.evidence)) }
     }
 }
 
@@ -186,86 +250,216 @@ private fun WhyButton(subject: String, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: () -> Unit) {
-    val sheet = provenanceSheet(why.provenance, why.evidence, now, LocalContext.current.resources, display)
+    val sheet = provenanceSheet(why.provenance, why.statement, why.evidence, now, LocalContext.current.resources, display)
     // Read here: the sheet is its own window, which would bring the platform's handler back.
     val uris = LocalUriHandler.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.why_title), style = MaterialTheme.typography.titleLarge)
-            Text(why.subject, style = MaterialTheme.typography.bodyMedium)
-            Text(sheet.origin, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-            SectionTitle(R.string.why_how)
-            sheet.how.forEach { Text(it) }
-            SectionTitle(R.string.why_based_on)
-            sheet.basedOn.forEach { Text(it) }
-            sheet.sourcePage?.let { page -> LinkText(page.text, underline = true) { uris.openWebPage(page.url) } }
-            SectionTitle(R.string.why_when)
-            Text(sheet.retrieved)
+            Text(why.subject, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(sheet.origin, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            sheet.detail.forEach { Text(it, modifier = Modifier.padding(bottom = 4.dp)) }
+            Text(sheet.added, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            sheet.sourcePage?.let { page ->
+                Button(onClick = { uris.openWebPage(page.url) }, modifier = Modifier.padding(top = 12.dp)) { Text(page.text) }
+            }
         }
     }
 }
 
+/** The best Stream, large and first: one tap to watch. Says so where there is none. */
 @Composable
-private fun StreamRow(stream: ApiStream, why: (@Composable () -> Unit)?) {
+private fun WatchPanel(launch: ApiLaunch, stream: ApiStream?, why: (@Composable () -> Unit)?) {
     val uris = LocalUriHandler.current
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            why?.invoke()
-        }
-        val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
-        if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodyMedium)
-        if (stream.live) Text(stringResource(R.string.stream_live), style = MaterialTheme.typography.labelLarge)
-        // Playing a Stream is #13's; until then only a plain link can be opened.
-        if (stream.playbackKind == "open_link") {
-            LinkText(stringResource(R.string.stream_open_link)) { uris.openWebPage(stream.url) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .let { if (stream != null) it.clickable { uris.openWebPage(stream.url) } else it },
+    ) {
+        Sky(launch.id.hashCode(), Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides SkyText) {
+            if (stream == null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
+                    // A try that is over has nothing more coming.
+                    if (launch.state.isOutcome) {
+                        Text(stringResource(R.string.stream_never), style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stream_none_hint), color = SkyDim, textAlign = TextAlign.Center)
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        PlayBadge(68)
+                        Text(
+                            stringResource(if (launch.state.isOutcome) R.string.watch_replay else R.string.watch),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
+                            if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodySmall, color = SkyDim)
+                        }
+                        why?.invoke()
+                    }
+                    if (stream.live) Pill(stringResource(R.string.stream_live), Color(0xFFD32F2F))
+                }
+            }
         }
     }
 }
 
-/** What the page is about and its type: "Falcon 9 · Wikipedia". */
+/** The countdown, then the Target time with its precision, and the window where the hour is known. */
 @Composable
-private fun referenceLabel(reference: ApiReference): String {
-    val type = stringResource(
-        when (reference.kind) {
-            "official" -> R.string.reference_official
-            "wikipedia" -> R.string.reference_wikipedia
-            "map" -> R.string.reference_map
-            else -> R.string.reference_page
-        },
-    )
-    return listOfNotNull(reference.aboutName, type).joinToString(" · ")
+private fun When(detail: LaunchDetail, moment: Moment, display: TimeDisplay) {
+    val launch = detail.launch
+    val target = launch.targetTime
+    // The list's own rule, so the page and the row can never disagree.
+    val timing = LaunchTiming.timing(launch, moment.wall)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (timing is RowTiming.Countdown) {
+            BigCountdown(
+                timing.remaining,
+                stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)),
+                MaterialTheme.colorScheme.onSurface,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            TimingText(timing, display)
+        }
+        when {
+            launch.dateTbd || target == null -> Text(stringResource(R.string.page_date_tbd))
+            // Its day is already shown above, with "time TBD".
+            launch.timeTbd -> Unit
+            else -> {
+                Text(display.dateTime(target), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val start = detail.windowStart
+                val end = launch.windowEnd
+                if (start != null && end != null) {
+                    // The date is above, so a window within one day shows just its times.
+                    val sameDay = display.tile(start, coarse = false) == display.tile(target, coarse = false) &&
+                        display.tile(end, coarse = false) == display.tile(target, coarse = false)
+                    fun at(t: Instant) = if (sameDay) display.timeOfDay(t) else display.dateTime(t)
+                    Muted(
+                        if (start == end) stringResource(R.string.page_window_instant, at(start))
+                        else stringResource(R.string.page_window, at(start), at(end)),
+                    )
+                }
+                launch.targetTimePrecision?.let { Muted(precisionWords(it)) }
+            }
+        }
+    }
+}
+
+/** How good the Target time is, in plain words; a name we do not know is shown as given. */
+@Composable
+private fun precisionWords(precision: String): String = when (precision.trim().lowercase()) {
+    "second" -> stringResource(R.string.precision_second)
+    "minute" -> stringResource(R.string.precision_minute)
+    "hour" -> stringResource(R.string.precision_hour)
+    else -> stringResource(R.string.page_precision, precision)
 }
 
 @Composable
-private fun ReferenceRow(reference: ApiReference, why: (@Composable () -> Unit)?) {
-    val label = referenceLabel(reference)
+private fun Muted(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun Fact(label: String, content: @Composable () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
+        }
+    }
+}
+
+/** A card of rows with a line between each. */
+@Composable
+private fun <T> CardGroup(items: List<T>, row: @Composable (T) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column {
+            items.forEachIndexed { i, item ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                row(item)
+            }
+        }
+    }
+}
+
+/** A Stream or Reference: tap the row to open it, or its info button to see where it came from. */
+@Composable
+private fun LinkRow(mark: String, title: String, under: String, live: Boolean, url: String, why: (@Composable () -> Unit)?) {
     val uris = LocalUriHandler.current
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) {
-            LinkText(label) { uris.openWebPage(reference.url) }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { uris.openWebPage(url) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(36.dp)) {
+            // Decoration: the title and the line under it say what this is.
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.clearAndSetSemantics {}) { Text(mark, fontWeight = FontWeight.Bold) }
+        }
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (under.isNotEmpty()) Muted(under)
+            if (live) Text(stringResource(R.string.stream_live), style = MaterialTheme.typography.labelLarge, color = Flame)
         }
         why?.invoke()
     }
 }
+
+@Composable
+private fun MapLink(reference: ApiReference, why: (@Composable () -> Unit)?) {
+    val uris = LocalUriHandler.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.weight(1f)) {
+            LinkText(stringResource(R.string.open_map)) { uris.openWebPage(reference.url) }
+        }
+        why?.invoke()
+    }
+}
+
+@Composable
+private fun referenceType(reference: ApiReference): String = stringResource(
+    when (reference.kind) {
+        "official" -> R.string.reference_official
+        "wikipedia" -> R.string.reference_wikipedia
+        "map" -> R.string.reference_map
+        else -> R.string.reference_page
+    },
+)
+
+/** What the page is about and its type: "Falcon 9 · Wikipedia". */
+@Composable
+private fun referenceLabel(reference: ApiReference): String =
+    listOfNotNull(reference.aboutName, referenceType(reference)).joinToString(" · ")
 
 /**
  * A tappable line in the link colour. It has no side padding, unlike a text button, so it lines up
  * with the text above and below; the vertical padding keeps it big enough to tap.
  */
 @Composable
-private fun LinkText(text: String, underline: Boolean = false, onClick: () -> Unit) {
+private fun LinkText(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyLarge,
-        textDecoration = if (underline) TextDecoration.Underline else null,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
     )
 }
 
 /** Opens a web page outside the app. Anything that is not a web address is ignored. */
-private fun UriHandler.openWebPage(url: String) {
+internal fun UriHandler.openWebPage(url: String) {
     if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return
     try {
         openUri(url)
@@ -340,37 +534,4 @@ private fun dateOf(other: LaunchDetail, display: TimeDisplay): String {
         launch.timeTbd -> stringResource(R.string.timing_time_tbd, display.utcDate(target))
         else -> display.dateTime(target)
     }
-}
-
-/** The Target time with its precision as given, and the window where the hour is known. */
-@Composable
-private fun Timing(detail: LaunchDetail, display: TimeDisplay) {
-    val launch = detail.launch
-    val target = launch.targetTime
-    when {
-        launch.dateTbd || target == null -> Text(stringResource(R.string.page_date_tbd))
-        launch.timeTbd -> TimingText(RowTiming.TimeTbd(target), display)
-        else -> {
-            Text(stringResource(R.string.page_target_time, display.dateTime(target)))
-            launch.targetTimePrecision?.let { Text(stringResource(R.string.page_precision, it)) }
-            val start = detail.windowStart
-            val end = launch.windowEnd
-            if (start != null && end != null) {
-                Text(
-                    if (start == end) stringResource(R.string.page_window_instant, display.dateTime(start))
-                    else stringResource(R.string.page_window, display.dateTime(start), display.dateTime(end)),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-    )
 }

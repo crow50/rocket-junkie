@@ -56,7 +56,20 @@ object LaunchListJson {
             padName = pad?.let { text(it, "name") },
             state = state,
             overdue = overdue,
+            watchUrl = watchUrl(o),
         )
+    }
+
+    /** The first Stream, in the API's ranking, that may be shown: not hidden, not Unverified. */
+    private fun watchUrl(o: JSONObject): String? {
+        val streams = o.optJSONArray("streams") ?: return null
+        for (i in 0 until streams.length()) {
+            val stream = streams.optJSONObject(i) ?: continue
+            val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
+            if (stream.optBoolean("hidden") || (provenance != "Asserted" && provenance != "Derived")) continue
+            return text(stream, "url") ?: continue
+        }
+        return null
     }
 
     /** (dateTbd, timeTbd): the API's flags, or, if absent, derived from the precision as given. */
