@@ -43,6 +43,16 @@ class Words(locale: Locale, private val zone: ZoneId) {
     private val display = TimeDisplay(locale, zone)
 
     fun day(t: Instant): String = day.format(t)
+
+    /** "10:15 PM", or the coarse date, for a row that already shows the day. */
+    fun whenShort(l: ApiLaunch): String {
+        val t = l.targetTime
+        return when {
+            l.dateTbd || t == null -> display.dateTbdLabel(l.targetTimePrecision, t) ?: "Date TBD"
+            l.timeTbd -> "Time TBD"
+            else -> clock.format(t)
+        }
+    }
     fun clock(t: Instant): String = clock.format(t)
 
     /** "Tue, Dec 15 · 10:15 PM EST", or the coarse date. */

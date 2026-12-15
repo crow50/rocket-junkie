@@ -128,7 +128,7 @@ fun WhyA(w: Why, now: Instant, openSource: (() -> Unit)?) {
             Text("Listed by ${source(pr)}", style = MaterialTheme.typography.titleMedium)
             Text("It's their ${w.what}.")
         }
-        Text("Checked ${checked(pr, now)}", style = MaterialTheme.typography.bodySmall)
+        Text("Added ${checked(pr, now)}", style = MaterialTheme.typography.bodySmall)
         openSource?.let { Button(onClick = it) { Text("See their record ›") } }
     }
 }

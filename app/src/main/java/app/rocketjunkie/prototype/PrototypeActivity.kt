@@ -47,7 +47,7 @@ import app.rocketjunkie.launchlist.rememberMoment
 import app.rocketjunkie.launchpage.LaunchPageController
 import app.rocketjunkie.launchpage.LaunchPageState
 
-private val VARIANTS = listOf("A · Cards", "B · Schedule", "C · Spotlight")
+private val VARIANTS = listOf("D · Watch", "E · Flight plan", "A · Cards")
 private val THEMES = listOf("Auto", "Light", "Dark")
 
 class PrototypeActivity : ComponentActivity() {
@@ -83,7 +83,12 @@ class PrototypeActivity : ComponentActivity() {
                 }
                 onDispose {}
             }
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+            val colours = if (variant == 2) {
+                if (dark) darkColorScheme() else lightColorScheme()
+            } else {
+                if (dark) NightColours else DayColours
+            }
+            MaterialTheme(colorScheme = colours) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.safeDrawingPadding().fillMaxSize()) {
                         Prototype(viewModel, variant)
@@ -119,10 +124,14 @@ class PrototypeActivity : ComponentActivity() {
         }
         val id = openId
         if (id == null) {
+            val environment = remember { (application as RocketJunkieApp).launchPageEnvironment() }
+            val items = remember(rows) { itemsFrom(rows, environment.listCache.load()?.body, moment.wall) }
+            val age = loaded.freshness.age(moment.elapsedMillis, moment.wall)
+                ?.let { "updated ${it.toMinutes()} min ago" } ?: "waiting for data"
             when (variant) {
-                0 -> ListA(rows, words) { openId = it }
-                1 -> ListB(rows, words) { openId = it }
-                else -> ListC(rows, words) { openId = it }
+                0 -> ListD(items, words, age) { openId = it }
+                1 -> ListE(items, words, age, moment.wall) { openId = it }
+                else -> ListA(rows, words) { openId = it }
             }
             return
         }
@@ -144,23 +153,23 @@ class PrototypeActivity : ComponentActivity() {
         val timing = LaunchTiming.timing(page.detail.launch, moment.wall)
         val data = PageData(page.detail, timing, words, moment.wall, onBack = { openId = null }, onWhy = { why = it })
         when (variant) {
-            0 -> PageA(data)
-            1 -> PageB(data)
-            else -> PageC(data)
+            0 -> PageD(data)
+            1 -> PageE(data)
+            else -> PageA(data)
         }
         why?.let { open ->
             val uris = LocalUriHandler.current
             val openSource = open.provenance.sourceUrl?.let { url -> { uris.openUri(url) } }
             ModalBottomSheet(onDismissRequest = { why = null }, sheetState = rememberModalBottomSheetState(true)) {
-                when (variant) {
-                    0 -> WhyA(open, moment.wall, openSource)
-                    1 -> WhyB(open, moment.wall, openSource)
-                    else -> WhyC(open, moment.wall, openSource)
-                }
+                WhyA(open, moment.wall, openSource)
             }
         }
     }
 }
+
+/** Each row with its detail, read from the list's saved body. */
+fun itemsFrom(rows: List<app.rocketjunkie.launchlist.LaunchRow>, body: String?, now: java.time.Instant): List<Item> =
+    rows.map { row -> Item(row, body?.let { app.rocketjunkie.launchpage.LaunchDetailJson.fromList(it, row.launch.id, now) }) }
 
 @Composable
 private fun Switcher(

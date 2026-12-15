@@ -97,3 +97,11 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
+
+// PROTOTYPE (issue #53), throwaway: put the mock-up screenshots where CI already uploads from.
+tasks.withType<Test>().configureEach {
+    doLast {
+        val screens = layout.buildDirectory.dir("prototype-screens").get().asFile
+        if (screens.isDirectory) screens.copyRecursively(layout.buildDirectory.dir("reports/tests/$name/prototype-screens").get().asFile, overwrite = true)
+    }
+}
