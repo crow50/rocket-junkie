@@ -6,19 +6,17 @@ package app.rocketjunkie.watch
  * YouTube asks every embedded player to identify its app through the `Referer` header, in the form
  * `https://<app id>`; without it the player fails with error 153. Loading this page with that address as
  * its base URL (`loadDataWithBaseURL`) is how the WebView sends it. Nothing else is added to the player:
- * no overlay, no change to its controls, and no autoplay until [html] is asked for one.
+ * no overlay, no change to its controls. It starts playing at once, so the caller shows it only after the user has chosen to watch.
  */
 object PlayerPage {
     /** The name the page calls to tell the app a video could not be played. */
     const val BRIDGE = "RocketJunkiePlayer"
 
-    private val videoId = Regex("[A-Za-z0-9_-]{11}")
-
     /** The address the page is loaded as, which is what YouTube sees as the Referer. */
     fun baseUrl(appId: String) = "https://$appId"
 
     fun html(videoId: String, appId: String): String {
-        require(this.videoId.matches(videoId)) { "Not a YouTube video id" }
+        require(StreamPlayback.isVideoId(videoId)) { "Not a YouTube video id" }
         return """
             <!DOCTYPE html>
             <html><head>

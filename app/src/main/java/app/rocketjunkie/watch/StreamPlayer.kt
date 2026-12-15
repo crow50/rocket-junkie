@@ -63,7 +63,7 @@ object WebViewStreamPlayer : StreamPlayer {
                 settings.allowContentAccess = false
                 settings.setSupportMultipleWindows(false)
                 setBackgroundColor(android.graphics.Color.BLACK)
-                // Only the player's own page may call this, and all it can do is report an error code.
+                // Every frame of the page can reach this, including YouTube's; all it can do is report an error code.
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface

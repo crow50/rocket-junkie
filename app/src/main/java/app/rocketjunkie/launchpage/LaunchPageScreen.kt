@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -140,17 +141,19 @@ private fun LoadedPage(
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
     val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
     // The Stream the user chose; until they choose, the best one. Pinned once playing, so a refresh that
-    // re-ranks the Streams never changes the video under them.
+    // re-ranks the Streams never changes the video under them. If a pinned Stream is withdrawn, the
+    // panel goes back to inviting a tap on the best one rather than starting another video.
     var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
     var playing by rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
     val embedded = selected?.playback as? Playback.Embedded
+    val watching = playing && embedded != null && selected?.stream?.id == pickedId
     val uris = LocalUriHandler.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    PictureInPictureWhen(enabled = playing && failure == null && embedded?.pictureInPicture == true)
+    PictureInPictureWhen(enabled = watching && failure == null && embedded?.pictureInPicture == true)
     /** Watching starts at the top of the page, where the player is fully in view. */
     fun watch(entry: PickerEntry) {
         when (val playback = entry.playback) {
@@ -163,11 +166,12 @@ private fun LoadedPage(
             is Playback.OpenLink -> uris.openWebPage(playback.url)
         }
     }
+    val side = if (inPip) 0.dp else 16.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scroll)
-            .padding(start = if (inPip) 0.dp else 16.dp, end = if (inPip) 0.dp else 16.dp, bottom = if (inPip) 0.dp else 24.dp),
+            .padding(start = side, end = side, bottom = if (inPip) 0.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!inPip) {
@@ -187,8 +191,8 @@ private fun LoadedPage(
             launch = launch,
             entry = selected,
             mode = when {
-                !playing || embedded == null -> WatchMode.Idle
-                failure != null -> WatchMode.Failed(failure)
+                !watching || embedded == null -> WatchMode.Idle
+                failure != null -> WatchMode.Failed(failure, embedded.videoId)
                 else -> WatchMode.Playing(embedded.videoId)
             },
             inPip = inPip,
@@ -338,7 +342,7 @@ private sealed interface WatchMode {
     data class Playing(val videoId: String) : WatchMode
 
     /** The player could not play the video; the way out is to open it in YouTube. */
-    data class Failed(val failure: PlayerFailure) : WatchMode
+    data class Failed(val failure: PlayerFailure, val videoId: String) : WatchMode
 }
 
 /** How a Stream says who it comes from. We never call one official ourselves; LL2's own name is shown as LL2's. */
@@ -366,18 +370,21 @@ private fun WatchPanel(
         // Nothing is drawn over the player, and it is never smaller than YouTube's 200 x 200 minimum:
         // it is the width of the page at 16:9. What goes with it sits beneath.
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LocalStreamPlayer.current.Player(
-                videoId = mode.videoId,
-                onError = onFailure,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            )
+            // Keyed, so choosing another video builds a new player rather than reusing the old one's view.
+            key(mode.videoId) {
+                LocalStreamPlayer.current.Player(
+                    videoId = mode.videoId,
+                    onError = onFailure,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                )
+            }
             if (!inPip) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
                         if (by.isNotEmpty()) Muted(by)
-                        entry.let { labelText(it.label) }?.let { Muted(it) }
+                        labelText(entry.label)?.let { Muted(it) }
                     }
                     why?.invoke()
                 }
@@ -417,7 +424,6 @@ private fun WatchPanel(
             } else {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (mode is WatchMode.Failed) {
-                        val videoId = (entry.playback as Playback.Embedded).videoId
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -434,7 +440,7 @@ private fun WatchPanel(
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center,
                             )
-                            Button(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(videoId)) }) {
+                            Button(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
                                 Text(stringResource(R.string.open_in_youtube))
                             }
                         }

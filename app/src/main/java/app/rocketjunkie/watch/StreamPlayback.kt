@@ -47,7 +47,7 @@ data class PickerEntry(val stream: ApiStream, val label: StreamLabel, val playba
 
 /** The rules for watching a Stream, kept apart from the screen and the WebView so they can be tested. */
 object StreamPlayback {
-    private val videoId = Regex("[A-Za-z0-9_-]{11}")
+    private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
     private val youTubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com")
 
     fun of(stream: ApiStream): Playback {
@@ -64,6 +64,8 @@ object StreamPlayback {
         }
         PickerEntry(stream, label, of(stream))
     }
+
+    fun isVideoId(text: String) = videoIdPattern.matches(text)
 
     fun failure(code: Int): PlayerFailure = when (code) {
         101, 150, 153 -> PlayerFailure.NOT_EMBEDDABLE
@@ -91,7 +93,7 @@ object StreamPlayback {
             segments.size == 2 && (segments[0] == "live" || segments[0] == "embed") -> segments[1]
             else -> null
         }
-        return candidate?.takeIf { videoId.matches(it) }
+        return candidate?.takeIf { isVideoId(it) }
     }
 
     private fun queryValue(query: String?, name: String): String? =
