@@ -386,12 +386,17 @@ private fun WatchPanel(
         // Nothing is drawn over the player, and it is never smaller than YouTube's 200 x 200 minimum:
         // it is the width of the page at 16:9. What goes with it sits beneath.
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LocalStreamPlayer.current.Player(
-                videoId = mode.videoId,
-                onError = onFailure,
-                onStatus = onStatus,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            )
+            // The panel's own sky shows until the player is ready, so the change is not a flash of black. It is
+            // behind the player and covered by it: nothing is ever drawn in front of the player.
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                Sky(launch.id.hashCode(), Modifier.matchParentSize())
+                LocalStreamPlayer.current.Player(
+                    videoId = mode.videoId,
+                    onError = onFailure,
+                    onStatus = onStatus,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             PlayerStatus(status)
             if (!inPip) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -14,7 +14,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -188,9 +187,9 @@ object WebViewStreamPlayer : StreamPlayer {
         }
         // Destroyed only once it is off the screen: destroying a WebView that is still attached is an error.
         // Until the player is ready the WebView draws nothing: its first frame can be a black page-sized
-        // rectangle before it has been laid out. The black behind it is ours, the shape of the player.
+        // rectangle before it has been laid out. Whatever the caller put behind the player shows meanwhile.
         SideEffect { webView.alpha = if (ready) 1f else 0f }
-        AndroidView(factory = { webView }, modifier = modifier.background(androidx.compose.ui.graphics.Color.Black), onRelease = { it.destroy() })
+        AndroidView(factory = { webView }, modifier = modifier, onRelease = { it.destroy() })
         fullScreen?.let { (view, callback) ->
             Dialog(
                 onDismissRequest = {
