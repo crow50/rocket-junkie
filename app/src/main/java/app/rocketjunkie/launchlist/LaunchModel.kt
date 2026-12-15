@@ -73,6 +73,8 @@ data class ApiLaunch(
     val state: LaunchState,
     /** The API's `overdue` flag, or, until it is served, our own reading of the same rule. */
     val overdue: Boolean,
+    /** The best Stream to watch, if any may be shown. */
+    val watchUrl: String? = null,
 )
 
 /** `GET /launches`: the Launches plus how fresh they are. */

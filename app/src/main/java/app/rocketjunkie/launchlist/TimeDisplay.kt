@@ -23,6 +23,18 @@ class TimeDisplay(private val locale: Locale, private val zone: ZoneId) {
     /** An hour-or-better target time in the phone's zone, with the zone's short name. */
     fun dateTime(t: Instant): String = "${dateTimeFormat.format(t)} ${zoneName.format(t)}"
 
+    private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
+
+    /** Just the time of an hour-or-better target, where the date is already on screen. */
+    fun timeOfDay(t: Instant): String = "${timeFormat.format(t)} ${zoneName.format(t)}"
+
+    /** Month and day for a date tile. A coarse date is its UTC calendar date, as everywhere. */
+    fun tile(t: Instant, coarse: Boolean): Pair<String, String> {
+        val on = if (coarse) ZoneOffset.UTC else zone
+        return DateTimeFormatter.ofPattern("MMM", locale).withZone(on).format(t).uppercase(locale) to
+            DateTimeFormatter.ofPattern("d", locale).withZone(on).format(t)
+    }
+
     /** A Day-precision (or coarser) date: the UTC calendar date as given. */
     fun utcDate(t: Instant): String = dateFormat.format(t)
 

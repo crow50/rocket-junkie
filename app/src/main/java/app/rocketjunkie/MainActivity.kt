@@ -24,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
+import app.rocketjunkie.theme.ThemeChoice
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -70,7 +71,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val id = openPages.lastOrNull()
                         if (id == null) {
-                            LaunchListRoute(viewModel, onOpen = ::open)
+                            LaunchListRoute(viewModel, onOpen = ::open, theme = ThemeChoice.SYSTEM, onTheme = {})
                         } else {
                             BackHandler(onBack = ::back)
                             // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.

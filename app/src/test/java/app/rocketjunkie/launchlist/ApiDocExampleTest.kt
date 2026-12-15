@@ -40,6 +40,7 @@ class ApiDocExampleTest {
                     dateTbd = false, timeTbd = false, windowEnd = Instant.parse("2026-12-12T07:45:00Z"),
                     rocket = "Falcon 9 Block 5", padName = "Space Launch Complex 40",
                     state = LaunchState.GO, overdue = false,
+                    watchUrl = "https://www.youtube.com/watch?v=exampleVid1",
                 ),
                 ApiLaunch(
                     id = "2", name = "Electron | Synthetic Payload A", status = "To Be Determined",

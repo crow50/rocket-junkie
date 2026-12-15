@@ -265,7 +265,7 @@ private fun LinkText(text: String, underline: Boolean = false, onClick: () -> Un
 }
 
 /** Opens a web page outside the app. Anything that is not a web address is ignored. */
-private fun UriHandler.openWebPage(url: String) {
+internal fun UriHandler.openWebPage(url: String) {
     if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return
     try {
         openUri(url)

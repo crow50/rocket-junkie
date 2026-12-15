@@ -90,4 +90,14 @@
     <string name="scrub_previous_subject">Previous try scrubbed</string>
     <string name="section_timing">Timing</string>
     <string name="section_where_what">Where and what</string>
+
+    <!-- Watching, and the theme (issue #53) -->
+    <string name="watch">Watch</string>
+    <string name="stream_none">No stream listed yet</string>
+    <string name="stream_listed">▶ Stream</string>
+    <string name="tile_tbd">TBD</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Match system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>
