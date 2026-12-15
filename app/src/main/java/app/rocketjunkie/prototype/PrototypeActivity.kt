@@ -88,7 +88,7 @@ class PrototypeActivity : ComponentActivity() {
             } else {
                 if (dark) NightColours else DayColours
             }
-            MaterialTheme(colorScheme = colours) {
+            MaterialTheme(colorScheme = colours, typography = if (variant == 2) androidx.compose.material3.Typography() else TightType) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.safeDrawingPadding().fillMaxSize()) {
                         Prototype(viewModel, variant)
@@ -127,7 +127,7 @@ class PrototypeActivity : ComponentActivity() {
             val environment = remember { (application as RocketJunkieApp).launchPageEnvironment() }
             val items = remember(rows) { itemsFrom(rows, environment.listCache.load()?.body, moment.wall) }
             val age = loaded.freshness.age(moment.elapsedMillis, moment.wall)
-                ?.let { "updated ${it.toMinutes()} min ago" } ?: "waiting for data"
+                ?.let { "Updated ${it.toMinutes()} min ago" } ?: "Waiting for data"
             when (variant) {
                 0 -> ListD(items, words, age) { openId = it }
                 1 -> ListE(items, words, age, moment.wall) { openId = it }

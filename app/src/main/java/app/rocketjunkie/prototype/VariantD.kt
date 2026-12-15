@@ -95,7 +95,10 @@ private fun Hero(item: Item, words: Words, onOpen: (String) -> Unit) {
                 }
             } else {
                 Surface(color = Color.White.copy(alpha = 0.10f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text("No stream listed yet", color = SkyDim, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("No stream listed yet", color = SkyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(noStreamText(l), color = SkyDim, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -188,7 +191,7 @@ private fun LinkRowD(mark: String, title: String, under: String, url: String, wh
             Box(contentAlignment = Alignment.Center) { Text(mark, fontWeight = FontWeight.Bold) }
         }
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(under, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Info(why, onWhy)
@@ -205,9 +208,9 @@ fun PageD(p: PageData) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TextButton(onClick = p.onBack, contentPadding = PaddingValues(0.dp)) { Text("‹ Launches") }
-        WatchPanel(p)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(l.status ?: "Unknown", statusColour(l.state)) }
         Text(l.name, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(l.status ?: "Unknown", statusColour(l.state)) }
+        WatchPanel(p)
         BigCountdown(p.timing, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant)
         Text(p.words.whenIs(l), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text(
@@ -225,10 +228,7 @@ fun PageD(p: PageData) {
 
         SectionLabel("The mission")
         Fact(d.mission ?: "Mission", d.missionDescription ?: "No description yet.", Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Fact("Rocket", l.rocket ?: "Unknown", Modifier.weight(1f))
-            Fact("Flown by", d.agency ?: "Unknown", Modifier.weight(1f))
-        }
+        Fact("Rocket", listOfNotNull(l.rocket, d.agency?.let { "Flown by $it" }).joinToString("\n").ifEmpty { "Unknown" }, Modifier.fillMaxWidth())
         val map = d.references.firstOrNull { it.about == "pad" && it.kind == "map" }
         Fact("Lifts off from", l.padName ?: "Unknown", Modifier.fillMaxWidth(), action = map?.let {
             {

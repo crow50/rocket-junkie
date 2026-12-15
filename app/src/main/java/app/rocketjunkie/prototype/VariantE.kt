@@ -98,7 +98,7 @@ fun ListE(items: List<Item>, words: Words, age: String, now: java.time.Instant, 
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val timed = t != null && !l.dateTbd && !l.timeTbd
-                                    Text(if (timed) words.clock(t!!) else "Time TBD", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
+                                    Text(if (timed) words.clock(t!!) else "Time TBD", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                                     roughly(item.row.timing)?.let { Text(it, fontSize = 13.sp, color = Flame, fontWeight = FontWeight.Bold) }
                                 }
                                 Text(l.name, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -176,16 +176,26 @@ fun PageE(p: PageData) {
             }
         }
 
-        SectionLabel("When to tune in")
-        Stop(if (stream != null) Flame else MaterialTheme.colorScheme.onSurfaceVariant, first = true) {
-            Column {
-                Text(if (stream != null) stream.title ?: "Stream listed" else "No stream listed yet", fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (stream != null) listOfNotNull(stream.publisher, stream.language).joinToString(" · ") else noStreamText(l),
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (stream != null) Info(why(stream), p.onWhy)
+        if (stream != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stream.title ?: "Stream", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    Text(listOfNotNull(stream.publisher, stream.language).joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Info(why(stream), p.onWhy)
             }
+        } else {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("No stream listed yet", fontWeight = FontWeight.SemiBold)
+                    Text(noStreamText(l), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        SectionLabel("When to tune in")
+        if (p.timing is RowTiming.Countdown) {
+            Stop(MaterialTheme.colorScheme.onSurfaceVariant, first = true) { Text("Now") }
         }
         if (timed && d.windowStart != null && d.windowStart != l.targetTime) {
             Stop(MaterialTheme.colorScheme.onSurfaceVariant) { Text("${p.words.clock(d.windowStart!!)}  Window opens") }
@@ -204,7 +214,7 @@ fun PageE(p: PageData) {
             SectionLabel("Other streams")
             streams.drop(1).forEach { SourceLink(it.title ?: "Stream", it.url, why(it), p.onWhy) }
         }
-        SectionLabel(d.mission ?: "Mission")
+        SectionLabel("Mission · ${d.mission ?: l.name}")
         Text(d.missionDescription ?: "No description yet.", fontSize = 15.sp, lineHeight = 22.sp)
 
         SectionLabel("Pad")

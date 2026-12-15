@@ -54,7 +54,7 @@ class PrototypeScreensTest {
 
     private fun start() = rule.setContent {
         val (dark, content) = screen
-        MaterialTheme(colorScheme = if (dark) NightColours else DayColours) {
+        MaterialTheme(colorScheme = if (dark) NightColours else DayColours, typography = TightType) {
             Surface(Modifier.fillMaxSize()) { content() }
         }
     }
@@ -74,6 +74,13 @@ class PrototypeScreensTest {
     private fun page(detail: LaunchDetail) =
         PageData(detail, LaunchTiming.timing(detail.launch, now), words(), now, onBack = {}, onWhy = {})
 
+    /** The list reading leaves the mission summary out; the real page gets it from the detail. */
+    private fun described(d: LaunchDetail): LaunchDetail {
+        val all = org.json.JSONObject(body).getJSONArray("launches")
+        val o = (0 until all.length()).map { all.getJSONObject(it) }.first { it.getString("id") == d.launch.id }
+        return d.copy(missionDescription = o.optString("missionDescription").ifEmpty { null })
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")
     fun lists() {
@@ -88,8 +95,8 @@ class PrototypeScreensTest {
     @Config(qualifiers = "w411dp-h1700dp-xhdpi")
     fun pages() {
         start()
-        val upcoming = items.first { it.row.group == app.rocketjunkie.launchlist.LaunchGroup.NEXT_UP }.detail!!
-        val flown = items.firstOrNull { it.streams.isNotEmpty() }?.detail
+        val upcoming = described(items.first { it.row.group == app.rocketjunkie.launchlist.LaunchGroup.NEXT_UP }.detail!!)
+        val flown = items.firstOrNull { it.streams.isNotEmpty() }?.detail?.let(::described)
         // No upcoming launch has a Stream yet, so give one a made-up Stream to see that state.
         val withStream = upcoming.copy(
             streams = listOf(

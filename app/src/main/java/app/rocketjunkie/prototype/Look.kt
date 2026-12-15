@@ -45,7 +45,7 @@ val NightColours: ColorScheme = darkColorScheme(
     secondaryContainer = Color(0xFF2A3352), onSecondaryContainer = Color(0xFFDCE2F9),
     background = Color(0xFF090D1A), onBackground = Color(0xFFEAF0FF),
     surface = Color(0xFF090D1A), onSurface = Color(0xFFEAF0FF),
-    surfaceVariant = Color(0xFF151C31), onSurfaceVariant = Color(0xFFAFBBDD),
+    surfaceVariant = Color(0xFF1D2540), onSurfaceVariant = Color(0xFFAFBBDD),
     surfaceContainerLow = Color(0xFF121829), surfaceContainer = Color(0xFF151C31), surfaceContainerHigh = Color(0xFF1B2339),
     outlineVariant = Color(0xFF2A3352),
 )
@@ -56,9 +56,14 @@ val DayColours: ColorScheme = lightColorScheme(
     secondaryContainer = Color(0xFFE5E9F6), onSecondaryContainer = Color(0xFF1A2240),
     background = Color(0xFFF3F5FA), onBackground = Color(0xFF111729),
     surface = Color(0xFFF3F5FA), onSurface = Color(0xFF111729),
-    surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF505A78),
+    surfaceVariant = Color(0xFFE9ECF5), onSurfaceVariant = Color(0xFF505A78),
     surfaceContainerLow = Color(0xFFFFFFFF), surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFFFFFFF),
     outlineVariant = Color(0xFFDDE2F0),
+)
+
+/** Natural line heights: the default body style's 24 sp spreads small text apart. */
+val TightType = androidx.compose.material3.Typography(
+    bodyLarge = androidx.compose.ui.text.TextStyle(fontSize = 16.sp),
 )
 
 /** A night sky with a climbing trajectory: our own art, no imagery to license. */
@@ -75,23 +80,26 @@ fun Sky(seed: Int, modifier: Modifier, trajectory: Boolean = true) {
 
 private fun DrawScope.stars(seed: Int) {
     val r = Random(seed)
-    repeat(70) {
+    repeat(60) {
+        val x = r.nextFloat()
+        val y = r.nextFloat()
+        val overText = x < 0.7f && y > 0.15f
         drawCircle(
-            Color.White.copy(alpha = 0.15f + r.nextFloat() * 0.55f),
-            radius = (0.5f + r.nextFloat() * 1.3f) * density,
-            center = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height),
+            Color.White.copy(alpha = if (overText) 0.10f else 0.20f + r.nextFloat() * 0.45f),
+            radius = (0.4f + r.nextFloat() * (if (overText) 0.6f else 1.1f)) * density,
+            center = Offset(x * size.width, y * size.height),
         )
     }
 }
 
 private fun DrawScope.trajectory() {
-    val start = Offset(size.width * 0.52f, size.height * 1.05f)
-    val end = Offset(size.width * 0.92f, size.height * 0.16f)
+    val start = Offset(size.width * 0.80f, size.height * 1.05f)
+    val end = Offset(size.width * 0.93f, size.height * 0.10f)
     val path = Path().apply {
         moveTo(start.x, start.y)
-        quadraticTo(size.width * 0.58f, size.height * 0.36f, end.x, end.y)
+        quadraticTo(size.width * 0.82f, size.height * 0.40f, end.x, end.y)
     }
-    drawPath(path, Flame.copy(alpha = 0.55f), style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f))))
+    drawPath(path, Flame.copy(alpha = 0.45f), style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f))))
     drawCircle(Flame.copy(alpha = 0.25f), radius = 11.dp.toPx(), center = end)
     drawCircle(Flame, radius = 4.dp.toPx(), center = end)
 }
@@ -169,7 +177,7 @@ data class Item(val row: LaunchRow, val detail: LaunchDetail?) {
 fun noStreamText(l: app.rocketjunkie.launchlist.ApiLaunch) = when {
     l.state.isOutcome -> "No stream was listed for this launch."
     l.dateTbd || l.timeTbd -> "We look for a stream once the time is known."
-    else -> "We check again about a day and an hour before liftoff."
+    else -> "We check again 24 hours and 1 hour before liftoff."
 }
 
 fun watchWord(l: app.rocketjunkie.launchlist.ApiLaunch) = if (l.state.isOutcome) "Watch replay" else "Watch"
