@@ -75,6 +75,12 @@ data class ApiLaunch(
     val overdue: Boolean,
     /** The best Stream to watch, if any may be shown. */
     val watchUrl: String? = null,
+    /**
+     * The first Stream, in the API's ranking, that is live now and can be watched in the app: a
+     * `youtube` Stream that is not hidden and is Asserted or Derived. Null when there is none; the
+     * Launch's status plays no part in it.
+     */
+    val liveStreamId: String? = null,
 )
 
 /** `GET /launches`: the Launches plus how fresh they are. */

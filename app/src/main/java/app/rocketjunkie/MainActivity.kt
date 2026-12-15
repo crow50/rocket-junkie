@@ -73,25 +73,37 @@ class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.safeDrawingPadding()) {
                         // Only two kinds of screen, so a saved stack of ids stands in for a navigation library.
                         var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+                        // The Stream a tap on a live item of the list chose: (Launch id, Stream id).
+                        var watchStream by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
                         // A page already open is returned to, so following a scrub chain back and forth
                         // does not pile up copies.
                         fun open(id: String) {
+                            watchStream = null
                             val at = openPages.indexOf(id)
                             openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
+                        }
+                        fun watch(id: String, streamId: String) {
+                            open(id)
+                            watchStream = id to streamId
                         }
                         fun back() {
                             openPages = ArrayList(openPages.dropLast(1))
                         }
                         val id = openPages.lastOrNull()
                         if (id == null) {
-                            LaunchListRoute(viewModel, onOpen = ::open, theme = theme, onTheme = {
+                            LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, theme = theme, onTheme = {
                                 theme = it
                                 themes.save(it)
                             })
                         } else {
                             BackHandler(onBack = ::back)
                             // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
-                            key(id) { LaunchPageRoute(pages, id, onBack = ::back, onOpenLaunch = ::open) }
+                            key(id) {
+                                LaunchPageRoute(
+                                    pages, id, onBack = ::back, onOpenLaunch = ::open,
+                                    watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                )
+                            }
                         }
                     }
                 }

@@ -57,6 +57,7 @@ object LaunchListJson {
             state = state,
             overdue = overdue,
             watchUrl = watchUrl(o),
+            liveStreamId = liveStreamId(o),
         )
     }
 
@@ -68,6 +69,19 @@ object LaunchListJson {
             val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
             if (stream.optBoolean("hidden") || (provenance != "Asserted" && provenance != "Derived")) continue
             return text(stream, "url") ?: continue
+        }
+        return null
+    }
+
+    /** The id of the first Stream, in the API's ranking, that is live and may be watched in the app. */
+    private fun liveStreamId(o: JSONObject): String? {
+        val streams = o.optJSONArray("streams") ?: return null
+        for (i in 0 until streams.length()) {
+            val stream = streams.optJSONObject(i) ?: continue
+            val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
+            if (stream.optBoolean("hidden") || (provenance != "Asserted" && provenance != "Derived")) continue
+            if (text(stream, "playbackKind") != "youtube" || !stream.optBoolean("live")) continue
+            return text(stream, "id") ?: continue
         }
         return null
     }

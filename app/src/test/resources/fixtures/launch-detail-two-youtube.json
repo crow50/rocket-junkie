@@ -1,0 +1,184 @@
+{
+  "_synthetic": "Built by hand from docs/api.md, not captured from the backend or Launch Library 2. Streams 1 and 3 are YouTube videos here, so either can be played.",
+  "dataAsOf": "2026-12-14T11:55:00.000Z",
+  "launch": {
+    "id": "1",
+    "name": "Hour precision, Go",
+    "status": "Go for Launch",
+    "statusAbbrev": "Go",
+    "targetTime": "2026-12-14T15:00:00Z",
+    "targetTimePrecision": "Hour",
+    "dateTbd": false,
+    "timeTbd": false,
+    "windowStart": "2026-12-14T15:00:00Z",
+    "windowEnd": "2026-12-14T17:00:00Z",
+    "rocket": "Falcon 9 Block 5",
+    "agency": "Synthetic Agency",
+    "mission": "Synthetic Mission One",
+    "missionDescription": "A synthetic batch of test satellites.",
+    "pad": {
+      "name": "Space Launch Complex 40",
+      "latitude": 28.56194122,
+      "longitude": -80.57735736
+    },
+    "streams": [
+      {
+        "id": "1",
+        "url": "https://www.youtube.com/watch?v=AAAAAAAAAAA",
+        "title": "Agency webcast",
+        "publisher": "Synthetic Agency TV",
+        "ll2Type": null,
+        "language": "English",
+        "playbackKind": "youtube",
+        "hidden": false,
+        "hiddenReason": null,
+        "live": true,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-lookup",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+        }
+      },
+      {
+        "id": "2",
+        "url": "https://example.test/stream2",
+        "title": "Post on X",
+        "publisher": "Synthetic Agency",
+        "ll2Type": null,
+        "language": null,
+        "playbackKind": "open_link",
+        "hidden": true,
+        "hiddenReason": "Links to X are hidden",
+        "live": false,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-lookup",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+        }
+      },
+      {
+        "id": "3",
+        "url": "https://www.youtube.com/watch?v=BBBBBBBBBBB",
+        "title": "Fan stream",
+        "publisher": "Synthetic Spaceflight",
+        "ll2Type": null,
+        "language": "German",
+        "playbackKind": "youtube",
+        "hidden": false,
+        "hiddenReason": null,
+        "live": false,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Derived",
+          "agent": {
+            "kind": "rule",
+            "name": "stream-match",
+            "version": "1"
+          },
+          "method": "channel+window+mission",
+          "retrievedAt": "2026-12-14T11:30:00.000Z",
+          "sourceUrl": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "id": "1",
+        "url": "https://en.wikipedia.org/wiki/Falcon_9",
+        "title": null,
+        "kind": "wikipedia",
+        "about": "rocket",
+        "aboutName": "Falcon 9",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "rocket.configuration.wiki_url"
+          ]
+        }
+      },
+      {
+        "id": "2",
+        "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+        "title": null,
+        "kind": "map",
+        "about": "pad",
+        "aboutName": "Space Launch Complex 40",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "pad.map_url"
+          ]
+        }
+      },
+      {
+        "id": "3",
+        "url": "https://agency.example/",
+        "title": null,
+        "kind": "official",
+        "about": "agency",
+        "aboutName": "Synthetic Agency",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "launch_service_provider.info_url"
+          ]
+        }
+      }
+    ],
+    "scrub": null,
+    "previousLaunchId": null,
+    "nextLaunchId": null,
+    "provenance": {
+      "class": "Asserted",
+      "agent": {
+        "kind": "source",
+        "name": "Launch Library 2",
+        "version": null
+      },
+      "method": "ll2-sweep",
+      "retrievedAt": "2026-12-14T10:00:00.000Z",
+      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+    }
+  }
+}

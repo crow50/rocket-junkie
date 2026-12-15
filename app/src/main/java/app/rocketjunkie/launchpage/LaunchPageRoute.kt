@@ -37,7 +37,14 @@ class LaunchPageEnvironment(
 
 /** The page of the Launch with [id]. It needs nothing else, so anything can link to it. */
 @Composable
-fun LaunchPageRoute(environment: LaunchPageEnvironment, id: String, onBack: () -> Unit, onOpenLaunch: (String) -> Unit) {
+fun LaunchPageRoute(
+    environment: LaunchPageEnvironment,
+    id: String,
+    onBack: () -> Unit,
+    onOpenLaunch: (String) -> Unit,
+    /** A Stream to select and start playing, from a live item on the list; null to just open the page. */
+    watchStreamId: String? = null,
+) {
     val controller = remember(environment, id) {
         LaunchPageController(
             id, environment.source, environment.cache, environment.listCache,
@@ -66,5 +73,6 @@ fun LaunchPageRoute(environment: LaunchPageEnvironment, id: String, onBack: () -
         onBack = onBack,
         onRetry = { scope.launch { controller.refresh() } },
         onOpenLaunch = onOpenLaunch,
+        watchStreamId = watchStreamId,
     )
 }
