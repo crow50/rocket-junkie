@@ -58,7 +58,6 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.theme.ThemeChoice
-import java.time.Duration
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
