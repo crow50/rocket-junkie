@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -388,7 +389,7 @@ private fun WatchPanel(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The panel's own sky shows until the player is ready, so the change is not a flash of black. It is
             // behind the player and covered by it: nothing is ever drawn in front of the player.
-            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
                 Sky(launch.id.hashCode(), Modifier.matchParentSize())
                 LocalStreamPlayer.current.Player(
                     videoId = mode.videoId,

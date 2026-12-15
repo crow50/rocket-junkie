@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.webkit.ConsoleMessage
+import java.io.ByteArrayInputStream
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -26,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.viewinterop.AndroidView
@@ -80,6 +82,8 @@ object WebViewStreamPlayer : StreamPlayer {
                 settings.allowContentAccess = false
                 settings.setSupportMultipleWindows(false)
                 setBackgroundColor(android.graphics.Color.BLACK)
+                // Drawn into a layer of its own size, so its first frames cannot spill over the page around it.
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 // Every frame of the page can reach this, including YouTube's; all it can do is report
                 // that the player is ready or give an error code.
                 addJavascriptInterface(
@@ -124,6 +128,14 @@ object WebViewStreamPlayer : StreamPlayer {
                             main.post { onErrorNow(StreamPlayback.PAGE_ERROR) }
                         }
                     }
+
+                    // The page's made-up address has no favicon to fetch; answer here instead of failing a lookup.
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        if (request.url.path == "/favicon.ico" && request.url.host == context.packageName) {
+                            WebResourceResponse("image/x-icon", null, 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                        } else {
+                            null
+                        }
 
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                         main.post { onErrorNow(StreamPlayback.PAGE_ERROR) }
@@ -189,7 +201,7 @@ object WebViewStreamPlayer : StreamPlayer {
         // Until the player is ready the WebView draws nothing: its first frame can be a black page-sized
         // rectangle before it has been laid out. Whatever the caller put behind the player shows meanwhile.
         SideEffect { webView.alpha = if (ready) 1f else 0f }
-        AndroidView(factory = { webView }, modifier = modifier, onRelease = { it.destroy() })
+        AndroidView(factory = { webView }, modifier = modifier.clipToBounds(), onRelease = { it.destroy() })
         fullScreen?.let { (view, callback) ->
             Dialog(
                 onDismissRequest = {
