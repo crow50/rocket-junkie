@@ -125,7 +125,11 @@ class PrototypeActivity : ComponentActivity() {
         val id = openId
         if (id == null) {
             val environment = remember { (application as RocketJunkieApp).launchPageEnvironment() }
-            val items = remember(rows) { itemsFrom(rows, environment.listCache.load()?.body, moment.wall) }
+            // Read once per list, not on every tick of the countdown.
+            val details = remember(loaded.launches) {
+                itemsFrom(rows, environment.listCache.load()?.body, moment.wall).associate { it.launch.id to it.detail }
+            }
+            val items = rows.map { Item(it, details[it.launch.id]) }
             val age = loaded.freshness.age(moment.elapsedMillis, moment.wall)
                 ?.let { "Updated ${it.toMinutes()} min ago" } ?: "Waiting for data"
             when (variant) {
