@@ -15,6 +15,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,6 +53,9 @@ fun interface StreamPlayer {
 val LocalStreamPlayer = staticCompositionLocalOf<StreamPlayer> { WebViewStreamPlayer }
 
 private const val TAG = "StreamPlayer"
+
+/** How long after the player reports ready that it is shown, to give YouTube time to paint its first image. */
+private const val REVEAL_AFTER_READY_MILLIS = 700L
 
 /** How long the player's page has to report that YouTube's player is ready. */
 private const val READY_WITHIN_MILLIS = 15_000L
@@ -200,7 +205,16 @@ object WebViewStreamPlayer : StreamPlayer {
         // Destroyed only once it is off the screen: destroying a WebView that is still attached is an error.
         // Until the player is ready the WebView draws nothing: its first frame can be a black page-sized
         // rectangle before it has been laid out. Whatever the caller put behind the player shows meanwhile.
-        SideEffect { webView.alpha = if (ready) 1f else 0f }
+        // "Ready" comes before YouTube has painted its first image, so the reveal waits a moment and fades in.
+        var revealed by remember { mutableStateOf(false) }
+        LaunchedEffect(ready) {
+            if (ready) {
+                delay(REVEAL_AFTER_READY_MILLIS)
+                revealed = true
+            }
+        }
+        val visibility by animateFloatAsState(if (revealed) 1f else 0f, animationSpec = tween(250), label = "player")
+        SideEffect { webView.alpha = visibility }
         AndroidView(factory = { webView }, modifier = modifier.clipToBounds(), onRelease = { it.destroy() })
         fullScreen?.let { (view, callback) ->
             Dialog(
