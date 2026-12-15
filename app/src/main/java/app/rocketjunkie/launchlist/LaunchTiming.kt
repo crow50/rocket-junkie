@@ -78,6 +78,17 @@ object LaunchTiming {
     }
 
     /**
+     * The Launch for the large card at the top of the list, from Next up: one in flight, else the
+     * soonest with a countdown, so an Overdue Launch does not take the place of one still to watch.
+     */
+    fun spotlight(rows: List<LaunchRow>): LaunchRow? {
+        val next = rows.filter { it.group == LaunchGroup.NEXT_UP }
+        return next.firstOrNull { it.launch.state == LaunchState.IN_FLIGHT }
+            ?: next.firstOrNull { it.timing is RowTiming.Countdown }
+            ?: next.firstOrNull()
+    }
+
+    /**
      * Our reading of the API's `overdue` rule, used until the backend serves the flag: the target
      * time and the launch window have both passed (as of [asOf], the server's time), the Launch is
      * not in flight, finished or Scrubbed, and it has a time to be late for.
