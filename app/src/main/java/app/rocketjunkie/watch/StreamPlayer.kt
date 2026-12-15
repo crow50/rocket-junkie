@@ -14,10 +14,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,7 +92,7 @@ object WebViewStreamPlayer : StreamPlayer {
 
                         @JavascriptInterface
                         fun onLog(text: String) {
-                            main.post { onStatusNow(text.take(120)) }
+                            main.post { onStatusNow(text.take(200)) }
                         }
 
                         @JavascriptInterface
@@ -185,7 +187,10 @@ object WebViewStreamPlayer : StreamPlayer {
             onDispose { lifecycle.removeObserver(observer) }
         }
         // Destroyed only once it is off the screen: destroying a WebView that is still attached is an error.
-        AndroidView(factory = { webView }, modifier = modifier, onRelease = { it.destroy() })
+        // Until the player is ready the WebView draws nothing: its first frame can be a black page-sized
+        // rectangle before it has been laid out. The black behind it is ours, the shape of the player.
+        SideEffect { webView.alpha = if (ready) 1f else 0f }
+        AndroidView(factory = { webView }, modifier = modifier.background(androidx.compose.ui.graphics.Color.Black), onRelease = { it.destroy() })
         fullScreen?.let { (view, callback) ->
             Dialog(
                 onDismissRequest = {

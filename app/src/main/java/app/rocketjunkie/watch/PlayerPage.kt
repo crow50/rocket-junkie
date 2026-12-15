@@ -39,13 +39,26 @@ object PlayerPage {
               $BRIDGE.onError(${StreamPlayback.PAGE_ERROR});
             };
             say('page loaded');
+            // For finding out why a video draws nothing: how big the player is and what it knows of the video.
+            function probe() {
+              setTimeout(function () {
+                try {
+                  var f = document.querySelector('iframe');
+                  var r = f ? f.getBoundingClientRect() : null;
+                  var d = player.getVideoData ? player.getVideoData() : {};
+                  say('iframe ' + (r ? Math.round(r.width) + 'x' + Math.round(r.height) : 'none') +
+                    ' page ' + innerWidth + 'x' + innerHeight + ' live=' + d.isLive +
+                    ' state=' + player.getPlayerState() + ' title=' + d.title);
+                } catch (e) { say('probe failed: ' + e); }
+              }, 4000);
+            }
             function onYouTubeIframeAPIReady() {
               say('iframe api ready');
               player = new YT.Player('player', {
                 width: '100%', height: '100%', videoId: wanted,
                 playerVars: { playsinline: 1, autoplay: 1, rel: 0, origin: '${baseUrl(appId)}' },
                 events: {
-                  onReady: function () { say('player ready'); $BRIDGE.onReady(); },
+                  onReady: function () { say('player ready'); $BRIDGE.onReady(); probe(); },
                   onStateChange: function (e) { say('state ' + e.data); },
                   onError: function (e) { $BRIDGE.onError(e.data); }
                 }

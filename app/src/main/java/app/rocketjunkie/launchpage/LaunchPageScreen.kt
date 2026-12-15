@@ -201,11 +201,11 @@ private fun LoadedPage(
             why = selected?.let { why(streamKey(it.stream)) },
             onWatch = { selected?.let(::watch) },
             onFailure = { code ->
-                playerStatus = (playerStatus + "error $code").takeLast(6)
+                playerStatus = (playerStatus + "error $code").takeLast(8)
                 selected?.let { failed = it.stream.id to StreamPlayback.failure(code) }
             },
             status = playerStatus,
-            onStatus = { playerStatus = (playerStatus + it).takeLast(6) },
+            onStatus = { playerStatus = (playerStatus + it).takeLast(8) },
         )
 
         if (!inPip) {
