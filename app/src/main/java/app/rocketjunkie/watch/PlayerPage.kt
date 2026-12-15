@@ -27,16 +27,32 @@ object PlayerPage {
             <script src="https://www.youtube.com/iframe_api"></script>
             <script>
             var player;
+            var wanted = '$videoId';
+            // The app asks for another video without rebuilding the page.
+            function loadVideo(id) {
+              wanted = id;
+              if (player && player.loadVideoById) { player.loadVideoById(id); }
+            }
+            window.onerror = function () { $BRIDGE.onError(${StreamPlayback.PAGE_ERROR}); };
             function onYouTubeIframeAPIReady() {
               player = new YT.Player('player', {
-                width: '100%', height: '100%', videoId: '$videoId',
+                width: '100%', height: '100%', videoId: wanted,
                 playerVars: { playsinline: 1, autoplay: 1, rel: 0, origin: '${baseUrl(appId)}' },
-                events: { onError: function (e) { $BRIDGE.onError(e.data); } }
+                events: {
+                  onReady: function () { $BRIDGE.onReady(); },
+                  onError: function (e) { $BRIDGE.onError(e.data); }
+                }
               });
             }
             </script>
             </body></html>
         """.trimIndent()
+    }
+
+    /** Asks the loaded page to play another video. */
+    fun loadScript(videoId: String): String {
+        require(StreamPlayback.isVideoId(videoId)) { "Not a YouTube video id" }
+        return "loadVideo('$videoId');"
     }
 
     /** Pauses the video; the page is left as it is. */

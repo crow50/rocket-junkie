@@ -16,7 +16,7 @@
         android:theme="@style/Theme.RocketJunkie">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale|colorMode"
             android:exported="true"
             android:supportsPictureInPicture="true">
             <intent-filter>

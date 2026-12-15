@@ -13,6 +13,7 @@ revisions listed on the revision-history page (1 June and 4 May) concern analyti
 | Nothing is drawn over any part of the player, and the player is not modified. | The title, Live pill, info button and "Open in YouTube" sit beneath it. It has no rounded clip, tint or controls of ours. |
 | An autoplaying player starts only when more than half of it is visible; one per screen. | A tap on Watch (or on another Stream) starts it and scrolls the page to the top. There is only one player. |
 | Videos the owner does not allow embedding fail with 101 or 150 (100 if removed or private). | Any player error shows a message and an "Open in YouTube" button; it opens `https://www.youtube.com/watch?v=<id>`. |
+| A player that never starts is not left as a black box. | The page reports when YouTube's player is ready. If its load fails, or 15 s pass without it, the panel shows the same "Open in YouTube" fallback. `adb logcat -s StreamPlayer` shows the page's console and load errors. |
 | No background playback. | The video is paused when the activity stops, and not resumed on return. A picture-in-picture window only pauses the activity, so it keeps playing. |
 
 ## Which Streams play in the app
@@ -20,7 +21,7 @@ revisions listed on the revision-history page (1 June and 4 May) concern analyti
 `StreamPlayback.of` decides. A Stream plays in the app when the API marks it `youtube` and a video id can be read
 from a YouTube address (`watch?v=`, `youtu.be/`, `/live/`, `/embed/`). Anything else opens outside the app, as before.
 Streams marked hidden (links to X) are never offered. The picker keeps the API's ranking. Picking another Stream
-makes it the one at the top.
+makes it the one at the top; the same WebView is asked for the new video, not rebuilt.
 
 A Stream is labelled with LL2's own type name when LL2 gave one, and "Third-party · matched by us" when we matched it.
 We never call a Stream official ourselves.

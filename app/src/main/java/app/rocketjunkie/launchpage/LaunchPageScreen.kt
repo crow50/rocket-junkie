@@ -29,7 +29,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -370,14 +369,11 @@ private fun WatchPanel(
         // Nothing is drawn over the player, and it is never smaller than YouTube's 200 x 200 minimum:
         // it is the width of the page at 16:9. What goes with it sits beneath.
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Keyed, so choosing another video builds a new player rather than reusing the old one's view.
-            key(mode.videoId) {
-                LocalStreamPlayer.current.Player(
-                    videoId = mode.videoId,
-                    onError = onFailure,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                )
-            }
+            LocalStreamPlayer.current.Player(
+                videoId = mode.videoId,
+                onError = onFailure,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            )
             if (!inPip) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {

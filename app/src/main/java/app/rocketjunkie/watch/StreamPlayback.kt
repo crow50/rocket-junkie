@@ -65,6 +65,10 @@ object StreamPlayback {
         PickerEntry(stream, label, of(stream))
     }
 
+    /** Our own codes, beside YouTube's: the player's page failed, or never became ready. */
+    const val PAGE_ERROR = -2
+    const val NEVER_READY = -3
+
     fun isVideoId(text: String) = videoIdPattern.matches(text)
 
     fun failure(code: Int): PlayerFailure = when (code) {

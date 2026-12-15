@@ -3,16 +3,20 @@ package app.rocketjunkie.watch
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +32,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 
 /**
  * What plays one YouTube video inside the app. A screen asks for it through [LocalStreamPlayer], so a
@@ -41,6 +46,11 @@ fun interface StreamPlayer {
 
 val LocalStreamPlayer = staticCompositionLocalOf<StreamPlayer> { WebViewStreamPlayer }
 
+private const val TAG = "StreamPlayer"
+
+/** How long the player's page has to report that YouTube's player is ready. */
+private const val READY_WITHIN_MILLIS = 15_000L
+
 /** YouTube's embedded player in a WebView, loaded the way YouTube asks (see [PlayerPage]). */
 object WebViewStreamPlayer : StreamPlayer {
     @SuppressLint("SetJavaScriptEnabled")
@@ -50,10 +60,14 @@ object WebViewStreamPlayer : StreamPlayer {
         val uris = LocalUriHandler.current
         val onErrorNow by rememberUpdatedState(onError)
         val openOutside by rememberUpdatedState({ url: String -> openWebPage(uris, url) })
+        var ready by remember { mutableStateOf(false) }
+        val readyNow = { ready = true }
         // Set while the player is full screen: the view the page handed over and how to give it back.
         var fullScreen by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
-        val webView = remember(videoId) {
-            val main = Handler(Looper.getMainLooper())
+        val main = remember { Handler(Looper.getMainLooper()) }
+        // One page for as long as the player is on screen: another video is asked for by script, not by
+        // building a new WebView, which would flash the screen and has to be torn down.
+        val webView = remember {
             WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -63,9 +77,15 @@ object WebViewStreamPlayer : StreamPlayer {
                 settings.allowContentAccess = false
                 settings.setSupportMultipleWindows(false)
                 setBackgroundColor(android.graphics.Color.BLACK)
-                // Every frame of the page can reach this, including YouTube's; all it can do is report an error code.
+                // Every frame of the page can reach this, including YouTube's; all it can do is report
+                // that the player is ready or give an error code.
                 addJavascriptInterface(
                     object {
+                        @JavascriptInterface
+                        fun onReady() {
+                            main.post { readyNow() }
+                        }
+
                         @JavascriptInterface
                         fun onError(code: Int) {
                             main.post { onErrorNow(code) }
@@ -82,8 +102,18 @@ object WebViewStreamPlayer : StreamPlayer {
                         return true
                     }
 
+                    // The page or YouTube's script could not be loaded (no network, blocked): say so, so the
+                    // user is not left with a black box.
+                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                        val script = request.url.host?.endsWith("youtube.com") == true && request.url.path == "/iframe_api"
+                        if (request.isForMainFrame || script) {
+                            Log.w(TAG, "Player load failed: ${request.url} ${error.description}")
+                            main.post { onErrorNow(StreamPlayback.PAGE_ERROR) }
+                        }
+                    }
+
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                        main.post { onErrorNow(-1) }
+                        main.post { onErrorNow(StreamPlayback.PAGE_ERROR) }
                         return true
                     }
                 }
@@ -95,6 +125,11 @@ object WebViewStreamPlayer : StreamPlayer {
                     override fun onHideCustomView() {
                         fullScreen = null
                     }
+
+                    override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                        Log.d(TAG, "${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+                        return true
+                    }
                 }
                 loadDataWithBaseURL(
                     PlayerPage.baseUrl(context.packageName),
@@ -104,6 +139,20 @@ object WebViewStreamPlayer : StreamPlayer {
                     null,
                 )
             }
+        }
+        // Another video on the page that is already there.
+        var shown by remember { mutableStateOf(videoId) }
+        LaunchedEffect(videoId) {
+            if (videoId != shown) {
+                shown = videoId
+                webView.evaluateJavascript(PlayerPage.loadScript(videoId), null)
+            }
+        }
+        // A page that never reports ready (YouTube unreachable, or the player never started) would be a
+        // black box with no way out; after a while it says so instead.
+        LaunchedEffect(webView) {
+            delay(READY_WITHIN_MILLIS)
+            if (!ready) onErrorNow(StreamPlayback.NEVER_READY)
         }
         // Playing in the background is not allowed, so leaving the screen pauses the video; coming back
         // does not start it again. A picture-in-picture window only pauses the activity, so it plays on.
@@ -120,12 +169,10 @@ object WebViewStreamPlayer : StreamPlayer {
                 }
             }
             lifecycle.addObserver(observer)
-            onDispose {
-                lifecycle.removeObserver(observer)
-                webView.destroy()
-            }
+            onDispose { lifecycle.removeObserver(observer) }
         }
-        AndroidView(factory = { webView }, modifier = modifier)
+        // Destroyed only once it is off the screen: destroying a WebView that is still attached is an error.
+        AndroidView(factory = { webView }, modifier = modifier, onRelease = { it.destroy() })
         fullScreen?.let { (view, callback) ->
             Dialog(
                 onDismissRequest = {
