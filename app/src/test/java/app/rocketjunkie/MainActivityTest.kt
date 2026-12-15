@@ -23,6 +23,11 @@ import app.rocketjunkie.launchpage.FakeDetailSource
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.MemoryDetailCache
 import app.rocketjunkie.launchpage.detailFresh
+import app.rocketjunkie.theme.ThemeChoice
+import app.rocketjunkie.theme.ThemeStore
+import androidx.compose.ui.test.onNodeWithContentDescription
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,6 +112,34 @@ class MainActivityTest {
             val window = composeRule.activity.window
             assertTrue(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
         }
+    }
+
+    private fun statusBarHasDarkIcons(): Boolean {
+        var dark = false
+        composeRule.runOnUiThread {
+            val window = composeRule.activity.window
+            dark = WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars
+        }
+        return dark
+    }
+
+    @Test
+    fun choosingDarkTurnsTheAppDarkAndIsRemembered() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithContentDescription("Theme").performClick()
+        composeRule.onNodeWithText("Dark").performClick()
+        composeRule.waitForIdle()
+
+        assertFalse("light icons are needed on the dark background", statusBarHasDarkIcons())
+        assertEquals(ThemeChoice.DARK, ThemeStore(composeRule.activity).choice())
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun itFollowsAPhoneSetToDark() {
+        composeRule.waitForIdle()
+
+        assertFalse(statusBarHasDarkIcons())
     }
 
     private companion object {

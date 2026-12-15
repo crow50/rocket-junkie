@@ -1,0 +1,4 @@
+<resources>
+    <!-- What the window shows before the app draws, on a phone set to dark. -->
+    <style name="Theme.RocketJunkie" parent="android:Theme.Material.NoActionBar" />
+</resources>
