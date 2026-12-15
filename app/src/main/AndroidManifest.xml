@@ -23,6 +23,17 @@
             </intent-filter>
         </activity>
 
+        <!-- PROTOTYPE (issue #53), throwaway: a second icon that opens the mock-ups. -->
+        <activity
+            android:name=".prototype.PrototypeActivity"
+            android:label="RJ mock-up"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".alerts.ReminderReceiver"
             android:exported="false" />
