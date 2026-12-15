@@ -2,7 +2,7 @@
 
 An Android app that puts everything needed to watch a rocket launch or other space event in one place: live stream, status, reference links, imagery. See [`CONTEXT.md`](CONTEXT.md) for the domain language and [`docs/adr/`](docs/adr/) for decisions.
 
-The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It opens on the Launch list: upcoming Launches read from the backend's [read API](docs/api.md), with live countdowns and how fresh the data is, kept on the phone for offline use.
+The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It opens on the Launch list: upcoming Launches read from the backend's [read API](docs/api.md), with live countdowns and how fresh the data is, kept on the phone for offline use. Tapping a Launch opens its page: timing, pad, rocket, mission, Streams, Reference links, the scrub chain, and a "Why am I seeing this?" sheet for where each of those came from. A page opened before can be reopened offline.
 
 ## Install on your phone
 
@@ -23,7 +23,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 - JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
 - Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
-- Point the app at a deployed backend with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set `rocketjunkie.apiBaseUrl` in `~/.gradle/gradle.properties`). Without it the app uses a placeholder address that never resolves, so it shows its offline state.
+- The app reads from the deployed Worker named by `rocketjunkie.apiBaseUrl` in `gradle.properties`. Point a build somewhere else with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set it in `~/.gradle/gradle.properties`).
 
 ### Debug signing key
 

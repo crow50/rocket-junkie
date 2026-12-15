@@ -1,6 +1,11 @@
 package app.rocketjunkie
 
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +19,11 @@ import app.rocketjunkie.launchlist.MutableClock
 import app.rocketjunkie.launchlist.MutableElapsed
 import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.fresh
+import app.rocketjunkie.launchpage.FakeDetailSource
+import app.rocketjunkie.launchpage.LaunchPageEnvironment
+import app.rocketjunkie.launchpage.MemoryDetailCache
+import app.rocketjunkie.launchpage.detailFresh
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,29 +47,93 @@ class MainActivityTest {
 
     @Test
     fun theListLoadsFromTheFixturesAndShowsItsAge() {
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTextCount("Hour precision, Go") > 0 }
+        waitFor("Hour precision, Go")
         composeRule.onNodeWithText("Hour precision, Go").assertIsDisplayed()
         composeRule.onNodeWithText("Updated 12 min ago").assertIsDisplayed()
     }
 
-    @Test
-    fun tappingARowOpensThePlaceholderWithTheLaunchId() {
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTextCount("Hour precision, Go") > 0 }
-        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "1").performClick()
-        composeRule.onNodeWithText("Launch 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Back").performClick()
-        composeRule.onNodeWithText("Hour precision, Go").assertIsDisplayed()
+    private fun waitFor(text: String) =
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun openRow(id: String) {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + id).performClick()
     }
 
-    private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String) =
-        onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
+    @Test
+    fun tappingARowOpensThatLaunchsPageAndBackReturnsToTheList() {
+        openRow("1")
+        // The mission summary is only on the page, once the detail has arrived.
+        waitFor("A synthetic batch of test satellites.")
+        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "1").assertExists()
+    }
+
+    @Test
+    fun aScrubChainIsFollowedBothWays() {
+        openRow("11")
+        waitFor("Next try: ")
+        composeRule.onNodeWithText("Next try: ", substring = true).performClick()
+        waitFor("Previous try scrubbed Dec")
+        composeRule.onNodeWithText("Previous try scrubbed Dec", substring = true).performClick()
+        waitFor("This try was scrubbed.")
+
+        // Going back to a page already open does not stack it again: one Back reaches the list.
+        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithTag(LaunchListTags.ROW_PREFIX + "1").assertExists()
+    }
+
+    /** Android 15 draws apps under the system bars, so the app has to keep clear of them itself. */
+    @Test
+    fun nothingIsDrawnUnderTheStatusBar() {
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, STATUS_BAR, 0, 0))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(composeRule.activity.window.decorView, insets)
+        }
+        waitFor("Hour precision, Go")
+
+        fun top(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue("list title at ${top("Rocket Junkie")}", top("Rocket Junkie") >= STATUS_BAR)
+        openRow("1")
+        assertTrue("page's Back at ${top("Back")}", top("Back") >= STATUS_BAR)
+    }
+
+    @Test
+    fun theStatusBarsIconsAreDarkOnOurLightBackground() {
+        composeRule.runOnUiThread {
+            val window = composeRule.activity.window
+            assertTrue(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+        }
+    }
+
+    private companion object {
+        const val STATUS_BAR = 100
+    }
 }
 
 /** The app with the network swapped for the fixtures: the backend is unreachable in these tests. */
 class FixtureApp : RocketJunkieApp() {
+    private val listCache = MemoryCache()
+
     override fun launchListEnvironment() = LaunchListEnvironment(
         source = FakeSource(fresh("launches-synthetic.json")),
-        cache = MemoryCache(),
+        cache = listCache,
+        settings = { LaunchListSettings() },
+        wallClock = MutableClock(NOW),
+        elapsedRealtime = MutableElapsed(5_000),
+    )
+
+    override fun launchPageEnvironment() = LaunchPageEnvironment(
+        source = FakeDetailSource(
+            "1" to detailFresh("launch-detail-normal.json"),
+            "11" to detailFresh("launch-detail-scrubbed.json"),
+            "12" to detailFresh("launch-detail-retry.json"),
+        ),
+        cache = MemoryDetailCache(),
+        listCache = listCache,
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),

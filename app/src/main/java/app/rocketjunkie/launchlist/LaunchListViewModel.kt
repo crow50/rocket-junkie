@@ -18,6 +18,11 @@ import java.time.Instant
 /** The two clocks the screen reads: the phone's wall clock and the monotonic one. */
 data class Moment(val wall: Instant, val elapsedMillis: Long)
 
+/** The time on both clocks, for a screen that ticks. */
+interface Clocks {
+    fun now(): Moment
+}
+
 /** Everything the list screen depends on, so a test can swap the network and the clocks for fixtures. */
 class LaunchListEnvironment(
     val source: LaunchSource,
@@ -25,8 +30,8 @@ class LaunchListEnvironment(
     val settings: () -> LaunchListSettings,
     val wallClock: Clock = Clock.systemUTC(),
     val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
-) {
-    fun now() = Moment(wallClock.instant(), elapsedRealtime())
+) : Clocks {
+    override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
 
 class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() {

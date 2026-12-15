@@ -18,10 +18,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Where the app reads Launches from. Set with -Procketjunkie.apiBaseUrl=https://... (or in
-        // ~/.gradle/gradle.properties), for example to point a build at a fixture server.
-        // PLACEHOLDER: ".invalid" never resolves, so until the owner sets the deployed Worker's
-        // URL the app shows its offline state. OWNER: set the real URL for release builds.
+        // Where the app reads Launches from: the owner's deployed Worker, set in gradle.properties.
+        // Override with -Procketjunkie.apiBaseUrl=https://... (or in ~/.gradle/gradle.properties),
+        // for example to point a build at a fixture server. Without any, ".invalid" never resolves.
         val apiBaseUrl = providers.gradleProperty("rocketjunkie.apiBaseUrl").getOrElse("https://api.rocketjunkie.invalid")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }

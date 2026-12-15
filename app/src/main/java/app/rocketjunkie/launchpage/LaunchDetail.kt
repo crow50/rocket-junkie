@@ -1,0 +1,62 @@
+package app.rocketjunkie.launchpage
+
+import app.rocketjunkie.launchlist.ApiLaunch
+import java.time.Instant
+
+/** The Provenance classes the app can show. Unverified items are never shown. */
+enum class ProvenanceClass { ASSERTED, DERIVED }
+
+/** Where a piece of information came from, as the read API gives it. */
+data class Provenance(
+    val type: ProvenanceClass,
+    /** The source (for Asserted) or the rule (for Derived). */
+    val agentName: String?,
+    val agentVersion: String?,
+    val method: String?,
+    val retrievedAt: Instant?,
+    val sourceUrl: String?,
+    /** The fields of the source's record a Reference was seen in. */
+    val fields: List<String>,
+)
+
+data class ApiStream(
+    val id: String,
+    val url: String,
+    val title: String?,
+    val publisher: String?,
+    val language: String?,
+    val playbackKind: String?,
+    val hidden: Boolean,
+    val live: Boolean,
+    val provenance: Provenance,
+)
+
+data class ApiReference(
+    val id: String,
+    val url: String,
+    val title: String?,
+    /** `official`, `wikipedia`, `map`, or something we do not know. */
+    val kind: String?,
+    val about: String?,
+    val aboutName: String?,
+    val provenance: Provenance,
+)
+
+/** Why a try is Scrubbed. */
+data class ApiScrub(val evidence: String?, val provenance: Provenance?)
+
+/** One Launch with everything its page shows. */
+data class LaunchDetail(
+    /** The same model the list uses, so both screens time and label a Launch the same way. */
+    val launch: ApiLaunch,
+    val agency: String?,
+    val mission: String?,
+    val missionDescription: String?,
+    val windowStart: Instant?,
+    /** Ranked by the API, best first. */
+    val streams: List<ApiStream>,
+    val references: List<ApiReference>,
+    val scrub: ApiScrub?,
+    val previousLaunchId: String?,
+    val nextLaunchId: String?,
+)

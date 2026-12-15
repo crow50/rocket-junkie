@@ -1,8 +1,10 @@
 package app.rocketjunkie.launchlist
 
+import app.rocketjunkie.launchpage.LaunchDetailSource
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -15,6 +17,9 @@ sealed interface FetchResult {
     /** `304`: the list we hold is still current. It still tells us the server's time. */
     data class NotModified(val serverTime: Instant?) : FetchResult
 
+    /** `404`: the server has no such Launch. */
+    data object NotFound : FetchResult
+
     /** No answer we can use. [offline] means we could not reach the server at all. */
     data class Unavailable(val offline: Boolean) : FetchResult
 }
@@ -26,7 +31,7 @@ fun interface LaunchSource {
 }
 
 /**
- * `GET {baseUrl}/launches` with `If-None-Match`. Sends nothing about the user: no cookies, no
+ * `GET {baseUrl}/launches` and `GET {baseUrl}/launches/{id}`, each with `If-None-Match`. Sends nothing about the user: no cookies, no
  * account, and a fixed User-Agent instead of the platform default, which names the device model.
  */
 class HttpLaunchSource(
@@ -34,10 +39,15 @@ class HttpLaunchSource(
     private val userAgent: String,
     private val connectTimeoutMillis: Int = 10_000,
     private val readTimeoutMillis: Int = 15_000,
-) : LaunchSource {
-    override fun fetch(etag: String?): FetchResult {
+) : LaunchSource, LaunchDetailSource {
+    override fun fetch(etag: String?): FetchResult = get("/launches", etag)
+
+    // Encoded, so an id (which may come from an intent) can never name another route.
+    override fun fetch(id: String, etag: String?): FetchResult = get("/launches/" + URLEncoder.encode(id, "UTF-8"), etag)
+
+    private fun get(path: String, etag: String?): FetchResult {
         val connection = try {
-            URL(baseUrl.trimEnd('/') + "/launches").openConnection() as HttpURLConnection
+            URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         } catch (e: IOException) {
             return FetchResult.Unavailable(offline = false)
         }
@@ -57,6 +67,7 @@ class HttpLaunchSource(
                     FetchResult.Fresh(body, connection.getHeaderField("ETag"), serverTime)
                 }
                 HttpURLConnection.HTTP_NOT_MODIFIED -> FetchResult.NotModified(serverTime)
+                HttpURLConnection.HTTP_NOT_FOUND -> FetchResult.NotFound
                 else -> FetchResult.Unavailable(offline = false)
             }
         } catch (e: IOException) {

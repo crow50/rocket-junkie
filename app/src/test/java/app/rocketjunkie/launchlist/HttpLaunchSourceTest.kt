@@ -119,4 +119,30 @@ class HttpLaunchSourceTest {
         val result = source.fetch(null)
         assertTrue(result.toString(), result == FetchResult.Unavailable(offline = true))
     }
+
+    @Test
+    fun fetchesOneLaunchByItsIdWithAConditionalGetThatSaysNothingAboutTheUser() {
+        val source = serve { Reply(200, "{}", etag = "\"d2\"") }
+        val result = source.fetch("42", etag = "\"d1\"") as FetchResult.Fresh
+        assertEquals("\"d2\"", result.etag)
+        assertEquals("GET /launches/42 HTTP/1.1", requests.single().requestLine)
+        assertEquals("\"d1\"", requests.single().headers["if-none-match"])
+        assertEquals(
+            setOf("accept", "cache-control", "connection", "host", "if-none-match", "pragma", "user-agent"),
+            requests.single().headers.keys,
+        )
+    }
+
+    @Test
+    fun anUnknownLaunchIsNotFound() {
+        val source = serve { Reply(404, "not found") }
+        assertEquals(FetchResult.NotFound, source.fetch("999", etag = null))
+    }
+
+    @Test
+    fun anIdCannotReachAnotherRoute() {
+        val source = serve { Reply(404) }
+        source.fetch("../health?x=1", etag = null)
+        assertEquals("GET /launches/..%2Fhealth%3Fx%3D1 HTTP/1.1", requests.single().requestLine)
+    }
 }

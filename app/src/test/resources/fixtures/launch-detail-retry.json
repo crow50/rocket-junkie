@@ -1,0 +1,41 @@
+{
+  "_synthetic": "Built by hand from docs/api.md, not captured from the backend or Launch Library 2.",
+  "dataAsOf": "2026-12-14T11:55:00.000Z",
+  "launch": {
+    "id": "12",
+    "name": "Next try after the scrub",
+    "status": "Go for Launch",
+    "statusAbbrev": "Go",
+    "targetTime": "2026-12-16T02:00:00Z",
+    "targetTimePrecision": "Minute",
+    "dateTbd": false,
+    "timeTbd": false,
+    "windowStart": "2026-12-16T02:00:00Z",
+    "windowEnd": "2026-12-16T03:00:00Z",
+    "rocket": "Falcon 9 Block 5",
+    "agency": "Synthetic Agency",
+    "mission": null,
+    "missionDescription": null,
+    "pad": {
+      "name": "Space Launch Complex 40",
+      "latitude": 28.56194122,
+      "longitude": -80.57735736
+    },
+    "streams": [],
+    "references": [],
+    "scrub": null,
+    "previousLaunchId": "11",
+    "nextLaunchId": null,
+    "provenance": {
+      "class": "Asserted",
+      "agent": {
+        "kind": "source",
+        "name": "Launch Library 2",
+        "version": null
+      },
+      "method": "ll2-sweep",
+      "retrievedAt": "2026-12-14T10:00:00.000Z",
+      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+    }
+  }
+}

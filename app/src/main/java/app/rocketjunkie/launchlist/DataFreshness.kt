@@ -18,16 +18,23 @@ data class DataFreshness(
     /** The phone's wall clock at the fetch: only the fallback if the monotonic clock restarted (a reboot). */
     val fetchedWall: Instant,
 ) {
+    /** The server's time now: its time at the fetch plus the time elapsed since. */
+    fun serverNow(elapsedNowMillis: Long, wallNow: Instant): Instant = serverTime + sinceFetch(elapsedNowMillis, wallNow)
+
     fun age(elapsedNowMillis: Long, wallNow: Instant): Duration? {
         val asOf = dataAsOf ?: return null
+        val age = Duration.between(asOf, serverTime) + sinceFetch(elapsedNowMillis, wallNow)
+        return age.coerceAtLeast(Duration.ZERO)
+    }
+
+    private fun sinceFetch(elapsedNowMillis: Long, wallNow: Instant): Duration {
         val sinceFetch = if (elapsedNowMillis >= fetchedElapsedMillis) {
             Duration.ofMillis(elapsedNowMillis - fetchedElapsedMillis)
         } else {
             // The device restarted since the fetch, so the monotonic clock started over.
             Duration.between(fetchedWall, wallNow)
         }
-        val age = Duration.between(asOf, serverTime) + sinceFetch.coerceAtLeast(Duration.ZERO)
-        return age.coerceAtLeast(Duration.ZERO)
+        return sinceFetch.coerceAtLeast(Duration.ZERO)
     }
 
     fun isStale(elapsedNowMillis: Long, wallNow: Instant, staleAfter: Duration): Boolean {
