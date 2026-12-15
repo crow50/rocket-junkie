@@ -40,7 +40,7 @@ class LiveStripScreenTest {
     private val opened = mutableListOf<String>()
     private val watched = mutableListOf<Pair<String, String>>()
 
-    private fun show(state: LaunchListState, settings: LaunchListSettings = LaunchListSettings()) = composeRule.setContent {
+    private fun show(state: LaunchListState, settings: LaunchListSettings = LaunchListSettings(stripNextUp = 3)) = composeRule.setContent {
         LaunchListScreen(
             state, refreshing = false, moment = moment, settings = settings, onRefresh = {},
             onOpen = { opened += it }, onWatch = { launch, stream -> watched += launch to stream },
@@ -97,6 +97,21 @@ class LiveStripScreenTest {
     }
 
     @Test
+    fun byDefaultTheStripHoldsOnlyLiveItems() {
+        show(loaded(), LaunchListSettings())
+        stripItem("1").assertExists()
+        stripItem("10").assertExists()
+        stripItem("3").assertDoesNotExist()
+    }
+
+    @Test
+    fun byDefaultTheStripIsAbsentWhenNothingIsLive() {
+        val state = loaded()
+        show(state.copy(launches = state.launches.map { it.copy(liveStreamId = null) }), LaunchListSettings())
+        composeRule.onNodeWithTag(LaunchListTags.STRIP).assertDoesNotExist()
+    }
+
+    @Test
     fun withNothingToShowThereIsNoStrip() {
         show(loaded("launches-empty.json"))
         composeRule.onNodeWithTag(LaunchListTags.STRIP).assertDoesNotExist()
@@ -124,7 +139,7 @@ class LiveStripScreenTest {
         val flipped = before.copy(launches = before.launches.map { if (it.id == "2") it.copy(liveStreamId = "2") else it })
         var state by mutableStateOf<LaunchListState>(before)
         composeRule.setContent {
-            LaunchListScreen(state, false, moment, LaunchListSettings(), {}, {}, onWatch = { l, s -> watched += l to s })
+            LaunchListScreen(state, false, moment, LaunchListSettings(stripNextUp = 3), {}, {}, onWatch = { l, s -> watched += l to s })
         }
         composeRule.onAllNodes(inStrip("Live now")).assertCountEquals(2)
         state = flipped
@@ -139,7 +154,7 @@ class LiveStripScreenTest {
         val offline = loaded().copy(offline = true, refreshFailed = true)
         var now by mutableStateOf(moment)
         composeRule.setContent {
-            LaunchListScreen(offline, false, now, LaunchListSettings(), {}, {})
+            LaunchListScreen(offline, false, now, LaunchListSettings(stripNextUp = 3), {}, {})
         }
         assertEquals(true, stripItemTexts("2").contains("T-01:00:00"))
         now = Moment(NOW.plusSeconds(61), elapsedMillis = 5_000)

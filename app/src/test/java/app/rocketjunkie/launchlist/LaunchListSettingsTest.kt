@@ -22,8 +22,8 @@ class LaunchListSettingsTest {
     }
 
     @Test
-    fun theStripShowsThreeNextUpLaunchesUnlessChanged() {
-        assertEquals(3, LaunchListSettingsStore(context).settings().stripNextUp)
+    fun theStripShowsNoNextUpLaunchesUnlessChanged() {
+        assertEquals(0, LaunchListSettingsStore(context).settings().stripNextUp)
         LaunchListSettingsStore(context).save(LaunchListSettings(stripNextUp = 5))
         assertEquals(5, LaunchListSettingsStore(context).settings().stripNextUp)
     }

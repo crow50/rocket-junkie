@@ -21,8 +21,11 @@ sealed interface StripItem {
  * without any UI. Timing and grouping come from [LaunchTiming], the same code the list's rows use.
  */
 object LiveStrip {
-    /** How many of the next Launches the strip shows when the setting is not changed. */
-    const val DEFAULT_NEXT_COUNT = 3
+    /**
+     * How many of the next Launches the strip shows when the setting is not changed: none. The list
+     * already has a Next up group right below, so the strip is only for what is live now.
+     */
+    const val DEFAULT_NEXT_COUNT = 0
 
     /**
      * The Launches with a live Stream, by target time, then the next [nextCount] dated Launches
