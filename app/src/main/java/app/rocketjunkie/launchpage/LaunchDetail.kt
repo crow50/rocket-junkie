@@ -25,6 +25,8 @@ data class ApiStream(
     val title: String?,
     val publisher: String?,
     val language: String?,
+    /** LL2's own name for what kind of Stream it is, such as `Official Webcast`; shown as LL2's claim. */
+    val ll2Type: String? = null,
     val playbackKind: String?,
     val hidden: Boolean,
     val live: Boolean,
