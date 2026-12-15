@@ -45,8 +45,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun ListD(items: List<Item>, words: Words, age: String, onOpen: (String) -> Unit) {
-    val hero = items.firstOrNull { it.row.group == LaunchGroup.NEXT_UP }
+fun ListD(items: List<Item>, words: Words, age: String, flight: Flight? = null, now: Instant = Instant.EPOCH, onOpen: (String) -> Unit) {
+    val spotlit = items.firstOrNull { it.launch.id == flight?.launchId }
+    val hero = spotlit ?: items.firstOrNull { it.row.group == LaunchGroup.NEXT_UP }
     val rest = items.filter { it != hero }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 96.dp)) {
         item {
@@ -55,7 +56,12 @@ fun ListD(items: List<Item>, words: Words, age: String, onOpen: (String) -> Unit
                 Text(age, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        hero?.let { item { Hero(it, words, onOpen) } }
+        hero?.let {
+            item {
+                if (flight != null && it == spotlit) Spotlight(it, flight, now) { onOpen(it.launch.id) }
+                else Hero(it, words, onOpen)
+            }
+        }
         var last: LaunchGroup? = null
         rest.forEach { item ->
             if (item.row.group != last) {
@@ -199,7 +205,7 @@ private fun LinkRowD(mark: String, title: String, under: String, url: String, wh
 }
 
 @Composable
-fun PageD(p: PageData) {
+fun PageD(p: PageData, flight: Flight? = null) {
     val d = p.detail
     val l = d.launch
     val uris = LocalUriHandler.current
@@ -209,6 +215,11 @@ fun PageD(p: PageData) {
     ) {
         TextButton(onClick = p.onBack, contentPadding = PaddingValues(0.dp)) { Text("‹ Launches") }
         Text(l.name, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
+        if (flight != null) {
+            // In its window the spotlight takes the place of the player and countdown.
+            Spotlight(Item(app.rocketjunkie.launchlist.LaunchRow(l, LaunchGroup.NEXT_UP, p.timing), d), flight, p.now, onOpen = null)
+            FlightPlanList(flight, p.now)
+        } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(l.status ?: "Unknown", statusColour(l.state)) }
         WatchPanel(p)
         BigCountdown(p.timing, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant)
@@ -217,6 +228,7 @@ fun PageD(p: PageData) {
             listOfNotNull(p.words.window(d)?.let { "Window $it" }, p.words.precision(l)).joinToString("\n"),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        }
 
         val others = d.streams.filterNot { it.hidden }.drop(1)
         if (others.isNotEmpty()) {

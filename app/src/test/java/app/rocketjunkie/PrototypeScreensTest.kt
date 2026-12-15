@@ -16,11 +16,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchTiming
-import app.rocketjunkie.launchpage.ApiStream
 import app.rocketjunkie.launchpage.LaunchDetail
 import app.rocketjunkie.launchpage.LaunchDetailJson
-import app.rocketjunkie.launchpage.Provenance
-import app.rocketjunkie.launchpage.ProvenanceClass
 import app.rocketjunkie.prototype.*
 import org.junit.Before
 import org.junit.Rule
@@ -85,10 +82,13 @@ class PrototypeScreensTest {
     @Config(qualifiers = "w411dp-h891dp-xhdpi")
     fun lists() {
         start()
-        shot("d-list") { ListD(items, words(), "updated 5 min ago") {} }
-        shot("d-list-light", dark = false) { ListD(items, words(), "updated 5 min ago") {} }
-        shot("e-list") { ListE(items, words(), "updated 5 min ago", now) {} }
-        shot("e-list-light", dark = false) { ListE(items, words(), "updated 5 min ago", now) {} }
+        shot("now-list") { ListD(items, words(), "Updated 5 min ago") {} }
+        val demo = items.first { "USSF-491" in it.launch.name }
+        fun flight(offset: Long, confirmed: Boolean = true) = Flight(demo.launch.id, now.minusSeconds(offset), confirmed, DEMO_TIMELINE)
+        shot("window-list") { ListD(items, words(), "Updated 1 min ago", flight(-600), now) {} }
+        shot("flight-list") { ListD(items, words(), "Updated 1 min ago", flight(150), now) {} }
+        shot("unconfirmed-list", dark = false) { ListD(items, words(), "Updated 4 min ago", flight(150, false), now) {} }
+        shot("landed-list") { ListD(items, words(), "Updated 1 min ago", flight(540), now) {} }
     }
 
     @Test
@@ -96,22 +96,8 @@ class PrototypeScreensTest {
     fun pages() {
         start()
         val upcoming = described(items.first { it.row.group == app.rocketjunkie.launchlist.LaunchGroup.NEXT_UP }.detail!!)
-        val flown = items.firstOrNull { it.streams.isNotEmpty() }?.detail?.let(::described)
-        // No upcoming launch has a Stream yet, so give one a made-up Stream to see that state.
-        val withStream = upcoming.copy(
-            streams = listOf(
-                ApiStream(
-                    "s1", "https://example.test/watch", "Kinetica 1 live webcast", "CAS Space", "English", "youtube", false, false,
-                    Provenance(ProvenanceClass.ASSERTED, "Launch Library 2", null, "ll2-lookup", now.minusSeconds(3600), "https://example.test/record", emptyList()),
-                ),
-            ),
-        )
-        shot("d-page-nostream") { PageD(page(upcoming)) }
-        shot("d-page-stream") { PageD(page(withStream)) }
-        shot("d-page-light", dark = false) { PageD(page(withStream)) }
-        shot("e-page-stream") { PageE(page(withStream)) }
-        shot("e-page-nostream-light", dark = false) { PageE(page(upcoming)) }
-        flown?.let { shot("d-page-replay") { PageD(page(it)) } }
+        val demo = described(items.first { "USSF-491" in it.launch.name }.detail!!)
+        shot("flight-page") { PageD(page(demo), Flight(demo.launch.id, now.minusSeconds(150), true, DEMO_TIMELINE)) }
         shot("why") { WhyA(why(upcoming.references.first()), now) {} }
     }
 }

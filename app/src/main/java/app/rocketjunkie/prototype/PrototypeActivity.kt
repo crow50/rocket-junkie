@@ -47,7 +47,10 @@ import app.rocketjunkie.launchlist.rememberMoment
 import app.rocketjunkie.launchpage.LaunchPageController
 import app.rocketjunkie.launchpage.LaunchPageState
 
-private val VARIANTS = listOf("D · Watch", "E · Flight plan", "A · Cards")
+private val MOMENTS = listOf("Now", "T−10 min", "T+2:30", "T+9 min", "Unconfirmed")
+
+/** For each moment, how long ago the demo Launch lifted off (negative: still to come). */
+private val OFFSETS = listOf(0L, -600L, 150L, 540L, 150L)
 private val THEMES = listOf("Auto", "Light", "Dark")
 
 class PrototypeActivity : ComponentActivity() {
@@ -83,20 +86,15 @@ class PrototypeActivity : ComponentActivity() {
                 }
                 onDispose {}
             }
-            val colours = if (variant == 2) {
-                if (dark) darkColorScheme() else lightColorScheme()
-            } else {
-                if (dark) NightColours else DayColours
-            }
-            MaterialTheme(colorScheme = colours, typography = if (variant == 2) androidx.compose.material3.Typography() else TightType) {
+            MaterialTheme(colorScheme = if (dark) NightColours else DayColours, typography = TightType) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.safeDrawingPadding().fillMaxSize()) {
                         Prototype(viewModel, variant)
                         Switcher(
-                            label = VARIANTS[variant],
+                            label = MOMENTS[variant],
                             theme = THEMES[theme],
-                            onPrevious = { variant = (variant + VARIANTS.size - 1) % VARIANTS.size },
-                            onNext = { variant = (variant + 1) % VARIANTS.size },
+                            onPrevious = { variant = (variant + MOMENTS.size - 1) % MOMENTS.size },
+                            onNext = { variant = (variant + 1) % MOMENTS.size },
                             onTheme = { theme = (theme + 1) % THEMES.size },
                             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
                         )
@@ -122,6 +120,11 @@ class PrototypeActivity : ComponentActivity() {
         val rows = remember(loaded.launches, moment.wall.epochSecond) {
             LaunchTiming.rows(loaded.launches, moment.wall, viewModel.settings.value.recentFor)
         }
+        // Pretend, for the demo, that one Launch is in its window: USSF-491 if it is still listed.
+        val demo = rows.firstOrNull { "USSF-491" in it.launch.name } ?: rows.firstOrNull()
+        val liftoffAt = remember(variant) { moment.wall.minusSeconds(OFFSETS[variant]) }
+        val flight = demo?.takeIf { variant != 0 }
+            ?.let { Flight(it.launch.id, liftoffAt, confirmed = MOMENTS[variant] != "Unconfirmed", DEMO_TIMELINE) }
         val id = openId
         if (id == null) {
             val environment = remember { (application as RocketJunkieApp).launchPageEnvironment() }
@@ -132,11 +135,7 @@ class PrototypeActivity : ComponentActivity() {
             val items = rows.map { Item(it, details[it.launch.id]) }
             val age = loaded.freshness.age(moment.elapsedMillis, moment.wall)
                 ?.let { "Updated ${it.toMinutes()} min ago" } ?: "Waiting for data"
-            when (variant) {
-                0 -> ListD(items, words, age) { openId = it }
-                1 -> ListE(items, words, age, moment.wall) { openId = it }
-                else -> ListA(rows, words) { openId = it }
-            }
+            ListD(items, words, age, flight, moment.wall) { openId = it }
             return
         }
         BackHandler { openId = null }
@@ -156,11 +155,7 @@ class PrototypeActivity : ComponentActivity() {
         }
         val timing = LaunchTiming.timing(page.detail.launch, moment.wall)
         val data = PageData(page.detail, timing, words, moment.wall, onBack = { openId = null }, onWhy = { why = it })
-        when (variant) {
-            0 -> PageD(data)
-            1 -> PageE(data)
-            else -> PageA(data)
-        }
+        PageD(data, flight?.takeIf { it.launchId == id })
         why?.let { open ->
             val uris = LocalUriHandler.current
             val openSource = open.provenance.sourceUrl?.let { url -> { uris.openUri(url) } }
