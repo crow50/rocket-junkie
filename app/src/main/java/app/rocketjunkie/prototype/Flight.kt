@@ -72,7 +72,7 @@ fun Spotlight(item: Item, flight: Flight, now: Instant, onOpen: (() -> Unit)?) {
     val l = item.launch
     val uris = LocalUriHandler.current
     val past = flight.milestones.filter { it.at <= t }
-    val current = past.lastOrNull { !it.booster } ?: flight.milestones.first()
+    val current = past.lastOrNull() ?: flight.milestones.first()
     val next = flight.milestones.firstOrNull { it.at > t }
     Box(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -87,12 +87,12 @@ fun Spotlight(item: Item, flight: Flight, now: Instant, onOpen: (() -> Unit)?) {
                     else -> Pill("LIFTOFF NOT CONFIRMED", Color(0xFF8D6E00))
                 }
             }
-            Text(l.name, color = SkyText, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(196.dp)) {
+            if (onOpen != null) Text(l.name, color = SkyText, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(176.dp)) {
                 val total = flight.milestones.last().at
                 val done = if (t < 0) 1f - (-t / (40f * 60)).coerceIn(0f, 1f) else (t / total.toFloat()).coerceIn(0f, 1f)
                 val colour = if (t >= 0 && !flight.confirmed) Amber else Flame
-                Canvas(Modifier.size(196.dp)) {
+                Canvas(Modifier.size(176.dp)) {
                     val w = 10.dp.toPx()
                     val inset = Offset(w / 2, w / 2)
                     val arc = Size(size.width - w, size.height - w)
@@ -105,7 +105,7 @@ fun Spotlight(item: Item, flight: Flight, now: Instant, onOpen: (() -> Unit)?) {
                 }
             }
             Ascent(flight, t)
-            next?.let { Text("Next: ${it.name} in ${clockT(it.at - t).drop(2)}", color = SkyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            next?.let { Text("Next: ${it.name} in ${"%d:%02d".format((it.at - t) / 60, (it.at - t) % 60)}", color = SkyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             Text(
                 if (t >= 0 && !flight.confirmed) "We haven't heard that it left the pad. This follows the plan and may be wrong."
                 else "Where it should be, from the planned timeline. Not live tracking.",
@@ -189,7 +189,7 @@ fun FlightPlanList(flight: Flight, now: Instant) {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (done) "✓" else if (isNext) "●" else "○", color = if (done || isNext) Flame else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
                     Text(
-                        m.name + if (m.booster) "  (booster)" else "",
+                        m.name,
                         fontSize = 14.sp,
                         fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
                         color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
