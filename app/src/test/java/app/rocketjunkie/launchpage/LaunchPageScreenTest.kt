@@ -201,6 +201,14 @@ class LaunchPageScreenTest {
     }
 
     @Test
+    fun aTryThatIsOverDoesNotPromiseAStream() {
+        show(page("launch-detail-scrubbed.json"))
+
+        assertShows("No stream was listed")
+        assertNowhere("when it's listed")
+    }
+
+    @Test
     fun aFlownLaunchOffersTheReplay() {
         val loaded = page()
         val flown = loaded.detail.launch.copy(state = LaunchState.SUCCESS, status = "Launch Successful")

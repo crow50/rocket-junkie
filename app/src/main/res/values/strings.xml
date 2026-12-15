@@ -84,6 +84,7 @@
     <!-- Watching, and the theme (issue #53) -->
     <string name="watch">Watch</string>
     <string name="stream_none">No stream listed yet</string>
+    <string name="stream_never">No stream was listed</string>
     <string name="stream_listed">▶ Stream</string>
     <string name="tile_tbd">TBD</string>
     <string name="theme">Theme</string>

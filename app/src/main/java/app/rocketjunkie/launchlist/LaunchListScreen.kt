@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchlist
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -333,13 +335,31 @@ private fun LaunchRowView(row: LaunchRow, display: TimeDisplay, onOpen: (String)
                 Text(launch.name, style = MaterialTheme.typography.titleMedium)
                 val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
                 if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StatusLine(launch)
                 RowTimingText(row.timing, display)
-                if (launch.watchUrl != null) {
-                    Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
-                }
+                RowStatus(launch)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The status in a row: its colour as a dot, the words, and whether there is a Stream. */
+@Composable
+private fun RowStatus(launch: ApiLaunch) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val colour = statusColour(launch.state)
+        Canvas(Modifier.size(9.dp)) { drawCircle(colour) }
+        val status = if (launch.state == LaunchState.SCRUBBED) {
+            stringResource(R.string.outcome_scrubbed)
+        } else {
+            launch.status ?: stringResource(R.string.status_unknown)
+        }
+        Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (launch.state == LaunchState.HOLD) {
+            Text(stringResource(R.string.chip_on_hold), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour)
+        }
+        if (launch.watchUrl != null) {
+            Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
         }
     }
 }

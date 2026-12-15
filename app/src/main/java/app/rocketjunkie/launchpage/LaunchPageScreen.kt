@@ -285,8 +285,13 @@ private fun WatchPanel(launch: ApiLaunch, stream: ApiStream?, why: (@Composable 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                    Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.stream_none_hint), color = SkyDim, textAlign = TextAlign.Center)
+                    // A try that is over has nothing more coming.
+                    if (launch.state.isOutcome) {
+                        Text(stringResource(R.string.stream_never), style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stream_none_hint), color = SkyDim, textAlign = TextAlign.Center)
+                    }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
