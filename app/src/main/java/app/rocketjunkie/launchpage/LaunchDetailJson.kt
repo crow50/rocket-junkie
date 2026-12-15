@@ -61,6 +61,7 @@ object LaunchDetailJson {
             title = text(o, "title"),
             publisher = text(o, "publisher"),
             language = text(o, "language"),
+            ll2Type = o.optJSONObject("ll2Type")?.let { text(it, "name") },
             playbackKind = text(o, "playbackKind"),
             hidden = o.optBoolean("hidden"),
             live = o.optBoolean("live"),

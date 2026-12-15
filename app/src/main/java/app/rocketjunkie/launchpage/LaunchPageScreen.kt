@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,11 +31,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -68,6 +71,15 @@ import app.rocketjunkie.theme.SectionLabel
 import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
+import app.rocketjunkie.watch.LocalStreamPlayer
+import app.rocketjunkie.watch.PictureInPictureWhen
+import app.rocketjunkie.watch.PickerEntry
+import app.rocketjunkie.watch.Playback
+import app.rocketjunkie.watch.PlayerFailure
+import app.rocketjunkie.watch.StreamLabel
+import app.rocketjunkie.watch.StreamPlayback
+import app.rocketjunkie.watch.rememberInPictureInPicture
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -80,10 +92,14 @@ fun LaunchPageScreen(
     onRetry: () -> Unit,
     onOpenLaunch: (String) -> Unit,
 ) {
+    // In a picture-in-picture window the page is just the player.
+    val inPip = rememberInPictureInPicture()
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) {
-                Text(stringResource(R.string.back))
+            if (!inPip) {
+                TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(stringResource(R.string.back))
+                }
             }
             when (state) {
                 LaunchPageState.Loading -> Centered {
@@ -100,7 +116,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, onOpenLaunch)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch)
             }
         }
     }
@@ -111,6 +127,7 @@ private fun LoadedPage(
     state: LaunchPageState.Loaded,
     moment: Moment,
     settings: LaunchListSettings,
+    inPip: Boolean,
     onOpenLaunch: (String) -> Unit,
 ) {
     val locale = currentLocale()
@@ -122,80 +139,130 @@ private fun LoadedPage(
     val whys = whys(state)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
+    val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
+    // The Stream the user chose; until they choose, the best one. Pinned once playing, so a refresh that
+    // re-ranks the Streams never changes the video under them. If a pinned Stream is withdrawn, the
+    // panel goes back to inviting a tap on the best one rather than starting another video.
+    var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var playing by rememberSaveable { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
+    val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
+    val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
+    val embedded = selected?.playback as? Playback.Embedded
+    val watching = playing && embedded != null && selected?.stream?.id == pickedId
+    val uris = LocalUriHandler.current
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    PictureInPictureWhen(enabled = watching && failure == null && embedded?.pictureInPicture == true)
+    /** Watching starts at the top of the page, where the player is fully in view. */
+    fun watch(entry: PickerEntry) {
+        when (val playback = entry.playback) {
+            is Playback.Embedded -> {
+                pickedId = entry.stream.id
+                playing = true
+                failed = null
+                scope.launch { scroll.animateScrollTo(0) }
+            }
+            is Playback.OpenLink -> uris.openWebPage(playback.url)
+        }
+    }
+    val side = if (inPip) 0.dp else 16.dp
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(start = side, end = side, bottom = if (inPip) 0.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Which Launch this is, before anything about it.
-        Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        StatusLine(launch)
-        ScrubBanners(
-            state = state,
-            display = display,
-            onOpenLaunch = onOpenLaunch,
-            whyScrubbed = why(SCRUB),
-            whyPrevious = why(PREVIOUS),
+        if (!inPip) {
+            // Which Launch this is, before anything about it.
+            Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            StatusLine(launch)
+            ScrubBanners(
+                state = state,
+                display = display,
+                onOpenLaunch = onOpenLaunch,
+                whyScrubbed = why(SCRUB),
+                whyPrevious = why(PREVIOUS),
+            )
+        }
+
+        WatchPanel(
+            launch = launch,
+            entry = selected,
+            mode = when {
+                !watching || embedded == null -> WatchMode.Idle
+                failure != null -> WatchMode.Failed(failure, embedded.videoId)
+                else -> WatchMode.Playing(embedded.videoId)
+            },
+            inPip = inPip,
+            why = selected?.let { why(streamKey(it.stream)) },
+            onWatch = { selected?.let(::watch) },
+            onFailure = { code -> selected?.let { failed = it.stream.id to StreamPlayback.failure(code) } },
         )
 
-        val streams = detail.streams.filterNot { it.hidden }
-        WatchPanel(launch, streams.firstOrNull(), streams.firstOrNull()?.let { why(streamKey(it)) })
+        if (!inPip) {
+            When(detail, moment, display)
 
-        When(detail, moment, display)
+            // Choosing one makes it the Stream above; the one it replaces joins the list.
+            val others = entries.filterNot { it === selected }
+            if (others.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.section_other_streams))
+                CardGroup(others) { entry ->
+                    val stream = entry.stream
+                    val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
+                    LinkRow(
+                        mark = if (entry.playback is Playback.Embedded) "▶" else "↗",
+                        title = streamTitle(stream),
+                        under = by,
+                        label = labelText(entry.label),
+                        live = stream.live,
+                        onClick = { watch(entry) },
+                        why = why(streamKey(stream)),
+                    )
+                }
+            }
 
-        val others = streams.drop(1)
-        if (others.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.section_other_streams))
-            CardGroup(others) { stream ->
-                val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
-                LinkRow(
-                    mark = "▶",
-                    title = streamTitle(stream),
-                    under = by,
-                    live = stream.live,
-                    url = stream.url,
-                    why = why(streamKey(stream)),
-                )
+            SectionLabel(stringResource(R.string.section_mission))
+            if (detail.mission != null || detail.missionDescription != null) {
+                Fact(detail.mission ?: stringResource(R.string.fact_mission)) {
+                    detail.missionDescription?.let { Text(it) }
+                }
             }
-        }
+            if (launch.rocket != null || detail.agency != null) {
+                Fact(stringResource(R.string.fact_rocket)) {
+                    launch.rocket?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                    detail.agency?.let { Text(stringResource(R.string.fact_flown_by, it)) }
+                }
+            }
+            // The pad's map sits with the pad; every other Reference is listed to read.
+            val (maps, pages) = detail.references.partition { it.about == "pad" && it.kind == "map" }
+            launch.padName?.let { pad ->
+                Fact(stringResource(R.string.fact_pad)) {
+                    Text(pad, fontWeight = FontWeight.SemiBold)
+                    maps.forEach { MapLink(it, why(referenceKey(it))) }
+                }
+            }
 
-        SectionLabel(stringResource(R.string.section_mission))
-        if (detail.mission != null || detail.missionDescription != null) {
-            Fact(detail.mission ?: stringResource(R.string.fact_mission)) {
-                detail.missionDescription?.let { Text(it) }
+            if (pages.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.section_read_up))
+                CardGroup(pages) { reference ->
+                    val type = referenceType(reference)
+                    LinkRow(
+                        mark = if (reference.kind == "wikipedia") "W" else "↗",
+                        title = reference.aboutName ?: type,
+                        under = if (reference.aboutName == null) "" else type,
+                        label = null,
+                        live = false,
+                        onClick = { uris.openWebPage(reference.url) },
+                        why = why(referenceKey(reference)),
+                    )
+                }
             }
-        }
-        if (launch.rocket != null || detail.agency != null) {
-            Fact(stringResource(R.string.fact_rocket)) {
-                launch.rocket?.let { Text(it, fontWeight = FontWeight.SemiBold) }
-                detail.agency?.let { Text(stringResource(R.string.fact_flown_by, it)) }
-            }
-        }
-        // The pad's map sits with the pad; every other Reference is listed to read.
-        val (maps, pages) = detail.references.partition { it.about == "pad" && it.kind == "map" }
-        launch.padName?.let { pad ->
-            Fact(stringResource(R.string.fact_pad)) {
-                Text(pad, fontWeight = FontWeight.SemiBold)
-                maps.forEach { MapLink(it, why(referenceKey(it))) }
-            }
-        }
 
-        if (pages.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.section_read_up))
-            CardGroup(pages) { reference ->
-                val type = referenceType(reference)
-                LinkRow(
-                    mark = if (reference.kind == "wikipedia") "W" else "↗",
-                    title = reference.aboutName ?: type,
-                    under = if (reference.aboutName == null) "" else type,
-                    live = false,
-                    url = reference.url,
-                    why = why(referenceKey(reference)),
-                )
-            }
+            // The page already has side padding, so the banners add none.
+            StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings, sidePadding = 0.dp)
         }
-
-        // The page already has side padding, so the banners add none.
-        StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings, sidePadding = 0.dp)
     }
 
     // The item may be gone after a refresh; then there is nothing left to explain.
@@ -267,15 +334,78 @@ private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: ()
     }
 }
 
-/** The best Stream, large and first: one tap to watch. Says so where there is none. */
+/** What the Watch panel is doing. */
+private sealed interface WatchMode {
+    /** Nothing playing: the panel invites a tap. */
+    data object Idle : WatchMode
+
+    data class Playing(val videoId: String) : WatchMode
+
+    /** The player could not play the video; the way out is to open it in YouTube. */
+    data class Failed(val failure: PlayerFailure, val videoId: String) : WatchMode
+}
+
+/** How a Stream says who it comes from. We never call one official ourselves; LL2's own name is shown as LL2's. */
 @Composable
-private fun WatchPanel(launch: ApiLaunch, stream: ApiStream?, why: (@Composable () -> Unit)?) {
+private fun labelText(label: StreamLabel): String? = when (label) {
+    is StreamLabel.Ll2Type -> label.name
+    StreamLabel.ThirdPartyMatchedByUs -> stringResource(R.string.stream_third_party)
+    StreamLabel.None -> null
+}
+
+/** The chosen Stream, large and first: one tap to watch it. Says so where there is none. */
+@Composable
+private fun WatchPanel(
+    launch: ApiLaunch,
+    entry: PickerEntry?,
+    mode: WatchMode,
+    inPip: Boolean,
+    why: (@Composable () -> Unit)?,
+    onWatch: () -> Unit,
+    onFailure: (Int) -> Unit,
+) {
+    val stream = entry?.stream
     val uris = LocalUriHandler.current
+    if (stream != null && mode is WatchMode.Playing) {
+        // Nothing is drawn over the player, and it is never smaller than YouTube's 200 x 200 minimum:
+        // it is the width of the page at 16:9. What goes with it sits beneath.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The panel's own sky shows until the player is ready, so the change is not a flash of black. It is
+            // behind the player and covered by it: nothing is ever drawn in front of the player.
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
+                Sky(launch.id.hashCode(), Modifier.matchParentSize())
+                LocalStreamPlayer.current.Player(
+                    videoId = mode.videoId,
+                    onError = onFailure,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (!inPip) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
+                        if (by.isNotEmpty()) Muted(by)
+                        labelText(entry.label)?.let { Muted(it) }
+                    }
+                    why?.invoke()
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (stream.live) Pill(stringResource(R.string.stream_live), Color(0xFFD32F2F))
+                    Box(modifier = Modifier.weight(1f))
+                    TextButton(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
+                        Text(stringResource(R.string.open_in_youtube))
+                    }
+                }
+            }
+        }
+        return
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .let { if (stream != null) it.clickable { uris.openWebPage(stream.url) } else it },
+            .let { if (stream != null && mode is WatchMode.Idle) it.clickable(onClick = onWatch) else it },
     ) {
         Sky(launch.id.hashCode(), Modifier.matchParentSize())
         CompositionLocalProvider(LocalContentColor provides SkyText) {
@@ -295,20 +425,44 @@ private fun WatchPanel(launch: ApiLaunch, stream: ApiStream?, why: (@Composable 
                 }
             } else {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        PlayBadge(68)
-                        Text(
-                            stringResource(if (launch.state.isOutcome) R.string.watch_replay else R.string.watch),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                    if (mode is WatchMode.Failed) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    when (mode.failure) {
+                                        PlayerFailure.NOT_EMBEDDABLE -> R.string.player_not_embeddable
+                                        PlayerFailure.UNAVAILABLE -> R.string.player_unavailable
+                                        PlayerFailure.OTHER -> R.string.player_failed
+                                    },
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                            Button(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
+                                Text(stringResource(R.string.open_in_youtube))
+                            }
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            PlayBadge(68)
+                            Text(
+                                stringResource(if (launch.state.isOutcome) R.string.watch_replay else R.string.watch),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
                             if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodySmall, color = SkyDim)
+                            labelText(entry.label)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SkyDim) }
                         }
                         why?.invoke()
                     }
@@ -397,12 +551,19 @@ private fun <T> CardGroup(items: List<T>, row: @Composable (T) -> Unit) {
     }
 }
 
-/** A Stream or Reference: tap the row to open it, or its info button to see where it came from. */
+/** A Stream or Reference: tap the row to use it, or its info button to see where it came from. */
 @Composable
-private fun LinkRow(mark: String, title: String, under: String, live: Boolean, url: String, why: (@Composable () -> Unit)?) {
-    val uris = LocalUriHandler.current
+private fun LinkRow(
+    mark: String,
+    title: String,
+    under: String,
+    label: String?,
+    live: Boolean,
+    onClick: () -> Unit,
+    why: (@Composable () -> Unit)?,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { uris.openWebPage(url) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(36.dp)) {
@@ -412,6 +573,7 @@ private fun LinkRow(mark: String, title: String, under: String, live: Boolean, u
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (under.isNotEmpty()) Muted(under)
+            if (label != null) Muted(label)
             if (live) Text(stringResource(R.string.stream_live), style = MaterialTheme.typography.labelLarge, color = Flame)
         }
         why?.invoke()

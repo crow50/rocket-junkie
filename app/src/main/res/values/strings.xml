@@ -98,6 +98,11 @@
     <string name="precision_hour">Time is good to the hour</string>
     <string name="watch_replay">Watch replay</string>
     <string name="stream_none_hint">We\'ll show one here when it\'s listed.</string>
+    <string name="stream_third_party">Third-party · matched by us</string>
+    <string name="open_in_youtube">Open in YouTube</string>
+    <string name="player_not_embeddable">This video can\'t be played here.</string>
+    <string name="player_unavailable">This video isn\'t available.</string>
+    <string name="player_failed">The video couldn\'t be played.</string>
     <string name="section_other_streams">Other streams</string>
     <string name="section_mission">The mission</string>
     <string name="section_read_up">Read up</string>
