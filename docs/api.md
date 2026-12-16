@@ -502,13 +502,13 @@ and `provenance` says which retrieval it came from.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `vehicle` | object or null | The rocket's configuration. Every value is as LL2 gives it, in metres, tonnes, kilonewtons or kilograms as named, and `null` when LL2 does not give it. |
+| `vehicle` | object or null | The rocket's configuration: `fullName`, `variant`, `reusable`, `lengthM`, `diameterM`, `liftoffMassT` (tonnes), `thrustKn` (kilonewtons), `leoCapacityKg`, `gtoCapacityKg`, `maidenFlight` (a date), and LL2's counts `totalLaunches`, `successfulLaunches`, `failedLaunches`, `attemptedLandings` and `successfulLandings`. Every value is as LL2 gives it, in the unit named, and `null` when LL2 does not give it. |
 | `boosters` | array or null | One entry per stage LL2 lists, in its order: a Falcon 9 has one, a Falcon Heavy three. Empty when LL2 lists none, `null` when it has said nothing. |
 | `provenance` | object | The retrieval it came from: `class` (always `Asserted`), `agent`, `method` (`rocket-detail`), `retrievedAt` and `sourceUrl`. |
 
 A booster has `type` (`Core`, `Strap-on Booster`, or a name not seen before), `reused`, `flightNumber`
 (which flight of this booster the Launch is), `serialNumber`, `previousFlightDate`,
-`turnaroundSeconds` (since that flight), its own record (`flights`, `attemptedLandings`,
+`turnaroundSeconds` (since that flight; `null` when LL2 gives none or a zero duration), its own record (`flights`, `attemptedLandings`,
 `successfulLandings`) and a `landing` or `null`. A landing has `attempt` (whether one is planned),
 `success` (`null` until LL2 gives an outcome), `description`, `downrangeKm`, and `location` and `type`,
 each `{ "name", "abbrev" }` or `null`, with names not seen before passed through as given.

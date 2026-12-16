@@ -153,6 +153,7 @@
     <string name="landing_label">Landing</string>
     <string name="landing_label_for">Landing · %1$s</string>
     <string name="landing_planned">Landing planned</string>
+    <string name="landing_unreported">Landing result not reported</string>
     <string name="landing_landed">Landed</string>
     <string name="landing_failed">Landing failed</string>
     <string name="landing_none">No landing planned</string>

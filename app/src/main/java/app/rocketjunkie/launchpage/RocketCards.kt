@@ -15,7 +15,14 @@ data class RocketCard(val section: RocketSection, val label: String, val title: 
  * landing. A value the API does not give leaves its line out, and a card with nothing to say is not
  * drawn, so nothing is shown as zero or as a guess.
  */
-fun rocketCards(detail: ApiRocketDetail, format: RocketFormat, display: TimeDisplay, resources: Resources): List<RocketCard> {
+fun rocketCards(
+    detail: ApiRocketDetail,
+    format: RocketFormat,
+    display: TimeDisplay,
+    resources: Resources,
+    /** The Launch has lifted off, so a landing with no outcome is one LL2 has not reported, not one still to come. */
+    launched: Boolean = false,
+): List<RocketCard> {
     fun s(id: Int, vararg args: Any) = resources.getString(id, *args)
     val cards = mutableListOf<RocketCard>()
 
@@ -32,30 +39,31 @@ fun rocketCards(detail: ApiRocketDetail, format: RocketFormat, display: TimeDisp
                 val launches = resources.getQuantityString(R.plurals.rocket_launches, total, total)
                 v.successfulLaunches?.let { s(R.string.rocket_launches_successful, launches, it) } ?: launches
             },
-            if (v.successfulLandings != null && v.attemptedLandings != null) s(R.string.rocket_landings, v.successfulLandings, v.attemptedLandings) else null,
+            if (v.successfulLandings != null && (v.attemptedLandings ?: 0) > 0) s(R.string.rocket_landings, v.successfulLandings, v.attemptedLandings!!) else null,
         )
         if (lines.isNotEmpty()) cards += RocketCard(RocketSection.ROCKET, s(R.string.rocket_specs), null, lines)
     }
 
     val boosters = detail.boosters.orEmpty()
     for (b in boosters) {
-        val flights = b.flights?.let { resources.getQuantityString(R.plurals.booster_flown, it, it) }
-        val record = if (b.successfulLandings != null && b.attemptedLandings != null) {
-            if (flights != null) s(R.string.booster_record, flights, b.successfulLandings, b.attemptedLandings) else null
+        val flights = b.flights?.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.booster_flown, it, it) }
+        val record = if (b.successfulLandings != null && (b.attemptedLandings ?: 0) > 0) {
+            if (flights != null) s(R.string.booster_record, flights, b.successfulLandings, b.attemptedLandings!!) else null
         } else {
             flights
         }
         val lines = listOfNotNull(
             when {
-                b.reused == false -> s(R.string.booster_first_flight)
+                // "First flight" only where nothing says otherwise: a later flight number wins.
+                b.reused == false && (b.flightNumber == null || b.flightNumber == 1) -> s(R.string.booster_first_flight)
                 b.flightNumber != null && b.reused == true -> s(R.string.booster_flight_reused, b.flightNumber)
                 b.flightNumber != null -> s(R.string.booster_flight, b.flightNumber)
                 b.reused == true -> s(R.string.booster_reused)
                 else -> null
             },
             b.previousFlightDate?.let { date ->
-                val when_ = display.date(date)
-                b.turnaroundSeconds?.let { s(R.string.booster_last_flew, when_, format.turnaround(it)) } ?: s(R.string.booster_last_flew_only, when_)
+                val day = display.date(date)
+                b.turnaroundSeconds?.let { s(R.string.booster_last_flew, day, format.turnaround(it)) } ?: s(R.string.booster_last_flew_only, day)
             },
             record,
         )
@@ -70,7 +78,7 @@ fun rocketCards(detail: ApiRocketDetail, format: RocketFormat, display: TimeDisp
                 l.success == true -> s(R.string.landing_landed)
                 l.success == false -> s(R.string.landing_failed)
                 l.attempt == false -> s(R.string.landing_none)
-                l.attempt == true -> s(R.string.landing_planned)
+                l.attempt == true -> s(if (launched) R.string.landing_unreported else R.string.landing_planned)
                 else -> null
             },
             l.downrangeKm?.let { s(R.string.landing_downrange, format.distance(it)) },

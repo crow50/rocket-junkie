@@ -1,6 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, fakeLl2, launch, MIN, resetDb, T0 } from "./support/fake-ll2";
+import { liveLaunchForSource, recordInferredFact } from "../src/domain";
+import { db, fakeLl2, iso, launch, MIN, resetDb, T0, U } from "./support/fake-ll2";
 import real from "./fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json";
 
 // Issue #60: a rocket's configuration, boosters and landings arrive with the detailed lookups (ADR-0006,
@@ -89,6 +90,52 @@ describe("rocket detail from a detailed lookup", () => {
     await ll2.runTo(ll2.now + 30 * MIN);
     expect((await page()).rocketDetail.boosters).toHaveLength(1);
     expect((await page()).rocketDetail.vehicle.lengthM).toBe(70);
+  });
+
+  it("keeps what an earlier lookup said of a part a later detailed lookup does not give", async () => {
+    const ll2 = world();
+    await runFor(ll2, 15);
+    // Detailed, but with no stage list and a configuration that has lost its name.
+    const partial = rocket();
+    delete partial.launcher_stage;
+    partial.configuration = { id: 164, response_mode: "detailed" };
+    ll2.show(launch(T0 + 150 * MIN, { n: 1, rocket: partial }));
+    await ll2.runTo(T0 + 100 * MIN);
+    expect(ll2.lookups.filter((l) => l.mode === "detailed").length).toBeGreaterThan(1);
+
+    const { rocketDetail } = await page();
+    expect(rocketDetail.boosters[0].serialNumber).toBe("B1093");
+    expect(rocketDetail.vehicle.fullName).toBe("Falcon 9 Block 5");
+  });
+
+  it("replaces the boosters when LL2 says, in a detailed lookup, that it lists none", async () => {
+    const ll2 = world();
+    await runFor(ll2, 15);
+    const unassigned = rocket();
+    unassigned.launcher_stage = [];
+    ll2.show(launch(T0 + 150 * MIN, { n: 1, rocket: unassigned }));
+    await ll2.runTo(T0 + 100 * MIN);
+    expect((await page()).rocketDetail.boosters).toEqual([]);
+  });
+
+  it("leaves a Scrubbed try as it was, though a later lookup shows another rocket", async () => {
+    const ll2 = world();
+    await runFor(ll2, 15);
+    const held = (await liveLaunchForSource(db, U(1)))!;
+    await recordInferredFact(
+      db,
+      { type: "launch", id: held.item.id },
+      { key: "status", value: "Scrubbed", evidence: "test" },
+      { class: "Derived", rule: "scrub-inference", ruleVersion: "1", method: "test", retrievedAt: iso(T0), derivedFrom: [held.entityId] },
+    );
+    const other = rocket();
+    other.launcher_stage[0].launcher.serial_number = "B9999";
+    ll2.show(launch(T0 + 150 * MIN, { n: 1, rocket: other }));
+    await ll2.runTo(T0 + 100 * MIN);
+    // The scrubbed try keeps its own rocket; the next try, a new Launch, has the one LL2 now shows.
+    const kept = await db.prepare("SELECT boosters FROM launch_rocket_detail WHERE launch_id = ?").bind(held.item.id).first<{ boosters: string }>();
+    expect(JSON.parse(kept!.boosters)[0].serialNumber).toBe("B1093");
+    expect((await page()).rocketDetail.boosters[0].serialNumber).toBe("B9999");
   });
 
   it("follows the landing outcome when a lookup after liftoff gives it", async () => {

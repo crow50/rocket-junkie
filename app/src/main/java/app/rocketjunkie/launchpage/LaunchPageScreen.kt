@@ -55,6 +55,7 @@ import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.LaunchTiming
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.RowTiming
@@ -253,7 +254,8 @@ private fun LoadedPage(
             detail.rocketDetail?.let { rocketDetail ->
                 val format = remember(locale) { RocketFormat(locale) }
                 val resources = LocalContext.current.resources
-                val cards = rocketCards(rocketDetail, format, display, resources)
+                val launched = launch.state == LaunchState.IN_FLIGHT || launch.state.isOutcome
+                val cards = rocketCards(rocketDetail, format, display, resources, launched)
                 for (section in RocketSection.entries) {
                     val ofSection = cards.filter { it.section == section }
                     if (ofSection.isEmpty()) continue

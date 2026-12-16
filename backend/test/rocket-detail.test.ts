@@ -79,6 +79,11 @@ describe("a booster", () => {
     expect(detail?.boosters?.[0]).toMatchObject({ reused: false, flightNumber: 1, previousFlightDate: null, turnaroundSeconds: null });
   });
 
+  it("has no turnaround when LL2 gives a zero duration, which no real turnaround is", () => {
+    const detail = rocketDetailOf(launch((r) => (r.launcher_stage[0].turn_around_time = "P0D")));
+    expect(detail?.boosters?.[0].turnaroundSeconds).toBeNull();
+  });
+
   it("keeps every stage, in LL2's order, for a rocket with side boosters", () => {
     const detail = rocketDetailOf(
       launch((r) => {

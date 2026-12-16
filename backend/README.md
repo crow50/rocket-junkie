@@ -159,7 +159,7 @@ about 3,600. A run that hits the limit fails part-way through, and each retry ke
 attempts stored. This is not yet measured against real data (ADR-0005). Stream lookups meet the Free
 plan's limit: in tests, a tick with a first lookup issued about 38 statements, plus 12 for each new
 Stream and 13 for each new `info_urls` Reference. A lookup cut off part-way stays owed, and each
-retry costs another LL2 call.
+retry costs another LL2 call. The rocket normalizer ([#60](https://github.com/crow50/rocket-junkie/issues/60)) adds about 3 queries for each page of detailed lookups and 4 more for each Launch whose rocket detail changed, so a first lookup now issues about 45 statements before the Stream and Reference writes. Storing `next_due_at` is left out of a tick that has already used too many queries ([ADR-0007](../docs/adr/0007-stored-read-copies-and-quiet-ticks.md)).
 
 **D1 cost.** The free plan limits the rows D1 reads and writes, so every request and every tick counts
 its own, from the `meta` D1 returns with each query (`src/d1-meter.ts`), and logs the numbers (`d1`:

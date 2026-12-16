@@ -69,6 +69,7 @@ export interface RocketDetail {
 
 type Obj = Record<string, unknown>;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const positive = (n: number | null): number | null => (n !== null && n > 0 ? n : null);
 const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
 
 /** Whole seconds of an ISO 8601 duration in days and smaller (`P46DT22H16M26S`); null for any other. */
@@ -128,7 +129,8 @@ function booster(stage: Obj): Booster {
     flightNumber: num(stage.launcher_flight_number),
     serialNumber: str(launcher.serial_number),
     previousFlightDate: str(stage.previous_flight_date),
-    turnaroundSeconds: isoDurationSeconds(stage.turn_around_time),
+    // A zero duration is LL2's blank, not a turnaround.
+    turnaroundSeconds: positive(isoDurationSeconds(stage.turn_around_time)),
     flights: num(launcher.flights),
     attemptedLandings: num(launcher.attempted_landings),
     successfulLandings: num(launcher.successful_landings),

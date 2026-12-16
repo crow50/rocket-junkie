@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import app.rocketjunkie.launchlist.DataFreshness
 import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.fixture
@@ -114,6 +115,29 @@ class RocketSectionsTest {
     }
 
     @Test
+    fun aBoosterNotMarkedReusedButOnALaterFlightSaysWhichFlightNotFirst() {
+        show(withBooster { copy(reused = false, flightNumber = 3) })
+
+        assertShows("Flight 3")
+        assertNowhere("First flight")
+    }
+
+    @Test
+    fun aRecordOfNothingIsLeftOutRatherThanShownAsZero() {
+        show(
+            with(
+                rocket.copy(
+                    vehicle = rocket.vehicle!!.copy(attemptedLandings = 0, successfulLandings = 0),
+                    boosters = listOf(core.copy(flights = 0, attemptedLandings = 0, successfulLandings = 0)),
+                ),
+            ),
+        )
+
+        assertNowhere("0 landings", "Flown 0 times", "0 of 0")
+        assertShows("656 launches, 655 successful")
+    }
+
+    @Test
     fun aMissingValueLeavesOutItsLineAndAnEmptyCardIsNotDrawn() {
         show(
             with(
@@ -134,6 +158,21 @@ class RocketSectionsTest {
         show(withLanding { copy(success = true) })
         assertShows("Landed")
         assertNowhere("Landing planned")
+    }
+
+    @Test
+    fun aLandingWithNoOutcomeAfterLiftoffSaysTheResultIsNotReportedNotThatItIsPlanned() {
+        val flown = base.copy(launch = base.launch.copy(state = LaunchState.SUCCESS))
+        show(flown)
+
+        assertShows("Landing result not reported")
+        assertNowhere("Landing planned")
+    }
+
+    @Test
+    fun aLandingInFlightIsNotYetPlannedEither() {
+        show(base.copy(launch = base.launch.copy(state = LaunchState.IN_FLIGHT)))
+        assertShows("Landing result not reported")
     }
 
     @Test

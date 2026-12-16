@@ -4,7 +4,7 @@ This follows ADR-0003, ADR-0004 and ADR-0006. The Launch page shows the rocket's
 
 Two parts are kept per Launch, each as one JSON text: the **vehicle** (the configuration) and the **boosters** (an array of stages, each with its landing). They are written together, at most once per lookup, and only when either changed, so an unchanged lookup writes nothing (and, by ADR-0007, leaves the read API's version alone). Their Provenance is the retrieval that last wrote them, through `activity_id`, as `launch_history` does. The source is always Launch Library 2, so the class is always Asserted; nothing about a rocket is derived.
 
-A part a response does not give is kept as it was, as ADR-0004 says for any field: a lighter response, or a detailed one with no stage list, never retracts what a fuller one said. Values are stored as LL2 gives them, in its units (metres, tonnes, kilonewtons, kilograms), with LL2's `turn_around_time` read as whole seconds. A type or landing place not seen before passes through under the name given. A scrubbed try is left as it was.
+A part a response does not give is kept as it was, as ADR-0004 says for any field: a lighter response, or a detailed one that has no `launcher_stage` at all or a configuration it cannot read, never retracts what a fuller one said. A stage list that is present and empty is different: it is LL2 saying it lists none (a booster taken off the Launch), as an empty stream list withdraws Streams, so the stored boosters become an empty list. Values are stored as LL2 gives them, in its units (metres, tonnes, kilonewtons, kilograms), with LL2's `turn_around_time` read as whole seconds. A type or landing place not seen before passes through under the name given. A scrubbed try is left as it was.
 
 ## Considered Options
 
@@ -15,7 +15,10 @@ A part a response does not give is kept as it was, as ADR-0004 says for any fiel
 
 ## Consequences
 
-- Until a Launch has had a detailed lookup (about a day before liftoff) `rocketDetail` is `null`. The page shows nothing for it, not a placeholder.
+- Until a Launch has had a detailed lookup (the first is made when its target time is known to the hour, then about 24 hours and 1 hour before liftoff) `rocketDetail` is `null`. The page shows nothing for it, not a placeholder.
 - A booster's reuse and a landing's place can be assigned late, or change, up to liftoff; the 24-hour and 1-hour lookups pick the change up, and an unplanned change in between is seen only at the next lookup.
 - The table is read by the API, so it has the read-version triggers of ADR-0007. A table added to the read API later must get them too.
 - Querying across Launches (all drone-ship landings, say) needs SQLite's JSON functions or a later migration into columns.
+- Both parts share one retrieval (`activity_id`), so the Provenance says when the stored value was last written, not when LL2 last confirmed it, and when one part changed and the other was kept it names the later retrieval for both. A lookup that finds nothing changed writes nothing, so the stored retrieval stays the one that first showed this value.
+- The configuration's launch and landing counts (`totalLaunches`, `successfulLandings`, and so on) are LL2's counts as of the lookup, so a Launch that flew long ago shows the count from when it was last looked up, not from its liftoff.
+- A landing with no outcome after liftoff is shown as "result not reported", from the Launch's own status, so a missing outcome is not mistaken for a landing still to come.
