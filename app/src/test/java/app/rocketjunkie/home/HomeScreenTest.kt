@@ -1,0 +1,162 @@
+package app.rocketjunkie.home
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import app.rocketjunkie.visibility.GeoPoint
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Seam: the screen where the user sets Home (issue #15). Expected strings are literals. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h2000dp")
+class HomeScreenTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private var done = 0
+    private val store by lazy { HomeStore(composeRule.activity) }
+
+    private fun show() = composeRule.setContent { HomeRoute(store, onDone = { done++ }) }
+
+    private fun type(field: String, text: String) {
+        composeRule.onNodeWithText(field).performTextClearance()
+        composeRule.onNodeWithText(field).performTextInput(text)
+    }
+
+    private fun save(latitude: String, longitude: String) {
+        type("Latitude", latitude)
+        type("Longitude", longitude)
+        composeRule.onNodeWithText("Save").performClick()
+    }
+
+    private val outOfRange = "Enter a latitude from -90 to 90 and a longitude from -180 to 180."
+
+    @Test
+    fun itSaysHomeStaysOnThePhone() {
+        show()
+
+        composeRule.onNodeWithText("It stays on this phone and is never sent to us.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun typedCoordinatesBecomeHome() {
+        show()
+
+        save("28.39", "-80.6")
+
+        assertEquals(GeoPoint(28.39, -80.6), store.home())
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun aDecimalCommaAndStraySpacesAreRead() {
+        show()
+
+        save(" 52,52 ", "13,405")
+
+        assertEquals(GeoPoint(52.52, 13.405), store.home())
+    }
+
+    @Test
+    fun whatIsNotAPlaceOnEarthIsRefusedAndNothingIsSaved() {
+        show()
+
+        for ((latitude, longitude) in listOf("91" to "0", "0" to "181", "north" to "0", "" to "")) {
+            save(latitude, longitude)
+            composeRule.onNodeWithText(outOfRange).assertIsDisplayed()
+        }
+
+        assertNull(store.home())
+        assertEquals(0, done)
+    }
+
+    @Test
+    fun aSavedHomeIsShownAndCanBeRemoved() {
+        store.setHome(GeoPoint(28.39, -80.6))
+        show()
+
+        composeRule.onNodeWithText("28.39").assertIsDisplayed()
+        composeRule.onNodeWithText("-80.6").assertIsDisplayed()
+        composeRule.onNodeWithText("Remove location").performClick()
+
+        assertNull(store.home())
+        composeRule.onAllNodes(hasText("28.39")).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Remove location")).assertCountEquals(0)
+    }
+
+    private val locationManager
+        get() = composeRule.activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+    private fun grantLocation() = shadowOf(composeRule.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+    private fun usePhoneLocation() = composeRule.onNodeWithText("Use this phone's location").performClick()
+
+    @Test
+    fun thePhonesLocationBecomesHome() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        shadowOf(locationManager).simulateLocation(
+            Location(LocationManager.NETWORK_PROVIDER).apply {
+                latitude = 28.39
+                longitude = -80.6
+                time = System.currentTimeMillis()
+            },
+        )
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+
+        assertEquals(GeoPoint(28.39, -80.6), store.home())
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun withNoLocationToBeHadItSaysSo() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("No location is available right now. Enter it below.").assertIsDisplayed()
+        assertNull(store.home())
+    }
+
+    @Test
+    fun aRefusedPermissionLeavesTheTypedWayIn() {
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+        val asked = shadowOf(composeRule.activity).lastRequestedPermission
+        assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION), asked.requestedPermissions.toList())
+        composeRule.runOnUiThread {
+            composeRule.activity.onRequestPermissionsResult(
+                asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
+            )
+        }
+
+        composeRule.onNodeWithText("Location permission is off. Enter your latitude and longitude below.").assertIsDisplayed()
+        assertNull(store.home())
+    }
+}

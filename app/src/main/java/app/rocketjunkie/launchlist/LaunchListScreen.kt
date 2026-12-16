@@ -65,6 +65,12 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.theme.ThemeChoice
+import app.rocketjunkie.visibility.ExplainedVisibilityChip
+import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.LaunchVisibility
+import app.rocketjunkie.visibility.SetHomePrompt
+import app.rocketjunkie.visibility.VisibilityEstimate
+import app.rocketjunkie.visibility.launchVisibility
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -97,6 +103,7 @@ fun LaunchListRoute(
     viewModel: LaunchListViewModel,
     onOpen: (String) -> Unit,
     onWatch: (launchId: String, streamId: String) -> Unit,
+    onSetHome: () -> Unit,
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
 ) {
@@ -106,6 +113,7 @@ fun LaunchListRoute(
     val moment = rememberMoment(viewModel.environment)
     val follows = viewModel.environment.follows
     val followed by follows.followed.collectAsState()
+    val home by viewModel.environment.home.collectAsState()
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -118,6 +126,8 @@ fun LaunchListRoute(
         onTheme = onTheme,
         followed = followed,
         onFollow = follows::set,
+        home = home,
+        onSetHome = onSetHome,
     )
 }
 
@@ -137,6 +147,10 @@ fun LaunchListScreen(
     /** The ids of the followed Launches. */
     followed: Set<String> = emptySet(),
     onFollow: (launchId: String, follow: Boolean) -> Unit = { _, _ -> },
+    /** Home, from which each Launch's Visibility is estimated; null until the user sets it. */
+    home: GeoPoint? = null,
+    /** Opens the screen where Home is set. */
+    onSetHome: () -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -150,6 +164,7 @@ fun LaunchListScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f),
                 )
+                HomeButton(onSetHome)
                 ThemeButton(theme, onTheme)
             }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
@@ -165,7 +180,7 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow)
+                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome)
                 }
             }
         }
@@ -177,6 +192,14 @@ internal fun Centered(content: @Composable () -> Unit) {
     // Scrollable so pull-to-refresh still works on a full-screen message.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    }
+}
+
+@Composable
+private fun HomeButton(onSetHome: () -> Unit) {
+    val description = stringResource(R.string.home_button)
+    TextButton(onClick = onSetHome, modifier = Modifier.semantics { contentDescription = description }) {
+        Text("⌂", style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -217,6 +240,8 @@ private fun LoadedList(
     onWatch: (String, String) -> Unit,
     followed: Set<String>,
     onFollow: (String, Boolean) -> Unit,
+    home: GeoPoint?,
+    onSetHome: () -> Unit,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
@@ -228,6 +253,8 @@ private fun LoadedList(
         LaunchTiming.rows(shown, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
+    val visibilities = remember(rows, home) { rows.associate { it.launch.id to launchVisibility(it.launch, home) } }
+    fun estimate(row: LaunchRow) = (visibilities[row.launch.id] as? LaunchVisibility.Estimated)?.estimate
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
         LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
     }
@@ -235,6 +262,10 @@ private fun LoadedList(
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        // Asked once for the whole list rather than on every row that would have an estimate.
+        if (LaunchVisibility.NeedsHome in visibilities.values) {
+            item(key = "set-home") { SetHomePrompt(onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+        }
         item(key = "filter") {
             FilterChip(
                 selected = followedOnly,
@@ -261,11 +292,11 @@ private fun LoadedList(
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
                 item(key = spotlight.launch.id) {
-                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow)
+                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome)
                 }
             }
             items(members.filter { it != spotlight }, key = { it.launch.id }) {
-                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow)
+                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome)
             }
         }
     }
@@ -279,6 +310,8 @@ private fun SpotlightCard(
     onOpen: (String) -> Unit,
     followed: Boolean,
     onFollow: (String, Boolean) -> Unit,
+    estimate: VisibilityEstimate?,
+    onChangeHome: () -> Unit,
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
@@ -304,6 +337,7 @@ private fun SpotlightCard(
                 } else {
                     TimingText(timing, display)
                 }
+                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome) }
                 val url = launch.watchUrl
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -388,6 +422,8 @@ private fun LaunchRowView(
     onOpen: (String) -> Unit,
     followed: Boolean,
     onFollow: (String, Boolean) -> Unit,
+    estimate: VisibilityEstimate?,
+    onChangeHome: () -> Unit,
 ) {
     val launch = row.launch
     Surface(
@@ -411,6 +447,7 @@ private fun LaunchRowView(
                     if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RowTimingText(row.timing, display)
                     RowStatus(launch)
+                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome) }
                 }
             }
             // Beside the row's own tap target, not in it, so following does not open the Launch.

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
                 // The background reaches the screen's edges; what is on it keeps clear of the bars.
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.safeDrawingPadding()) {
-                        // Only two kinds of screen, so a saved stack of ids stands in for a navigation library.
+                        // Few kinds of screen, so a saved stack of ids and a flag stand in for a navigation library.
                         var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
                         // The Stream a tap on a live item of the list chose: (Launch id, Stream id).
                         var watchStream by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
@@ -89,9 +90,17 @@ class MainActivity : ComponentActivity() {
                         fun back() {
                             openPages = ArrayList(openPages.dropLast(1))
                         }
+                        // Set where Home is asked for; the screen beneath is returned to.
+                        var settingHome by rememberSaveable { mutableStateOf(false) }
+                        fun setHome() {
+                            settingHome = true
+                        }
                         val id = openPages.lastOrNull()
-                        if (id == null) {
-                            LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, theme = theme, onTheme = {
+                        if (settingHome) {
+                            BackHandler { settingHome = false }
+                            HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
+                        } else if (id == null) {
+                            LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme, onTheme = {
                                 theme = it
                                 themes.save(it)
                             })
@@ -102,6 +111,7 @@ class MainActivity : ComponentActivity() {
                                 LaunchPageRoute(
                                     pages, id, onBack = ::back, onOpenLaunch = ::open,
                                     watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                    onSetHome = ::setHome,
                                 )
                             }
                         }

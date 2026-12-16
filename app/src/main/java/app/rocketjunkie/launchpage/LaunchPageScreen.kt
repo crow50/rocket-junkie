@@ -74,6 +74,11 @@ import app.rocketjunkie.theme.SectionLabel
 import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
+import app.rocketjunkie.visibility.ExplainedVisibilityChip
+import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.LaunchVisibility
+import app.rocketjunkie.visibility.SetHomePrompt
+import app.rocketjunkie.visibility.launchVisibility
 import app.rocketjunkie.watch.LocalStreamPlayer
 import app.rocketjunkie.watch.PictureInPictureWhen
 import app.rocketjunkie.watch.PickerEntry
@@ -99,6 +104,10 @@ fun LaunchPageScreen(
     /** Whether the user follows this Launch. */
     followed: Boolean = false,
     onFollow: (Boolean) -> Unit = {},
+    /** Home, from which the Launch's Visibility is estimated; null until the user sets it. */
+    home: GeoPoint? = null,
+    /** Opens the screen where Home is set. */
+    onSetHome: () -> Unit = {},
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -136,7 +145,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome)
             }
         }
     }
@@ -150,6 +159,8 @@ private fun LoadedPage(
     inPip: Boolean,
     onOpenLaunch: (String) -> Unit,
     watchStreamId: String?,
+    home: GeoPoint?,
+    onSetHome: () -> Unit,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -226,6 +237,12 @@ private fun LoadedPage(
 
         if (!inPip) {
             When(detail, moment, display)
+
+            when (val visibility = remember(launch, home) { launchVisibility(launch, home) }) {
+                is LaunchVisibility.Estimated -> ExplainedVisibilityChip(launch.id, visibility.estimate, onSetHome)
+                LaunchVisibility.NeedsHome -> SetHomePrompt(onSetHome)
+                null -> Unit
+            }
 
             // Choosing one makes it the Stream above; the one it replaces joins the list.
             val others = entries.filterNot { it === selected }

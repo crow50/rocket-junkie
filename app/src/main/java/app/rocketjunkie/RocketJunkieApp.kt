@@ -20,7 +20,7 @@ open class RocketJunkieApp : Application() {
 
     /** What the user follows, and Home, both kept only on this device. */
     private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this)) }
-    private val home by lazy { HomeStore(this) }
+    val homeStore by lazy { HomeStore(this) }
 
     /** The base URL is the `rocketjunkie.apiBaseUrl` build setting, so a build can point at a fixture server. */
     private val source by lazy {
@@ -33,7 +33,7 @@ open class RocketJunkieApp : Application() {
         cache = SharedPreferencesLaunchCache(this),
         settings = settings::settings,
         follows = follows,
-        home = home::home,
+        home = homeStore.updates,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */
@@ -43,5 +43,6 @@ open class RocketJunkieApp : Application() {
         listCache = SharedPreferencesLaunchCache(this),
         settings = settings::settings,
         follows = follows,
+        home = homeStore.updates,
     )
 }

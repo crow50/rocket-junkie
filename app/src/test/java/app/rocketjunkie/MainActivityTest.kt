@@ -4,7 +4,10 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -142,6 +145,34 @@ class MainActivityTest {
         assertFalse(statusBarHasDarkIcons())
     }
 
+    @Test
+    fun settingALocationFromThePromptBringsTheEstimatesAndFollows() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithText("Set your location").performClick()
+        composeRule.onNodeWithText("Latitude").performTextInput("28.4")
+        composeRule.onNodeWithText("Longitude").performTextInput("-80.6")
+        composeRule.onNodeWithText("Save").performClick()
+
+        // Back on the list, with an estimate where the prompt was, and the Visible Launch followed.
+        waitFor("Visibility: Possible (estimate)")
+        composeRule.onAllNodes(hasText("Set your location")).assertCountEquals(0)
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("Unfollow Hour precision, Go").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun theLocationScreenOpenedFromAPageReturnsToThatPage() {
+        openRow("1")
+        waitFor("A synthetic batch of test satellites.")
+        composeRule.onNodeWithText("Set your location").performClick()
+        composeRule.onNodeWithText("Latitude").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Back").performClick()
+
+        waitFor("A synthetic batch of test satellites.")
+    }
+
     private companion object {
         const val STATUS_BAR = 100
     }
@@ -157,6 +188,7 @@ class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
+        home = homeStore.updates,
     )
 
     override fun launchPageEnvironment() = LaunchPageEnvironment(
@@ -170,5 +202,6 @@ class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
+        home = homeStore.updates,
     )
 }

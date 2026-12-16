@@ -4,6 +4,8 @@ import android.os.Looper
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.visibility.GeoPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -71,7 +73,7 @@ class LaunchListViewModelTest {
     fun followsTheVisibleLaunchesOfAFreshListAndNoOthers() {
         val follows = FollowStore(InMemoryFollowPersistence())
         val nearThePads = GeoPoint(28.4, -80.6)
-        val vm = LaunchListViewModel(environment.withFollows(follows, home = { nearThePads }))
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = MutableStateFlow(nearThePads)))
         vm.onVisible()
         pump(600)
         vm.onHidden()
@@ -86,7 +88,7 @@ class LaunchListViewModelTest {
     @Test
     fun followsNothingWithoutAHome() {
         val follows = FollowStore(InMemoryFollowPersistence())
-        val vm = LaunchListViewModel(environment.withFollows(follows, home = { null }))
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = MutableStateFlow(null)))
         vm.onVisible()
         pump(600)
         vm.onHidden()
@@ -96,7 +98,7 @@ class LaunchListViewModelTest {
     @Test
     fun aLaunchTheUserUnfollowedIsNotFollowedByTheNextRefresh() {
         val follows = FollowStore(InMemoryFollowPersistence())
-        val vm = LaunchListViewModel(environment.withFollows(follows, home = { GeoPoint(28.4, -80.6) }))
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = MutableStateFlow(GeoPoint(28.4, -80.6))))
         vm.onVisible()
         pump(600)
         follows.unfollow("1")
@@ -106,7 +108,23 @@ class LaunchListViewModelTest {
         assertTrue(follows.isFollowed("2"))
     }
 
-    private fun LaunchListEnvironment.withFollows(follows: FollowStore, home: () -> GeoPoint?) = LaunchListEnvironment(
+    @Test
+    fun settingAHomeFollowsTheVisibleLaunchesOfTheListAlreadyShown() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val home = MutableStateFlow<GeoPoint?>(null)
+        // One refresh only, so no later list can be what triggers the follow.
+        val vm = LaunchListViewModel(environment.withInterval(Duration.ofMinutes(5)).withFollows(follows, home))
+        vm.onVisible()
+        pump(600)
+
+        home.value = GeoPoint(28.4, -80.6)
+        pump(600)
+        vm.onHidden()
+
+        assertTrue(follows.isFollowed("1"))
+    }
+
+    private fun LaunchListEnvironment.withFollows(follows: FollowStore, home: StateFlow<GeoPoint?>) = LaunchListEnvironment(
         source, cache, settings, wallClock, elapsedRealtime, follows, home,
     )
 

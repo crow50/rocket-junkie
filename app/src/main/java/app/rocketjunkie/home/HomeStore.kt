@@ -2,6 +2,9 @@ package app.rocketjunkie.home
 
 import android.content.Context
 import app.rocketjunkie.visibility.GeoPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Home, kept only on this device: in the app's private preferences, which are excluded from backup
@@ -9,6 +12,11 @@ import app.rocketjunkie.visibility.GeoPoint
  */
 class HomeStore(context: Context) {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+
+    private val _updates = MutableStateFlow(home())
+
+    /** Home now and after every change made through this store. */
+    val updates: StateFlow<GeoPoint?> = _updates.asStateFlow()
 
     fun home(): GeoPoint? {
         if (!prefs.contains(LATITUDE) || !prefs.contains(LONGITUDE)) return null
@@ -25,10 +33,12 @@ class HomeStore(context: Context) {
             .putLong(LATITUDE, point.latitude.toRawBits())
             .putLong(LONGITUDE, point.longitude.toRawBits())
             .apply()
+        _updates.value = point
     }
 
     fun clear() {
         prefs.edit().clear().apply()
+        _updates.value = null
     }
 
     private companion object {
