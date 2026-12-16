@@ -1,7 +1,11 @@
 package app.rocketjunkie.launchlist
 
 import android.os.Looper
+import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.follow.InMemoryFollowPersistence
+import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +66,49 @@ class LaunchListViewModelTest {
         assertEquals(1, fetches())
         vm.onHidden()
     }
+
+    @Test
+    fun followsTheVisibleLaunchesOfAFreshListAndNoOthers() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val nearThePads = GeoPoint(28.4, -80.6)
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = { nearThePads }))
+        vm.onVisible()
+        pump(600)
+        vm.onHidden()
+
+        val followed = follows.followed.value
+        // Known hour, upcoming, not overdue, near Home: Possible, since sky cover is not known yet.
+        assertTrue(followed.containsAll(setOf("1", "2", "12", "16")))
+        // Date TBD and Time TBD; tries that are over (success, failure, scrubbed); overdue ones.
+        assertTrue(followed.intersect(setOf("3", "4", "5", "6", "7", "9", "10", "11", "17", "14", "15")).isEmpty())
+    }
+
+    @Test
+    fun followsNothingWithoutAHome() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = { null }))
+        vm.onVisible()
+        pump(600)
+        vm.onHidden()
+        assertTrue(follows.followed.value.isEmpty())
+    }
+
+    @Test
+    fun aLaunchTheUserUnfollowedIsNotFollowedByTheNextRefresh() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val vm = LaunchListViewModel(environment.withFollows(follows, home = { GeoPoint(28.4, -80.6) }))
+        vm.onVisible()
+        pump(600)
+        follows.unfollow("1")
+        pump(600) // refreshes every 200 ms, so several more lists have come in
+        vm.onHidden()
+        assertFalse(follows.isFollowed("1"))
+        assertTrue(follows.isFollowed("2"))
+    }
+
+    private fun LaunchListEnvironment.withFollows(follows: FollowStore, home: () -> GeoPoint?) = LaunchListEnvironment(
+        source, cache, settings, wallClock, elapsedRealtime, follows, home,
+    )
 
     private fun LaunchListEnvironment.withInterval(interval: Duration) = LaunchListEnvironment(
         source, cache, { LaunchListSettings(refreshEvery = interval) }, wallClock, elapsedRealtime,

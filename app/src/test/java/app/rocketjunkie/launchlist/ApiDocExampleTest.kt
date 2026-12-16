@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchlist
 
+import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,7 @@ class ApiDocExampleTest {
                     targetTime = Instant.parse("2026-12-12T03:15:00Z"), targetTimePrecision = "Minute",
                     dateTbd = false, timeTbd = false, windowEnd = Instant.parse("2026-12-12T07:45:00Z"),
                     rocket = "Falcon 9 Block 5", padName = "Space Launch Complex 40",
+                    padPosition = GeoPoint(28.56194122, -80.57735736),
                     state = LaunchState.GO, overdue = false,
                     watchUrl = "https://www.youtube.com/watch?v=exampleVid1",
                 ),
@@ -47,6 +49,7 @@ class ApiDocExampleTest {
                     targetTime = Instant.parse("2026-12-20T00:00:00Z"), targetTimePrecision = "Day",
                     dateTbd = false, timeTbd = true, windowEnd = Instant.parse("2026-12-20T00:00:00Z"),
                     rocket = "Electron", padName = "Launch Complex 39A",
+                    padPosition = GeoPoint(28.60822681, -80.60428186),
                     state = LaunchState.TO_BE_CONFIRMED, overdue = false,
                 ),
                 ApiLaunch(
@@ -54,6 +57,7 @@ class ApiDocExampleTest {
                     targetTime = Instant.parse("2027-01-15T00:00:00Z"), targetTimePrecision = "Month",
                     dateTbd = true, timeTbd = false, windowEnd = Instant.parse("2027-01-15T00:00:00Z"),
                     rocket = "Falcon Heavy", padName = "Launch Complex 39A",
+                    padPosition = GeoPoint(28.60822681, -80.60428186),
                     state = LaunchState.TO_BE_CONFIRMED, overdue = false,
                 ),
             ),

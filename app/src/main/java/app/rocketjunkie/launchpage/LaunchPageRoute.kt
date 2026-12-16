@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.launchlist.Clocks
 import app.rocketjunkie.launchlist.LaunchCache
 import app.rocketjunkie.launchlist.LaunchListSettings
@@ -31,6 +33,8 @@ class LaunchPageEnvironment(
     val settings: () -> LaunchListSettings,
     val wallClock: Clock = Clock.systemUTC(),
     val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    /** The Launches the user follows; the same store as the list's. */
+    val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -66,6 +70,7 @@ fun LaunchPageRoute(
             }
         }
     }
+    val followed by environment.follows.followed.collectAsState()
     LaunchPageScreen(
         state = state,
         moment = rememberMoment(environment),
@@ -74,5 +79,7 @@ fun LaunchPageRoute(
         onRetry = { scope.launch { controller.refresh() } },
         onOpenLaunch = onOpenLaunch,
         watchStreamId = watchStreamId,
+        followed = id in followed,
+        onFollow = { environment.follows.set(id, it) },
     )
 }

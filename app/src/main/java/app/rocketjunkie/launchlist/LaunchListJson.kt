@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchlist
 
+import app.rocketjunkie.visibility.GeoPoint
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.DateTimeException
@@ -54,11 +55,20 @@ object LaunchListJson {
             windowEnd = windowEnd,
             rocket = text(o, "rocket"),
             padName = pad?.let { text(it, "name") },
+            padPosition = pad?.let(::position),
             state = state,
             overdue = overdue,
             watchUrl = watchUrl(o),
             liveStreamId = liveStreamId(o),
         )
+    }
+
+    /** The Pad's position, only when both coordinates are numbers. */
+    private fun position(pad: JSONObject): GeoPoint? {
+        if (pad.isNull("latitude") || pad.isNull("longitude")) return null
+        val latitude = pad.optDouble("latitude", Double.NaN)
+        val longitude = pad.optDouble("longitude", Double.NaN)
+        return if (latitude.isNaN() || longitude.isNaN()) null else GeoPoint(latitude, longitude)
     }
 
     /** The Streams that may be shown, in the API's ranking: not hidden, and Asserted or Derived (never Unverified). */

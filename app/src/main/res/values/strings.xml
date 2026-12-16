@@ -36,6 +36,14 @@
     <string name="status_unknown">Unknown status</string>
     <string name="back">Back</string>
 
+    <!-- Follow (issue #18). The star reads as these to a screen reader. -->
+    <string name="follow_action">Follow %1$s</string>
+    <string name="unfollow_action">Unfollow %1$s</string>
+    <string name="follow_label">Follow</string>
+    <string name="following_label">Following</string>
+    <string name="filter_followed">Followed</string>
+    <string name="list_none_followed">You are not following any launches yet</string>
+
     <!-- "Why am I seeing this?" (issue #12). The owner should check this wording on real data. -->
     <string name="why_title">Where this came from</string>
     <string name="why_about">Where this came from: %1$s</string>

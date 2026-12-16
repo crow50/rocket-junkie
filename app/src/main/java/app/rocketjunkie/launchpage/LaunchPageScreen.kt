@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchListSettings
@@ -94,14 +96,29 @@ fun LaunchPageScreen(
     onOpenLaunch: (String) -> Unit,
     /** The Stream to choose and start playing as the page opens (from a live item on the list), if any. */
     watchStreamId: String? = null,
+    /** Whether the user follows this Launch. */
+    followed: Boolean = false,
+    onFollow: (Boolean) -> Unit = {},
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (!inPip) {
-                TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.back))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Text(stringResource(R.string.back))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (state is LaunchPageState.Loaded) {
+                        FollowButton(
+                            launchName = state.detail.launch.name,
+                            followed = followed,
+                            onFollow = onFollow,
+                            withLabel = true,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                 }
             }
             when (state) {
