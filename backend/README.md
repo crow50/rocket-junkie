@@ -218,7 +218,7 @@ All settings are vars in `wrangler.jsonc`, except the API key.
 | `LL2_WINDOW_DAYS` | `90` | How far ahead Launches are kept |
 | `LL2_CALLS_PER_HOUR` | `15` | Sliding 60-minute budget of our own calls. An API key does not raise it; raise it yourself to match the paid tier. |
 | `LL2_HOT_INTERVAL_MINUTES` | `5` | Time between incremental polls while a Launch is hot |
-| `LL2_IDLE_INTERVAL_MINUTES` | `60` | Time between incremental polls otherwise |
+| `LL2_IDLE_INTERVAL_MINUTES` | `60` (`wrangler.jsonc` sets `20`) | Time between incremental polls otherwise. Keep it well under the app's 30-minute stale threshold, or the app warns that data is out of date between polls. |
 | `LL2_SWEEP_INTERVAL_MINUTES` | `360` | Time between full sweeps of the window |
 | `LL2_HOT_LEAD_MINUTES` | `120` | A Launch is hot this long before an hour-or-better target time, and after that time until a final outcome is recorded |
 | `LL2_CURSOR_OVERLAP_MINUTES` | `5` | Subtracted from the last successful incremental poll's start time to form the changed-since cursor |
