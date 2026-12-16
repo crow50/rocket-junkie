@@ -124,6 +124,17 @@ class HomeScreenTest {
         assertEquals(GeoPoint(28.3922, -80.6077), store.home())
     }
 
+    @Test
+    fun aPairTypedByHandKeepsEveryDigit() {
+        show()
+        enterCoordinates()
+
+        for (key in "28.3922, -80.6077") composeRule.onNodeWithText("Latitude").performTextInput(key.toString())
+        composeRule.onNodeWithText("Save").performClick()
+
+        assertEquals(GeoPoint(28.3922, -80.6077), store.home())
+    }
+
     private val locationManager
         get() = composeRule.activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 

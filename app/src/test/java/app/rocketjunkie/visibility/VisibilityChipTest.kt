@@ -22,7 +22,7 @@ class VisibilityChipTest {
         val expected = mapOf(
             Visibility.Likely to "Likely visible · estimate",
             Visibility.Possible to "Possibly visible · estimate",
-            Visibility.Unlikely to "Unlikely to be visible · estimate",
+            Visibility.Unlikely to "Unlikely visible · estimate",
         )
         var shown by mutableStateOf(Visibility.Likely)
         composeRule.setContent { VisibilityChip(shown) }

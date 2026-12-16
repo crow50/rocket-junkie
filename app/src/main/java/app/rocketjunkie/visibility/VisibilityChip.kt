@@ -79,14 +79,15 @@ fun VisibilityChip(visibility: Visibility?, modifier: Modifier = Modifier, expla
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            // Kept small, so that the longest wording stays on one line beside a row's date and star.
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             Canvas(Modifier.size(8.dp)) { drawCircle(visibility.colour) }
-            Text(stringResource(visibility.chipText), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(visibility.chipText), style = MaterialTheme.typography.labelMedium)
             if (explains) {
                 // Decoration: the chip is already announced as a button.
-                Text("›", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
+                Text("›", style = MaterialTheme.typography.titleSmall, modifier = Modifier.clearAndSetSemantics {})
             }
         }
     }

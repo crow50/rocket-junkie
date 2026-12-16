@@ -164,10 +164,7 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                 } else {
                     Text(stringResource(R.string.home_coordinates_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CoordinateField(stringResource(R.string.home_latitude), latitude, ImeAction.Next) {
-                        // A maps app copies both numbers at once.
-                        val pair = splitPair(it)
-                        latitude = pair?.first ?: it
-                        if (pair != null) longitude = pair.second
+                        latitude = it
                         invalid = false
                     }
                     CoordinateField(stringResource(R.string.home_longitude), longitude, ImeAction.Done) {
@@ -229,8 +226,13 @@ private fun CoordinateField(label: String, value: String, ime: ImeAction, onChan
     )
 }
 
-/** The place typed, or null if it is not one on Earth. A decimal comma is read as a point. */
+/**
+ * The place typed, or null if it is not one on Earth. A decimal comma is read as a point. A maps app
+ * copies both numbers at once, so a pair in the latitude field is read as the whole place. It is only
+ * taken apart here, on Save: while someone is still typing, "28.39, -80.6" may not be finished.
+ */
 private fun parsePoint(latitude: String, longitude: String): GeoPoint? {
+    splitPair(latitude)?.let { (first, second) -> return parsePoint(first, second) }
     fun degrees(text: String, limit: Double) =
         text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= -limit && it <= limit }
     return GeoPoint(degrees(latitude, 90.0) ?: return null, degrees(longitude, 180.0) ?: return null)

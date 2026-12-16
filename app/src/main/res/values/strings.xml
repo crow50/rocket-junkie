@@ -3,7 +3,7 @@
     <!-- Visibility chip (issue #15): always labeled as an estimate, never a promise. -->
     <string name="visibility_likely">Likely visible · estimate</string>
     <string name="visibility_possible">Possibly visible · estimate</string>
-    <string name="visibility_unlikely">Unlikely to be visible · estimate</string>
+    <string name="visibility_unlikely">Unlikely visible · estimate</string>
     <string name="visibility_likely_headline">Likely visible</string>
     <string name="visibility_possible_headline">Possibly visible</string>
     <string name="visibility_unlikely_headline">Unlikely to be visible</string>
@@ -42,7 +42,7 @@
     <string name="home_location_off">Location is turned off on this phone.</string>
     <string name="home_turn_on">Turn on location</string>
     <string name="home_enter_coordinates">Enter coordinates instead</string>
-    <string name="home_coordinates_hint">In a maps app, press and hold your spot, copy the two numbers, and paste them here.</string>
+    <string name="home_coordinates_hint">In a maps app, press and hold your spot, copy the two numbers, and paste them into Latitude.</string>
     <string name="home_latitude">Latitude</string>
     <string name="home_longitude">Longitude</string>
     <string name="home_invalid">Enter a latitude from -90 to 90 and a longitude from -180 to 180.</string>
