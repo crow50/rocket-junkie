@@ -124,13 +124,15 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
 /** Empty every table, children first, and restart ids. Storage is shared by the tests in a file. */
 export async function resetDb() {
   const { results } = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT IN ('d1_migrations', 'schema_info')")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT IN ('d1_migrations', 'schema_info', 'read_state')")
     .all<{ name: string }>();
   // Deferred foreign keys, so the order of the deletes does not matter.
   await db.batch([
     db.prepare("PRAGMA defer_foreign_keys = true"),
     ...results.map((r) => db.prepare(`DELETE FROM ${r.name}`)),
     db.prepare("DELETE FROM sqlite_sequence"),
+    // The one row stays (the read API needs it); what it says about the data goes with the data.
+    db.prepare("UPDATE read_state SET data_as_of = NULL WHERE id = 1"),
   ]);
 }
 

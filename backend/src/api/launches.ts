@@ -3,7 +3,6 @@
 // invocation (50 on the free plan), so nothing here queries once per Launch.
 
 import { targetTimeTbd } from "../ll2/precision";
-import { getPollState } from "../ll2/state";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
 
 interface LaunchRow extends ProvenanceRow {
@@ -256,16 +255,6 @@ function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, r
 }
 
 /**
- * When the stored data was last known current: the start of the last successful poll, incremental
- * or sweep, whichever is later. Null before any poll has succeeded. A failed poll leaves it alone.
- */
-async function dataAsOf(db: D1Database): Promise<string | null> {
-  const { lastIncrementalAt, lastSweepAt } = await getPollState(db);
-  const times = [lastIncrementalAt, lastSweepAt].filter((t): t is string => t !== null);
-  return times.length ? times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b)) : null;
-}
-
-/**
  * The Launches in `scope`, in Target time order, each with its Streams, References and Provenance.
  * Unverified Launches are never shown (ADR-0004: default reads exclude Unverified by class alone).
  */
@@ -290,13 +279,11 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
   return results.map((r) => toJson(r, related, ranking));
 }
 
-/** Body of `GET /launches`: the live, upcoming Launches in Target time order. */
-export async function listUpcoming(db: D1Database, ranking: StreamRanking) {
-  return { dataAsOf: await dataAsOf(db), launches: await launches(db, UPCOMING, ranking) };
-}
+/** The `launches` of `GET /launches`: the live, upcoming Launches in Target time order. */
+export const upcomingLaunches = (db: D1Database, ranking: StreamRanking) => launches(db, UPCOMING, ranking);
 
-/** Body of `GET /launches/:id`, or null when there is no such Launch. */
-export async function getLaunch(db: D1Database, id: number, ranking: StreamRanking) {
+/** The `launch` of `GET /launches/:id`, or null when there is no such Launch. */
+export async function launchById(db: D1Database, id: number, ranking: StreamRanking) {
   const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking);
-  return launch ? { dataAsOf: await dataAsOf(db), launch } : null;
+  return launch ?? null;
 }

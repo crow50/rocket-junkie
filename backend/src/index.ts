@@ -1,5 +1,6 @@
-import { conditionalJson } from "./api/conditional";
-import { getLaunch, listUpcoming } from "./api/launches";
+import { D1Meter, meterD1 } from "./d1-meter";
+import { launchById, upcomingLaunches } from "./api/launches";
+import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
 import { parseSettings, parseStreamRanking } from "./ll2/settings";
 
@@ -18,6 +19,9 @@ function matchRoute(pathname: string): { route: Route; id?: number } {
   if (launch) return { route: "/launches/:id", id: Number(launch[1]) };
   return { route: "unmatched" };
 }
+
+/** What a stored body depends on besides the data: the deploy, and the settings that shape the Streams. */
+const readConfig = (env: Cloudflare.Env, ranking: unknown) => JSON.stringify([env.VERSION || "dev", ranking]);
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -53,11 +57,22 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
       // VERSION is the git commit SHA injected at deploy time; `dev` locally.
       return Response.json({ version: env.VERSION || "dev" });
     case "/launches":
-      return conditionalJson(request, await listUpcoming(env.DB, ranking()));
-    case "/launches/:id": {
-      const body = await getLaunch(env.DB, id!, ranking());
-      return body ? conditionalJson(request, body) : new Response("Not found", { status: 404 });
-    }
+      return cachedJson(request, env.DB, {
+        route,
+        config: readConfig(env, ranking()),
+        build: async () => JSON.stringify(await upcomingLaunches(env.DB, ranking())),
+        wrap: (dataAsOf, launches) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"launches":${launches}}`,
+      });
+    case "/launches/:id":
+      return cachedJson(request, env.DB, {
+        route: `/launches/${id}`,
+        config: readConfig(env, ranking()),
+        build: async () => {
+          const launch = await launchById(env.DB, id!, ranking());
+          return launch ? JSON.stringify(launch) : null;
+        },
+        wrap: (dataAsOf, launch) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"launch":${launch}}`,
+      });
   }
 }
 
@@ -67,9 +82,12 @@ export default {
     const { route } = matched;
     const method = METHODS.includes(request.method) ? request.method : "OTHER";
 
+    // D1 usage per request, as numbers only, so the limits we hit can be traced to a route.
+    const meter = new D1Meter();
     try {
-      const response = await handle(request, env, matched);
-      console.log(JSON.stringify({ method, route, status: response.status }));
+      const response = await handle(request, { ...env, DB: meterD1(env.DB, meter) }, matched);
+      const d1 = meter.snapshot();
+      console.log(JSON.stringify({ method, route, status: response.status, ...(d1.queries > 0 ? { d1 } : {}) }));
       return response;
     } catch (err) {
       const error = err instanceof Error ? err.name : "unknown";

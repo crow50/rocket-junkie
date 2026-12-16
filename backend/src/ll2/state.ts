@@ -15,6 +15,8 @@ export interface PollState {
   backoffUntil: string | null;
   consecutiveFailures: number;
   sweepPages: number;
+  /** A time, as ISO text, before which a tick finds nothing to do (see `wake.ts`). */
+  nextDueAt: string | null;
 }
 
 const KEYS: Record<keyof PollState, string> = {
@@ -25,6 +27,7 @@ const KEYS: Record<keyof PollState, string> = {
   backoffUntil: "backoff_until",
   consecutiveFailures: "consecutive_failures",
   sweepPages: "sweep_pages",
+  nextDueAt: "next_due_at",
 };
 
 export async function getPollState(db: D1Database): Promise<PollState> {
@@ -39,7 +42,15 @@ export async function getPollState(db: D1Database): Promise<PollState> {
     backoffUntil: get("backoffUntil"),
     consecutiveFailures: Number(get("consecutiveFailures") ?? 0),
     sweepPages: Number(get("sweepPages") ?? 1),
+    nextDueAt: get("nextDueAt"),
   };
+}
+
+/** When the next tick that can do something is due, as stored by the last tick that did work; null if unknown. */
+export async function getNextDueAt(db: D1Database): Promise<number | null> {
+  const value = await db.prepare("SELECT value FROM poll_state WHERE key = ?").bind(KEYS.nextDueAt).first<string>("value");
+  const at = value === null ? NaN : Date.parse(value);
+  return Number.isNaN(at) ? null : at;
 }
 
 export async function setPollState(db: D1Database, patch: Partial<PollState>): Promise<void> {
@@ -54,9 +65,9 @@ export async function setPollState(db: D1Database, patch: Partial<PollState>): P
 }
 
 /** Calls in the last two hours (older ones are pruned: the budget window is 60 minutes). */
-export async function loadCalls(db: D1Database, now: number): Promise<CallRecord[]> {
+export async function loadCalls(db: D1Database, now: number, { prune = true } = {}): Promise<CallRecord[]> {
   const cutoff = new Date(now - 2 * 3_600_000).toISOString();
-  await db.prepare("DELETE FROM poll_call WHERE called_at < ?").bind(cutoff).run();
+  if (prune) await db.prepare("DELETE FROM poll_call WHERE called_at < ?").bind(cutoff).run();
   const { results } = await db
     .prepare("SELECT called_at, kind FROM poll_call ORDER BY id")
     .all<{ called_at: string; kind: CallKind }>();

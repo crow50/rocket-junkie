@@ -2,17 +2,20 @@
 // minute; the tick decides from the clock, the call budget and stored state what (if anything) is
 // due, and runs it in priority order: the incremental poll, then lookups by id, then the sweep.
 
+import { D1Meter, meterD1, type D1Usage } from "../d1-meter";
 import { BudgetExhaustedError, Ll2Client, Ll2RequestError, Ll2UnavailableError } from "./client";
 import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalizer, type PollCounts, type PollOrigin } from "./normalizers";
 import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
 import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
+import { nextDueAt } from "./wake";
 import {
   acquireTickLease,
   countPendingLookups,
   flagAbsent,
   getLaunchPollState,
+  getNextDueAt,
   getPollState,
   loadCalls,
   pendingLookups,
@@ -29,6 +32,9 @@ const MINUTE = 60_000;
 const MAX_BACKOFF = 60 * MINUTE;
 /** Longer than any tick should take; a crashed tick's lease expires after this. */
 const TICK_LEASE = 10 * MINUTE;
+/** D1 queries per Worker invocation on the Free plan, and the queries `storeNextDue` makes. */
+const FREE_PLAN_QUERIES = 50;
+const NEXT_DUE_QUERIES = 6;
 
 export interface PollerDeps {
   db: D1Database;
@@ -54,6 +60,10 @@ export interface TickReport {
   streamLookupsDone: number;
   absentFlagged: number;
   counts: PollCounts;
+  /** The D1 queries and rows the tick used (issue #59). */
+  d1: D1Usage;
+  /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
+  nextDueStored: boolean;
   error?: string;
 }
 
@@ -222,33 +232,54 @@ async function runSweep(run: Run, state: PollState): Promise<number> {
   return absent;
 }
 
-export async function runTick(deps: PollerDeps): Promise<TickReport> {
+const noD1: D1Usage = { queries: 0, rowsRead: 0, rowsWritten: 0 };
+
+/** The report of a tick that did nothing, and why. */
+function idleReport(skipped: string): TickReport {
+  return {
+    skipped,
+    plan: { incremental: false, urgent: 0, lookups: 0, sweep: false, spare: 0 },
+    hot: false,
+    incremental: "skipped",
+    sweep: "skipped",
+    lookupsDone: 0,
+    streamLookupsDone: 0,
+    absentFlagged: 0,
+    counts: emptyCounts(),
+    d1: noD1,
+    nextDueStored: false,
+  };
+}
+
+export async function runTick(input: PollerDeps): Promise<TickReport> {
+  // Every query of the tick is counted, so the log says what each tick cost D1.
+  const meter = new D1Meter();
+  const deps = { ...input, db: meterD1(input.db, meter) };
   const { db } = deps;
   const log = deps.log ?? ((event, data) => console.log(JSON.stringify({ event, ...data })));
   const now = deps.now();
-  if (!(await acquireTickLease(db, now, TICK_LEASE))) {
-    const report: TickReport = {
-      skipped: "another tick is running",
-      plan: { incremental: false, urgent: 0, lookups: 0, sweep: false, spare: 0 },
-      hot: false,
-      incremental: "skipped",
-      sweep: "skipped",
-      lookupsDone: 0,
-      streamLookupsDone: 0,
-      absentFlagged: 0,
-      counts: emptyCounts(),
-    };
+  const finish = (report: TickReport) => {
+    report.d1 = meter.snapshot();
     log("ll2-poll", { ...report });
     return report;
-  }
+  };
+
+  // A tick before the time the last busy tick expected the next work to be due stops here, after one
+  // row: it needs no lease, and reads and writes nothing else.
+  const due = await getNextDueAt(db);
+  if (due !== null && now < due) return finish(idleReport(`nothing due until ${iso(due)}`));
+
+  if (!(await acquireTickLease(db, now, TICK_LEASE))) return finish(idleReport("another tick is running"));
+  let report: TickReport;
   try {
-    return await tick({ ...deps, log }, now);
+    report = await tick({ ...deps, log }, now, meter);
   } finally {
     await releaseTickLease(db);
   }
+  return finish(report);
 }
 
-async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number): Promise<TickReport> {
+async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number, meter: D1Meter): Promise<TickReport> {
   const { db, settings, log } = deps;
 
   const state = await getPollState(db);
@@ -287,6 +318,8 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     streamLookupsDone: 0,
     absentFlagged: 0,
     counts: run.counts,
+    d1: noD1,
+    nextDueStored: false,
   };
 
   try {
@@ -320,6 +353,38 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       throw e;
     }
   }
-  log("ll2-poll", { ...report });
+  // Only a saving: without it the next tick plans in full, as every tick once did. So it is left out
+  // when the tick has used so many queries that it would take it past the Free plan's 50 per
+  // invocation (the lease still has to be released), and its failure never fails a tick whose work is
+  // done.
+  if (meter.snapshot().queries + NEXT_DUE_QUERIES + 1 <= FREE_PLAN_QUERIES) {
+    try {
+      await storeNextDue(deps);
+      report.nextDueStored = true;
+    } catch (e) {
+      log("ll2-next-due-failed", { error: e instanceof Error ? e.name : "unknown" });
+    }
+  }
   return report;
+}
+
+/** Work out, from the state this tick leaves, when the next tick that can do anything is due. */
+async function storeNextDue(deps: PollerDeps): Promise<void> {
+  const { db, settings } = deps;
+  const now = deps.now();
+  const state = await getPollState(db);
+  const wake = nextDueAt({
+    now,
+    settings,
+    lastIncrementalAttemptAt: ms(state.lastIncrementalAttemptAt),
+    lastSweepAt: ms(state.lastSweepAt),
+    hasCursor: state.cursorBase !== null,
+    backoffUntil: ms(state.backoffUntil),
+    pendingLookups: await countPendingLookups(db),
+    sweepPagesEstimate: state.sweepPages,
+    calls: await loadCalls(db, now, { prune: false }),
+    launches: await upcomingLaunches(db),
+    candidates: await streamLookupCandidates(db),
+  });
+  await setPollState(db, { nextDueAt: iso(wake) });
 }
