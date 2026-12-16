@@ -4,9 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Location
 import android.location.LocationManager
-import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
@@ -34,22 +32,20 @@ fun requestCoarseLocation(context: Context, cancel: CancellationSignal, onResult
     val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val provider = locationProvider(locationManager)
     if (!hasCoarseLocationPermission(context) || provider == null) return onResult(null)
-    val executor = ContextCompat.getMainExecutor(context)
-    val answer = { location: Location? -> onResult(location?.let { GeoPoint(it.latitude, it.longitude) }) }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        // High accuracy lets the fused provider use satellites when it has nothing else to go on. What
-        // comes back is still only approximate: that is all the permission allows.
-        val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-        locationManager.getCurrentLocation(provider, request, cancel, executor) { answer(it) }
-    } else {
-        LocationManagerCompat.getCurrentLocation(locationManager, provider, cancel, executor) { answer(it) }
-    }
+    LocationManagerCompat.getCurrentLocation(
+        locationManager,
+        provider,
+        cancel,
+        ContextCompat.getMainExecutor(context),
+    ) { location -> onResult(location?.let { GeoPoint(it.latitude, it.longitude) }) }
 }
 
 /**
- * Which provider to ask. From Android 12 the fused one, which works from whatever the phone has. The
- * network provider is off on a phone whose owner never accepted the network location service, and
- * before Android 12 it is the only one a coarse permission may ask.
+ * Which provider to ask. From Android 12 the fused one first: the network provider is off on a phone
+ * whose owner never accepted location accuracy, while the fused one may still know where it is from
+ * what other apps have asked. It cannot be made to use satellites: Android turns a coarse app's
+ * requests into low-power ones. Before Android 12 the network provider is the only one a coarse
+ * permission may ask.
  */
 private fun locationProvider(locationManager: LocationManager): String? {
     val fused = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(LocationManager.FUSED_PROVIDER) else emptyList()

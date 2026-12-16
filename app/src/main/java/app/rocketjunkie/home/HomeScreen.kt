@@ -151,9 +151,11 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                         LocationProblem.NoLocation -> R.string.home_no_location
                     }
                     Text(stringResource(text), color = MaterialTheme.colorScheme.error)
-                    if (it == LocationProblem.SwitchedOff) {
+                    // Both of these are put right in the phone's location settings.
+                    if (it != LocationProblem.NoPermission) {
+                        val action = if (it == LocationProblem.SwitchedOff) R.string.home_turn_on else R.string.home_open_settings
                         OutlinedButton(onClick = { openLocationSettings(context) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.home_turn_on))
+                            Text(stringResource(action))
                         }
                     }
                 }

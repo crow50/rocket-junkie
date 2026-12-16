@@ -38,9 +38,10 @@
     <string name="home_use_phone">Use this phone\'s location</string>
     <string name="home_finding">Finding your location…</string>
     <string name="home_no_permission">Location permission is off.</string>
-    <string name="home_no_location">No location is available right now.</string>
+    <string name="home_no_location">Your phone couldn\'t work out where it is. In location settings, turning on location accuracy usually helps.</string>
     <string name="home_location_off">Location is turned off on this phone.</string>
     <string name="home_turn_on">Turn on location</string>
+    <string name="home_open_settings">Open location settings</string>
     <string name="home_enter_coordinates">Enter coordinates instead</string>
     <string name="home_coordinates_hint">In a maps app, press and hold your spot, copy the two numbers, and paste them into Latitude.</string>
     <string name="home_latitude">Latitude</string>

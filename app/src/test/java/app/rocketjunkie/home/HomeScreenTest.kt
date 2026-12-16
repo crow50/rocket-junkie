@@ -211,7 +211,10 @@ class HomeScreenTest {
         usePhoneLocation()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("No location is available right now.").assertIsDisplayed()
+        composeRule.onNodeWithText("Your phone couldn't work out where it is.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("turning on location accuracy usually helps", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Open location settings").performClick()
+        assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, shadowOf(composeRule.activity).nextStartedActivity.action)
         composeRule.onNodeWithText("Latitude").assertIsDisplayed()
         assertNull(store.home())
     }
