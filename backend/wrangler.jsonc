@@ -25,7 +25,9 @@
     "LL2_WINDOW_DAYS": "90",
     "LL2_CALLS_PER_HOUR": "15",
     "LL2_HOT_INTERVAL_MINUTES": "5",
-    "LL2_IDLE_INTERVAL_MINUTES": "60",
+    // The app calls data stale after 30 minutes (LaunchListSettings.staleAfter), so an idle poll must
+    // come well inside that, or the warning shows for half of every idle hour.
+    "LL2_IDLE_INTERVAL_MINUTES": "20",
     "LL2_SWEEP_INTERVAL_MINUTES": "360",
     "LL2_HOT_LEAD_MINUTES": "120",
     "LL2_CURSOR_OVERLAP_MINUTES": "5",
