@@ -1,18 +1,31 @@
 package app.rocketjunkie.home
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.os.CancellationSignal
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -25,9 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,7 +52,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /** Why the phone's location could not be used. */
-private enum class LocationProblem { NoPermission, NoLocation }
+private enum class LocationProblem { NoPermission, SwitchedOff, NoLocation }
 
 /**
  * Where the user sets Home: from the phone's approximate location, or by typing it. Home is written
@@ -49,9 +64,11 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     val saved = remember(store) { store.home() }
     var latitude by rememberSaveable { mutableStateOf(saved?.latitude?.let(::formatCoordinate).orEmpty()) }
     var longitude by rememberSaveable { mutableStateOf(saved?.longitude?.let(::formatCoordinate).orEmpty()) }
-    var isSet by rememberSaveable { mutableStateOf(saved != null) }
     var invalid by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<LocationProblem?>(null) }
+    // Typing coordinates is the way round, so it stays folded away until asked for or needed.
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var savedAs by rememberSaveable { mutableStateOf(saved?.let { formatCoordinate(it.latitude) to formatCoordinate(it.longitude) }) }
     // Non-null while the phone is looking for itself.
     var search by remember { mutableStateOf<CancellationSignal?>(null) }
 
@@ -68,19 +85,25 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
         onDone()
     }
 
+    fun fail(why: LocationProblem) {
+        problem = why
+        typing = true
+    }
+
     fun findPhone() {
         stopSearching()
         problem = null
+        if (!isLocationSwitchedOn(context)) return fail(LocationProblem.SwitchedOff)
         val cancel = CancellationSignal()
         search = cancel
         requestCoarseLocation(context, cancel) { found ->
             search = null
-            if (found == null) problem = LocationProblem.NoLocation else set(found)
+            if (found == null) fail(LocationProblem.NoLocation) else set(found)
         }
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) findPhone() else problem = LocationProblem.NoPermission
+        if (granted) findPhone() else fail(LocationProblem.NoPermission)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -88,54 +111,110 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
             TextButton(onClick = onDone, modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(stringResource(R.string.back))
             }
-            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(R.string.home_explanation))
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(
+                    Icons.Outlined.LocationOn,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_explanation), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                savedAs?.let { (savedLatitude, savedLongitude) ->
+                    SavedCard(
+                        stringResource(R.string.home_saved_at, savedLatitude, savedLongitude),
+                        onRemove = {
+                            stopSearching()
+                            store.clear()
+                            latitude = ""
+                            longitude = ""
+                            invalid = false
+                            savedAs = null
+                        },
+                    )
+                }
                 Button(
                     onClick = {
                         if (hasCoarseLocationPermission(context)) findPhone()
                         else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                     },
                     enabled = search == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 8.dp),
                 ) {
+                    if (search != null) CircularProgressIndicator(modifier = Modifier.padding(end = 10.dp).size(18.dp), strokeWidth = 2.dp)
                     Text(stringResource(if (search == null) R.string.home_use_phone else R.string.home_finding))
                 }
                 problem?.let {
-                    val text = if (it == LocationProblem.NoPermission) R.string.home_no_permission else R.string.home_no_location
+                    val text = when (it) {
+                        LocationProblem.NoPermission -> R.string.home_no_permission
+                        LocationProblem.SwitchedOff -> R.string.home_location_off
+                        LocationProblem.NoLocation -> R.string.home_no_location
+                    }
                     Text(stringResource(text), color = MaterialTheme.colorScheme.error)
+                    if (it == LocationProblem.SwitchedOff) {
+                        OutlinedButton(onClick = { openLocationSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.home_turn_on))
+                        }
+                    }
                 }
-                Text(stringResource(R.string.home_or_type), style = MaterialTheme.typography.titleMedium)
-                CoordinateField(stringResource(R.string.home_latitude), latitude, ImeAction.Next) {
-                    latitude = it
-                    invalid = false
-                }
-                CoordinateField(stringResource(R.string.home_longitude), longitude, ImeAction.Done) {
-                    longitude = it
-                    invalid = false
-                }
-                if (invalid) Text(stringResource(R.string.home_invalid), color = MaterialTheme.colorScheme.error)
-                Button(
-                    onClick = {
-                        val point = parsePoint(latitude, longitude)
-                        if (point == null) invalid = true else set(point)
-                    },
-                ) { Text(stringResource(R.string.home_save)) }
-                if (isSet) {
-                    TextButton(
+                if (!typing) {
+                    TextButton(onClick = { typing = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(stringResource(R.string.home_enter_coordinates))
+                    }
+                } else {
+                    Text(stringResource(R.string.home_coordinates_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CoordinateField(stringResource(R.string.home_latitude), latitude, ImeAction.Next) {
+                        // A maps app copies both numbers at once.
+                        val pair = splitPair(it)
+                        latitude = pair?.first ?: it
+                        if (pair != null) longitude = pair.second
+                        invalid = false
+                    }
+                    CoordinateField(stringResource(R.string.home_longitude), longitude, ImeAction.Done) {
+                        longitude = it
+                        invalid = false
+                    }
+                    if (invalid) Text(stringResource(R.string.home_invalid), color = MaterialTheme.colorScheme.error)
+                    Button(
                         onClick = {
-                            stopSearching()
-                            store.clear()
-                            latitude = ""
-                            longitude = ""
-                            invalid = false
-                            isSet = false
+                            val point = parsePoint(latitude, longitude)
+                            if (point == null) invalid = true else set(point)
                         },
-                    ) { Text(stringResource(R.string.home_remove)) }
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.home_save)) }
                 }
             }
         }
     }
 }
+
+/** Says Home is set, and where, with the way to forget it. */
+@Composable
+private fun SavedCard(where: String, onRemove: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_saved), fontWeight = FontWeight.SemiBold)
+                Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.home_remove)) }
+        }
+    }
+}
+
+private fun openLocationSettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+    } catch (e: ActivityNotFoundException) {
+        // A phone without that screen: typing the coordinates still works.
+    }
+}
+
+/** "28.39, -80.6" as its two numbers. Needs a decimal point, so a decimal comma is left alone. */
+private fun splitPair(text: String): Pair<String, String>? =
+    PAIR.matchEntire(text.trim())?.destructured?.let { (latitude, longitude) -> latitude to longitude }
+
+private val PAIR = Regex("""(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)""")
 
 @Composable
 private fun CoordinateField(label: String, value: String, ime: ImeAction, onChange: (String) -> Unit) {

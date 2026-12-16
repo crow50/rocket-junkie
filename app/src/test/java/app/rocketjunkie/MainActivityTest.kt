@@ -149,12 +149,13 @@ class MainActivityTest {
     fun settingHomeFromThePromptBringsTheEstimatesAndFollows() {
         waitFor("Hour precision, Go")
         composeRule.onNodeWithText("Set your location").performClick()
+        composeRule.onNodeWithText("Enter coordinates instead").performClick()
         composeRule.onNodeWithText("Latitude").performTextInput("28.4")
         composeRule.onNodeWithText("Longitude").performTextInput("-80.6")
         composeRule.onNodeWithText("Save").performClick()
 
         // Back on the list, with an estimate where the prompt was, and the Visible Launch followed.
-        waitFor("Visibility: Possible (estimate)")
+        waitFor("Possibly visible · estimate")
         composeRule.onAllNodes(hasText("Set your location")).assertCountEquals(0)
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithContentDescription("Unfollow Hour precision, Go").fetchSemanticsNodes().isNotEmpty()
@@ -177,7 +178,7 @@ class MainActivityTest {
         openRow("1")
         waitFor("A synthetic batch of test satellites.")
         composeRule.onNodeWithText("Set your location").performClick()
-        composeRule.onNodeWithText("Latitude").assertIsDisplayed()
+        composeRule.onNodeWithText("Use this phone's location").assertIsDisplayed()
 
         composeRule.onNodeWithText("Back").performClick()
 

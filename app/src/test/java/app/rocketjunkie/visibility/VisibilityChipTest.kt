@@ -20,9 +20,9 @@ class VisibilityChipTest {
     @Test
     fun showsEachLevelLabeledAsAnEstimate() {
         val expected = mapOf(
-            Visibility.Likely to "Visibility: Likely (estimate)",
-            Visibility.Possible to "Visibility: Possible (estimate)",
-            Visibility.Unlikely to "Visibility: Unlikely (estimate)",
+            Visibility.Likely to "Likely visible · estimate",
+            Visibility.Possible to "Possibly visible · estimate",
+            Visibility.Unlikely to "Unlikely to be visible · estimate",
         )
         var shown by mutableStateOf(Visibility.Likely)
         composeRule.setContent { VisibilityChip(shown) }
@@ -37,6 +37,6 @@ class VisibilityChipTest {
     fun noVisibilityShowsNoChip() {
         composeRule.setContent { VisibilityChip(null) }
 
-        composeRule.onNodeWithText("Visibility", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("visible", substring = true).assertDoesNotExist()
     }
 }

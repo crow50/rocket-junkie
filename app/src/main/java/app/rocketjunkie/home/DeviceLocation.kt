@@ -14,6 +14,10 @@ import app.rocketjunkie.visibility.GeoPoint
 fun hasCoarseLocationPermission(context: Context): Boolean =
     context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+/** Whether location is on at all; with it off there is nothing to ask for. */
+fun isLocationSwitchedOn(context: Context): Boolean =
+    LocationManagerCompat.isLocationEnabled(context.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+
 /**
  * Where the device is now, from the network provider, for the user to set as Home. Uses only the
  * coarse location permission. Calls [onResult] once, on the main thread, with null when there is no

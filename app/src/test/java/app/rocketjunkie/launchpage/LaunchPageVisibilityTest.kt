@@ -46,18 +46,18 @@ class LaunchPageVisibilityTest {
     fun thePageShowsTheEstimateAndExplainsItOnATap() {
         show("launch-detail-normal.json", nearThePad)
 
-        composeRule.onNodeWithText("Visibility: Possible (estimate)").assertIsDisplayed()
+        composeRule.onNodeWithText("Possibly visible · estimate").assertIsDisplayed()
         composeRule.onNodeWithTag(VisibilityTags.CHIP_PREFIX + "1").performClick()
 
         composeRule.onNodeWithText("An estimate, never a promise.").assertIsDisplayed()
-        composeRule.onNodeWithText("The pad is about 18 km from your location.").assertIsDisplayed()
+        composeRule.onNode(hasText("Distance to pad") and hasText("18 km")).assertIsDisplayed()
     }
 
     @Test
     fun withoutAHomeThePageAsksForOne() {
         show("launch-detail-normal.json", home = null)
 
-        composeRule.onAllNodes(hasText("Visibility:", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("· estimate", substring = true)).assertCountEquals(0)
         composeRule.onNodeWithText("Set your location").performClick()
 
         assertEquals(1, homeSettings)
@@ -75,7 +75,7 @@ class LaunchPageVisibilityTest {
     private fun showsNoVisibility(name: String, home: GeoPoint?) {
         show(name, home)
 
-        composeRule.onAllNodes(hasText("Visibility:", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("· estimate", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("Set your location")).assertCountEquals(0)
     }
 }

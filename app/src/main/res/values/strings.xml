@@ -1,44 +1,53 @@
 <resources>
     <string name="app_name">Rocket Junkie</string>
     <!-- Visibility chip (issue #15): always labeled as an estimate, never a promise. -->
-    <string name="visibility_likely">Visibility: Likely (estimate)</string>
-    <string name="visibility_possible">Visibility: Possible (estimate)</string>
-    <string name="visibility_unlikely">Visibility: Unlikely (estimate)</string>
-
-    <string name="visibility_prompt">Find out which launches may be visible from where you are.</string>
+    <string name="visibility_likely">Likely visible · estimate</string>
+    <string name="visibility_possible">Possibly visible · estimate</string>
+    <string name="visibility_unlikely">Unlikely to be visible · estimate</string>
+    <string name="visibility_likely_headline">Likely visible</string>
+    <string name="visibility_possible_headline">Possibly visible</string>
+    <string name="visibility_unlikely_headline">Unlikely to be visible</string>
+    <string name="visibility_prompt">to check which launches may be visible</string>
     <string name="visibility_set_home">Set your location</string>
     <string name="visibility_title">Visibility estimate</string>
     <string name="visibility_caveat">An estimate, never a promise.</string>
-    <string name="visibility_distance">The pad is about %1$s from your location.</string>
-    <string name="visibility_sun_day">At the target time it will be daylight there.</string>
-    <string name="visibility_sun_twilight">At the target time it will be twilight there.</string>
-    <string name="visibility_sun_night">At the target time it will be night there.</string>
-    <string name="visibility_sky">Cloud cover: %1$d%%</string>
-    <string name="visibility_sky_unknown">Cloud cover: not known yet</string>
-    <string name="visibility_rule_overcast">More than %1$d%% of the sky is expected to be cloud, so this is rated Unlikely.</string>
-    <string name="visibility_rule_near_dark_clear">The pad is within %1$s, it will be dark and the sky mostly clear, so this is rated Likely.</string>
-    <string name="visibility_rule_near_dark_sky_unknown">The pad is within %1$s and it will be dark. Without the cloud cover this can be no higher than Possible.</string>
-    <string name="visibility_rule_near_daylight">The pad is within %1$s, but it will be daylight, so this is rated Possible.</string>
-    <string name="visibility_rule_farther_dark">The pad is within %1$s and it will be dark, so this is rated Possible.</string>
-    <string name="visibility_rule_farther_daylight">The pad is more than %1$s away and it will be daylight, so this is rated Unlikely.</string>
-    <string name="visibility_rule_too_far">The pad is more than %1$s away, so this is rated Unlikely.</string>
-    <string name="visibility_change_home">Change your location</string>
-    <!-- The home button at the top of the list reads as this to a screen reader. -->
+    <string name="visibility_distance">Distance to pad</string>
+    <string name="visibility_at_liftoff">At liftoff</string>
+    <string name="visibility_sun_day">Daylight</string>
+    <string name="visibility_sun_twilight">Twilight</string>
+    <string name="visibility_sun_night">Night</string>
+    <string name="visibility_sky">Cloud cover</string>
+    <string name="visibility_sky_percent">%1$d%%</string>
+    <string name="visibility_sky_unknown">Not known yet</string>
+    <string name="visibility_rule_overcast">Too cloudy: more than %1$d%% of the sky is expected to be covered.</string>
+    <string name="visibility_rule_near_dark_clear">Within %1$s, after dark, under a mostly clear sky.</string>
+    <string name="visibility_rule_near_dark_sky_unknown">Within %1$s and after dark. Cloud cover could raise or lower this.</string>
+    <string name="visibility_rule_near_daylight">Within %1$s, but a rocket is harder to pick out in daylight.</string>
+    <string name="visibility_rule_farther_dark">Farther off, but within %1$s and after dark.</string>
+    <string name="visibility_rule_farther_daylight">More than %1$s away, in daylight.</string>
+    <string name="visibility_rule_too_far">More than %1$s away.</string>
+    <string name="visibility_change_home">Change location</string>
+    <!-- The location button at the top of the list reads as this to a screen reader. -->
     <string name="home_button">Your location</string>
 
     <!-- Setting Home (issue #15) -->
     <string name="home_title">Your location</string>
     <string name="home_explanation">Used to estimate which launches may be visible to you. It stays on this phone and is never sent to us.</string>
+    <string name="home_saved">Location saved</string>
+    <string name="home_saved_at">%1$s, %2$s</string>
     <string name="home_use_phone">Use this phone\'s location</string>
     <string name="home_finding">Finding your location…</string>
-    <string name="home_no_permission">Location permission is off. Enter your latitude and longitude below.</string>
-    <string name="home_no_location">No location is available right now. Enter it below.</string>
-    <string name="home_or_type">Or type it in</string>
+    <string name="home_no_permission">Location permission is off.</string>
+    <string name="home_no_location">No location is available right now.</string>
+    <string name="home_location_off">Location is turned off on this phone.</string>
+    <string name="home_turn_on">Turn on location</string>
+    <string name="home_enter_coordinates">Enter coordinates instead</string>
+    <string name="home_coordinates_hint">In a maps app, press and hold your spot, copy the two numbers, and paste them here.</string>
     <string name="home_latitude">Latitude</string>
     <string name="home_longitude">Longitude</string>
     <string name="home_invalid">Enter a latitude from -90 to 90 and a longitude from -180 to 180.</string>
     <string name="home_save">Save</string>
-    <string name="home_remove">Remove location</string>
+    <string name="home_remove">Remove</string>
 
     <!-- Launch list (issue #11) -->
     <string name="list_loading">Loading launches…</string>

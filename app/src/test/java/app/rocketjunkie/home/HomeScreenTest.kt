@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -44,7 +45,14 @@ class HomeScreenTest {
         composeRule.onNodeWithText(field).performTextInput(text)
     }
 
+    private fun enterCoordinates() {
+        if (composeRule.onAllNodes(hasText("Latitude")).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithText("Enter coordinates instead").performClick()
+        }
+    }
+
     private fun save(latitude: String, longitude: String) {
+        enterCoordinates()
         type("Latitude", latitude)
         type("Longitude", longitude)
         composeRule.onNodeWithText("Save").performClick()
@@ -96,13 +104,24 @@ class HomeScreenTest {
         store.setHome(GeoPoint(28.39, -80.6))
         show()
 
-        composeRule.onNodeWithText("28.39").assertIsDisplayed()
-        composeRule.onNodeWithText("-80.6").assertIsDisplayed()
-        composeRule.onNodeWithText("Remove location").performClick()
+        composeRule.onNodeWithText("Location saved").assertIsDisplayed()
+        composeRule.onNodeWithText("28.39, -80.6").assertIsDisplayed()
+        composeRule.onNodeWithText("Remove").performClick()
 
         assertNull(store.home())
         composeRule.onAllNodes(hasText("28.39")).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("Remove location")).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Location saved")).assertCountEquals(0)
+    }
+
+    @Test
+    fun aPairPastedFromAMapsAppFillsBothFields() {
+        show()
+        enterCoordinates()
+
+        composeRule.onNodeWithText("Latitude").performTextInput("28.3922, -80.6077")
+        composeRule.onNodeWithText("Save").performClick()
+
+        assertEquals(GeoPoint(28.3922, -80.6077), store.home())
     }
 
     private val locationManager
@@ -111,6 +130,22 @@ class HomeScreenTest {
     private fun grantLocation() = shadowOf(composeRule.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun usePhoneLocation() = composeRule.onNodeWithText("Use this phone's location").performClick()
+
+    private fun locationSwitchedOn(on: Boolean) = shadowOf(locationManager).setLocationEnabled(on)
+
+    @Test
+    fun withLocationSwitchedOffItSaysSoAndOpensTheSettings() {
+        grantLocation()
+        locationSwitchedOn(false)
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Location is turned off on this phone.").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn on location").performClick()
+        assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, shadowOf(composeRule.activity).nextStartedActivity.action)
+    }
 
     /** The phone works out where it is, [age] ago. */
     private fun phoneIsAt(latitude: Double, longitude: Double, age: Duration = Duration.ZERO) =
@@ -158,13 +193,15 @@ class HomeScreenTest {
     @Test
     fun withNoLocationToBeHadItSaysSo() {
         grantLocation()
+        locationSwitchedOn(true)
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
         show()
 
         usePhoneLocation()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("No location is available right now. Enter it below.").assertIsDisplayed()
+        composeRule.onNodeWithText("No location is available right now.").assertIsDisplayed()
+        composeRule.onNodeWithText("Latitude").assertIsDisplayed()
         assertNull(store.home())
     }
 
@@ -182,7 +219,8 @@ class HomeScreenTest {
             )
         }
 
-        composeRule.onNodeWithText("Location permission is off. Enter your latitude and longitude below.").assertIsDisplayed()
+        composeRule.onNodeWithText("Location permission is off.").assertIsDisplayed()
+        composeRule.onNodeWithText("Latitude").assertIsDisplayed()
         assertNull(store.home())
     }
 }

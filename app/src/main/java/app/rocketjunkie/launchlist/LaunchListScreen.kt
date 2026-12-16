@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +28,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -199,8 +203,8 @@ internal fun Centered(content: @Composable () -> Unit) {
 @Composable
 private fun HomeButton(onSetHome: () -> Unit) {
     val description = stringResource(R.string.home_button)
-    TextButton(onClick = onSetHome, modifier = Modifier.semantics { contentDescription = description }) {
-        Text("⌂", style = MaterialTheme.typography.headlineSmall)
+    IconButton(onClick = onSetHome) {
+        Icon(Icons.Outlined.LocationOn, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -359,7 +363,8 @@ private fun SpotlightCard(
                         onFollow = { onFollow(launch.id, it) },
                         withLabel = true,
                         color = SkyText,
-                        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape),
+                        // Solid, so the flight path drawn on the card passes behind it rather than through its words.
+                        modifier = Modifier.background(Color(0xFF3A3F78), CircleShape),
                     )
                 }
             }

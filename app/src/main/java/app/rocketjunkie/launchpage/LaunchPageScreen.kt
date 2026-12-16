@@ -78,6 +78,7 @@ import app.rocketjunkie.visibility.ExplainedVisibilityChip
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
+import app.rocketjunkie.visibility.estimate
 import app.rocketjunkie.visibility.launchVisibility
 import app.rocketjunkie.watch.LocalStreamPlayer
 import app.rocketjunkie.watch.PictureInPictureWhen
@@ -168,6 +169,7 @@ private fun LoadedPage(
     val detail = state.detail
     val launch = detail.launch
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
+    val visibility = remember(launch, home) { launchVisibility(launch, home) }
     val whys = whys(state)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
@@ -212,6 +214,7 @@ private fun LoadedPage(
             // Which Launch this is, before anything about it.
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
+            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome) }
             ScrubBanners(
                 state = state,
                 display = display,
@@ -238,11 +241,8 @@ private fun LoadedPage(
         if (!inPip) {
             When(detail, moment, display)
 
-            when (val visibility = remember(launch, home) { launchVisibility(launch, home) }) {
-                is LaunchVisibility.Estimated -> ExplainedVisibilityChip(launch.id, visibility.estimate, onSetHome)
-                LaunchVisibility.NeedsHome -> SetHomePrompt(onSetHome)
-                null -> Unit
-            }
+            // Lower down than an estimate would be, so asking never pushes Watch off the top.
+            if (visibility == LaunchVisibility.NeedsHome) SetHomePrompt(onSetHome)
 
             // Choosing one makes it the Stream above; the one it replaces joins the list.
             val others = entries.filterNot { it === selected }

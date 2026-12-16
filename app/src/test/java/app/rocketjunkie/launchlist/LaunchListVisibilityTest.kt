@@ -52,7 +52,7 @@ class LaunchListVisibilityTest {
         for (id in listOf("1", "2", "8", "12", "13", "16")) {
             chip(id).assertIsDisplayed()
         }
-        composeRule.onAllNodes(hasText("Visibility: Possible (estimate)")).assertCountEquals(6)
+        composeRule.onAllNodes(hasText("Possibly visible · estimate")).assertCountEquals(6)
         for (id in listOf("3", "4", "5", "6", "7", "9", "10", "11", "14", "15")) {
             composeRule.onAllNodesWithTag(VisibilityTags.CHIP_PREFIX + id).assertCountEquals(0)
         }
@@ -63,7 +63,7 @@ class LaunchListVisibilityTest {
     fun withoutAHomeOnePromptStandsInForTheChips() {
         show(home = null)
 
-        composeRule.onAllNodes(hasText("Visibility:", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("· estimate", substring = true)).assertCountEquals(0)
         composeRule.onNodeWithText("Set your location").performClick()
 
         assertEquals(1, homeSettings)
@@ -84,18 +84,30 @@ class LaunchListVisibilityTest {
 
         for (line in listOf(
             "Visibility estimate",
+            "Possibly visible",
             "An estimate, never a promise.",
-            "The pad is about 18 km from your location.",
-            "At the target time it will be daylight there.",
-            "Cloud cover: not known yet",
-            "The pad is within 150 km, but it will be daylight, so this is rated Possible.",
+            "Within 150 km, but a rocket is harder to pick out in daylight.",
         )) {
             composeRule.onNodeWithText(line).assertIsDisplayed()
         }
+        for ((fact, value) in listOf("Distance to pad" to "18 km", "At liftoff" to "Daylight", "Cloud cover" to "Not known yet")) {
+            composeRule.onNode(hasText(fact) and hasText(value)).assertIsDisplayed()
+        }
         assertEquals(null, opened)
         // The sheet is a separate window, which simulated touches do not reach here: run its click.
-        composeRule.onNodeWithText("Change your location").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Change location").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, homeSettings)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h5000dp")
+    fun distancesAreGivenInWholeMilesInTheUnitedStates() {
+        show(nearThePad)
+
+        chip("1").performClick()
+
+        composeRule.onNode(hasText("Distance to pad") and hasText("11 mi")).assertIsDisplayed()
+        composeRule.onNodeWithText("Within 93 mi, but a rocket is harder to pick out in daylight.").assertIsDisplayed()
     }
 
     @Test
