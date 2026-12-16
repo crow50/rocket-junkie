@@ -2,6 +2,8 @@ package app.rocketjunkie.launchlist
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -114,7 +116,8 @@ class LaunchListScreenTest {
         // The phone's clock is 45 minutes ahead of the data: launch 16 (12:30) has passed.
         show(loaded(), moment = Moment(NOW.plus(Duration.ofMinutes(45)), elapsedMillis = 5_000))
         text("Awaiting update").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("Overdue")).assertCountEquals(2)
+        // In the list's rows; the strip above them shows the same two Launches the same way.
+        composeRule.onAllNodes(hasText("Overdue") and !hasAnyAncestor(hasTestTag(LaunchListTags.STRIP))).assertCountEquals(2)
         composeRule.onAllNodes(hasText("T--", substring = true)).assertCountEquals(0)
     }
 

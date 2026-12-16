@@ -57,20 +57,32 @@ object LaunchListJson {
             state = state,
             overdue = overdue,
             watchUrl = watchUrl(o),
+            liveStreamId = liveStreamId(o),
         )
     }
 
-    /** The first Stream, in the API's ranking, that may be shown: not hidden, not Unverified. */
-    private fun watchUrl(o: JSONObject): String? {
-        val streams = o.optJSONArray("streams") ?: return null
-        for (i in 0 until streams.length()) {
-            val stream = streams.optJSONObject(i) ?: continue
-            val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
-            if (stream.optBoolean("hidden") || (provenance != "Asserted" && provenance != "Derived")) continue
-            return text(stream, "url") ?: continue
-        }
-        return null
+    /** The Streams that may be shown, in the API's ranking: not hidden, and Asserted or Derived (never Unverified). */
+    private fun showableStreams(o: JSONObject): Sequence<JSONObject> {
+        val streams = o.optJSONArray("streams") ?: return emptySequence()
+        return (0 until streams.length()).asSequence()
+            .mapNotNull { streams.optJSONObject(it) }
+            .filter { stream ->
+                val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
+                !stream.optBoolean("hidden") && (provenance == "Asserted" || provenance == "Derived")
+            }
     }
+
+    /** The first Stream, in the API's ranking, that may be shown. */
+    private fun watchUrl(o: JSONObject): String? = showableStreams(o).firstNotNullOfOrNull { text(it, "url") }
+
+    /**
+     * The id of the first showable Stream that is live and plays in the app. The API's `live` is
+     * already false when LL2 says the webcast is off and on a scrubbed try (docs/api.md), so it is
+     * trusted as given (ADR-0006).
+     */
+    private fun liveStreamId(o: JSONObject): String? = showableStreams(o)
+        .filter { text(it, "playbackKind") == "youtube" && it.optBoolean("live") }
+        .firstNotNullOfOrNull { text(it, "id") }
 
     /** (dateTbd, timeTbd): the API's flags, or, if absent, derived from the precision as given. */
     private fun tbdFlags(o: JSONObject, targetTime: Instant?, precision: String?): Pair<Boolean, Boolean> {

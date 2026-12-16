@@ -22,6 +22,18 @@ class LaunchListSettingsTest {
     }
 
     @Test
+    fun theStripShowsNoNextUpLaunchesUnlessChanged() {
+        assertEquals(0, LaunchListSettingsStore(context).settings().stripNextUp)
+        LaunchListSettingsStore(context).save(LaunchListSettings(stripNextUp = 5))
+        assertEquals(5, LaunchListSettingsStore(context).settings().stripNextUp)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aNegativeStripSizeIsRefused() {
+        LaunchListSettingsStore(context).save(LaunchListSettings(stripNextUp = -1))
+    }
+
+    @Test
     fun savedSettingsSurviveARestart() {
         LaunchListSettingsStore(context).save(
             LaunchListSettings(staleAfter = Duration.ofMinutes(10), refreshEvery = Duration.ofMinutes(2), recentFor = Duration.ofHours(6)),

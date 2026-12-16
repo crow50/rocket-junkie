@@ -67,6 +67,10 @@ import kotlinx.coroutines.delay
 /** Test tags for the parts of the list a test needs to find. */
 object LaunchListTags {
     const val ROW_PREFIX = "launch-row-"
+
+    /** The "Live now / Next up" strip, and its items by Launch id. */
+    const val STRIP = "strip"
+    const val STRIP_PREFIX = "strip-"
 }
 
 /** The time on both clocks, refreshed every second so countdowns tick, online or not. */
@@ -87,6 +91,7 @@ fun rememberMoment(environment: Clocks): Moment {
 fun LaunchListRoute(
     viewModel: LaunchListViewModel,
     onOpen: (String) -> Unit,
+    onWatch: (launchId: String, streamId: String) -> Unit,
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
 ) {
@@ -101,6 +106,7 @@ fun LaunchListRoute(
         settings = settings,
         onRefresh = viewModel::refresh,
         onOpen = onOpen,
+        onWatch = onWatch,
         theme = theme,
         onTheme = onTheme,
     )
@@ -117,6 +123,8 @@ fun LaunchListScreen(
     onOpen: (String) -> Unit,
     theme: ThemeChoice = ThemeChoice.SYSTEM,
     onTheme: (ThemeChoice) -> Unit = {},
+    /** A live item of the strip: the Launch's page, with this Stream chosen to watch. */
+    onWatch: (launchId: String, streamId: String) -> Unit = { launchId, _ -> onOpen(launchId) },
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -145,7 +153,7 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen)
+                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch)
                 }
             }
         }
@@ -189,7 +197,13 @@ private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
 }
 
 @Composable
-private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: LaunchListSettings, onOpen: (String) -> Unit) {
+private fun LoadedList(
+    state: LaunchListState.Loaded,
+    moment: Moment,
+    settings: LaunchListSettings,
+    onOpen: (String) -> Unit,
+    onWatch: (String, String) -> Unit,
+) {
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
     val zone = ZoneId.systemDefault()
@@ -198,8 +212,12 @@ private fun LoadedList(state: LaunchListState.Loaded, moment: Moment, settings: 
         LaunchTiming.rows(state.launches, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
+    val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
+        LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
+    }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
+        if (strip.isNotEmpty()) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
         // Before the first poll the status line already says "Waiting for first update".
         if (rows.isEmpty() && state.freshness.dataAsOf != null) {
             item(key = "empty") {
@@ -383,7 +401,7 @@ private fun DateTile(launch: ApiLaunch, display: TimeDisplay) {
 
 /** The row's timing. The tile has the date, so a dated Launch shows only its time. */
 @Composable
-private fun RowTimingText(timing: RowTiming, display: TimeDisplay) {
+internal fun RowTimingText(timing: RowTiming, display: TimeDisplay) {
     when (timing) {
         is RowTiming.Countdown -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

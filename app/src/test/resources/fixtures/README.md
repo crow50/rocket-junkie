@@ -16,6 +16,7 @@ The tests use a clock of `2026-12-14T12:00:00Z`.
 | `launches-with-server-time.json` | The same list with `serverTime` in the body, which the merged API does not serve yet. |
 | `launches-before-first-poll.json` | `dataAsOf` is `null` and there are no Launches. |
 | `launches-empty.json` | The backend has polled and nothing is upcoming. |
+| `launches-live-strip.json` | The "Live now / Next up" strip: see the table below. |
 
 | Launch | Case |
 | --- | --- |
@@ -33,6 +34,18 @@ The tests use a clock of `2026-12-14T12:00:00Z`.
 | 16 | Target 30 minutes ahead: becomes "Awaiting update" if the phone's clock passes it before a refresh |
 | 17 | A success older than the recent period: not listed |
 
+`launches-live-strip.json` (clock `2026-12-14T12:00:00Z`):
+
+| Launch | Case |
+| --- | --- |
+| 1 | Go, a live `youtube` Stream (and a hidden live one): live |
+| 2 | A Stream that is not live |
+| 3 | A live Stream of kind `open_link`: never live |
+| 4 | Its only live Stream is hidden: never live |
+| 5, 6, 7 | Go, no Streams: Next up, after the first three are taken |
+| 8, 9 | Time TBD and Date TBD: never in the strip |
+| 10 | In flight, a live Derived Stream, earlier than 1: live, first |
+
 # Launch page fixtures
 
 Bodies of `GET /launches/:id`, also **synthetic**, with `dataAsOf` 5 minutes before the clock. Their
@@ -41,6 +54,7 @@ ids match Launches in `launches-synthetic.json`, so a row in the list opens its 
 | File | Launch | Case |
 | --- | --- | --- |
 | `launch-detail-normal.json` | 1 | Mission summary, Streams (one hidden, one Derived) and References |
+| `launch-detail-two-youtube.json` | 1 | As `normal`, but Streams 1 (live) and 3 are both YouTube videos |
 | `launch-detail-time-tbd.json` | 3 | Time TBD: no countdown |
 | `launch-detail-date-tbd.json` | 6 | Date TBD: no countdown |
 | `launch-detail-scrubbed.json` | 11 | A Scrubbed try; its next try is 12 |

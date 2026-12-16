@@ -83,6 +83,8 @@
 
     <!-- Watching, and the theme (issue #53) -->
     <string name="watch">Watch</string>
+    <string name="strip_live_now">Live now</string>
+    <string name="strip_next_up">Next up</string>
     <string name="stream_none">No stream listed yet</string>
     <string name="stream_never">No stream was listed</string>
     <string name="stream_listed">▶ Stream</string>

@@ -91,6 +91,8 @@ fun LaunchPageScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onOpenLaunch: (String) -> Unit,
+    /** The Stream to choose and start playing as the page opens (from a live item on the list), if any. */
+    watchStreamId: String? = null,
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -116,7 +118,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId)
             }
         }
     }
@@ -129,6 +131,7 @@ private fun LoadedPage(
     settings: LaunchListSettings,
     inPip: Boolean,
     onOpenLaunch: (String) -> Unit,
+    watchStreamId: String?,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -143,8 +146,10 @@ private fun LoadedPage(
     // The Stream the user chose; until they choose, the best one. Pinned once playing, so a refresh that
     // re-ranks the Streams never changes the video under them. If a pinned Stream is withdrawn, the
     // panel goes back to inviting a tap on the best one rather than starting another video.
-    var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var playing by rememberSaveable { mutableStateOf(false) }
+    // A Stream chosen on the list starts the page already watching it, if the Launch still has it.
+    val startWith = entries.firstOrNull { it.stream.id == watchStreamId && it.playback is Playback.Embedded }
+    var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
+    var playing by rememberSaveable { mutableStateOf(startWith != null) }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
