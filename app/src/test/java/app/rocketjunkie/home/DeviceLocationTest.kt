@@ -5,10 +5,12 @@ import android.app.Application
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
+import android.os.CancellationSignal
+import android.os.Looper
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,30 +21,41 @@ import org.robolectric.Shadows.shadowOf
 class DeviceLocationTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val answers = mutableListOf<GeoPoint?>()
+
+    private fun ask() {
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        requestCoarseLocation(context, CancellationSignal()) { answers += it }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun deviceIsAt(latitude: Double, longitude: Double) {
-        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
         shadowOf(locationManager).simulateLocation(
             Location(LocationManager.NETWORK_PROVIDER).apply {
                 this.latitude = latitude
                 this.longitude = longitude
                 time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             },
         )
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test
     fun withCoarsePermissionTheDeviceLocationIsOffered() {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+        ask()
         deviceIsAt(28.39, -80.6)
 
-        assertEquals(GeoPoint(28.39, -80.6), coarseDeviceLocation(context))
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
     }
 
     @Test
     fun withoutPermissionNoLocationIsOffered() {
+        ask()
         deviceIsAt(28.39, -80.6)
 
-        assertNull(coarseDeviceLocation(context))
+        assertEquals(listOf<GeoPoint?>(null), answers)
     }
 }

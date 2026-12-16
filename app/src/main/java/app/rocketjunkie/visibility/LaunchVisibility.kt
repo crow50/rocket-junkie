@@ -10,6 +10,10 @@ sealed interface LaunchVisibility {
     data class Estimated(val estimate: VisibilityEstimate) : LaunchVisibility
 }
 
+/** The estimate, when there is one to show. */
+val LaunchVisibility?.estimate: VisibilityEstimate?
+    get() = (this as? LaunchVisibility.Estimated)?.estimate
+
 /**
  * The Visibility of [launch] from [home], or null when it has none: no Pad position, a Date TBD or
  * Time TBD Launch, or a try that is already over. Sky cover is not known yet (#16), so none is given.

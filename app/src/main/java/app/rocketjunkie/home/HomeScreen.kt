@@ -47,8 +47,8 @@ private enum class LocationProblem { NoPermission, NoLocation }
 fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     val context = LocalContext.current
     val saved = remember(store) { store.home() }
-    var latitude by rememberSaveable { mutableStateOf(saved?.latitude?.let(::coordinate).orEmpty()) }
-    var longitude by rememberSaveable { mutableStateOf(saved?.longitude?.let(::coordinate).orEmpty()) }
+    var latitude by rememberSaveable { mutableStateOf(saved?.latitude?.let(::formatCoordinate).orEmpty()) }
+    var longitude by rememberSaveable { mutableStateOf(saved?.longitude?.let(::formatCoordinate).orEmpty()) }
     var isSet by rememberSaveable { mutableStateOf(saved != null) }
     var invalid by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<LocationProblem?>(null) }
@@ -116,7 +116,7 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                 if (invalid) Text(stringResource(R.string.home_invalid), color = MaterialTheme.colorScheme.error)
                 Button(
                     onClick = {
-                        val point = typed(latitude, longitude)
+                        val point = parsePoint(latitude, longitude)
                         if (point == null) invalid = true else set(point)
                     },
                 ) { Text(stringResource(R.string.home_save)) }
@@ -151,12 +151,12 @@ private fun CoordinateField(label: String, value: String, ime: ImeAction, onChan
 }
 
 /** The place typed, or null if it is not one on Earth. A decimal comma is read as a point. */
-private fun typed(latitude: String, longitude: String): GeoPoint? {
+private fun parsePoint(latitude: String, longitude: String): GeoPoint? {
     fun degrees(text: String, limit: Double) =
         text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= -limit && it <= limit }
     return GeoPoint(degrees(latitude, 90.0) ?: return null, degrees(longitude, 180.0) ?: return null)
 }
 
 /** A saved coordinate as the field shows it: to four places (about ten metres), no trailing zeros. */
-private fun coordinate(degrees: Double): String =
+private fun formatCoordinate(degrees: Double): String =
     BigDecimal.valueOf(degrees).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()

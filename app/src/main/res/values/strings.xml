@@ -5,7 +5,7 @@
     <string name="visibility_possible">Visibility: Possible (estimate)</string>
     <string name="visibility_unlikely">Visibility: Unlikely (estimate)</string>
 
-    <string name="visibility_prompt">See which launches you might be able to watch from where you are.</string>
+    <string name="visibility_prompt">Find out which launches may be visible from where you are.</string>
     <string name="visibility_set_home">Set your location</string>
     <string name="visibility_title">Visibility estimate</string>
     <string name="visibility_caveat">An estimate, never a promise.</string>
@@ -28,7 +28,7 @@
 
     <!-- Setting Home (issue #15) -->
     <string name="home_title">Your location</string>
-    <string name="home_explanation">Used to estimate which launches you might see. It stays on this phone and is never sent to us.</string>
+    <string name="home_explanation">Used to estimate which launches may be visible to you. It stays on this phone and is never sent to us.</string>
     <string name="home_use_phone">Use this phone\'s location</string>
     <string name="home_finding">Finding your location…</string>
     <string name="home_no_permission">Location permission is off. Enter your latitude and longitude below.</string>

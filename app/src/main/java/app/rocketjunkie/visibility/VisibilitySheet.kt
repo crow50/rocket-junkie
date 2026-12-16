@@ -63,7 +63,7 @@ private fun sunText(sun: SunPosition): Int = when (sun) {
 /** The rule that settled the estimate, with the threshold it compared against. */
 @Composable
 private fun ruleText(estimate: VisibilityEstimate, format: RocketFormat): String {
-    val config = VisibilityConfig.Default
+    val config = estimate.config
     val near = format.distance(config.likelyWithinKm)
     val inRange = format.distance(config.possibleWithinKm)
     return when (estimate.rule) {

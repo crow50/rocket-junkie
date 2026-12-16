@@ -19,6 +19,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -34,6 +35,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Id of the Launch whose page to open, set when the user taps an alert. */
         const val EXTRA_LAUNCH_ID = "app.rocketjunkie.LAUNCH_ID"
+
+        /** The list's key among the screens whose state is held; no Launch id is empty. */
+        private const val LIST = ""
     }
 
     private val viewModel: LaunchListViewModel by viewModels {
@@ -76,10 +80,13 @@ class MainActivity : ComponentActivity() {
                         var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
                         // The Stream a tap on a live item of the list chose: (Launch id, Stream id).
                         var watchStream by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+                        // Only a visit to Home returns to a screen as it was; going to another starts it afresh.
+                        val beneathHome = rememberSaveableStateHolder()
                         // A page already open is returned to, so following a scrub chain back and forth
                         // does not pile up copies.
                         fun open(id: String) {
                             watchStream = null
+                            beneathHome.removeState(id)
                             val at = openPages.indexOf(id)
                             openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
                         }
@@ -89,6 +96,7 @@ class MainActivity : ComponentActivity() {
                         }
                         fun back() {
                             openPages = ArrayList(openPages.dropLast(1))
+                            beneathHome.removeState(openPages.lastOrNull() ?: LIST)
                         }
                         // Set where Home is asked for; the screen beneath is returned to.
                         var settingHome by rememberSaveable { mutableStateOf(false) }
@@ -100,19 +108,23 @@ class MainActivity : ComponentActivity() {
                             BackHandler { settingHome = false }
                             HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
                         } else if (id == null) {
-                            LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme, onTheme = {
-                                theme = it
-                                themes.save(it)
-                            })
+                            beneathHome.SaveableStateProvider(LIST) {
+                                LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme, onTheme = {
+                                    theme = it
+                                    themes.save(it)
+                                })
+                            }
                         } else {
                             BackHandler(onBack = ::back)
                             // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
                             key(id) {
-                                LaunchPageRoute(
-                                    pages, id, onBack = ::back, onOpenLaunch = ::open,
-                                    watchStreamId = watchStream?.takeIf { it.first == id }?.second,
-                                    onSetHome = ::setHome,
-                                )
+                                beneathHome.SaveableStateProvider(id) {
+                                    LaunchPageRoute(
+                                        pages, id, onBack = ::back, onOpenLaunch = ::open,
+                                        watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                        onSetHome = ::setHome,
+                                    )
+                                }
                             }
                         }
                     }

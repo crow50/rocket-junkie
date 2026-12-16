@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /** Seam: the screen where the user sets Home (issue #15). Expected strings are literals. */
 @RunWith(RobolectricTestRunner::class)
@@ -109,24 +112,47 @@ class HomeScreenTest {
 
     private fun usePhoneLocation() = composeRule.onNodeWithText("Use this phone's location").performClick()
 
+    /** The phone works out where it is, [age] ago. */
+    private fun phoneIsAt(latitude: Double, longitude: Double, age: Duration = Duration.ZERO) =
+        shadowOf(locationManager).simulateLocation(
+            Location(LocationManager.NETWORK_PROVIDER).also {
+                it.latitude = latitude
+                it.longitude = longitude
+                it.time = System.currentTimeMillis() - age.toMillis()
+                it.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - age.toNanos()
+            },
+        )
+
     @Test
     fun thePhonesLocationBecomesHome() {
         grantLocation()
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
-        shadowOf(locationManager).simulateLocation(
-            Location(LocationManager.NETWORK_PROVIDER).apply {
-                latitude = 28.39
-                longitude = -80.6
-                time = System.currentTimeMillis()
-            },
-        )
         show()
 
         usePhoneLocation()
+        composeRule.onNodeWithText("Finding your location…").assertIsDisplayed()
+        composeRule.runOnUiThread { phoneIsAt(28.39, -80.6) }
         composeRule.waitForIdle()
 
         assertEquals(GeoPoint(28.39, -80.6), store.home())
         assertEquals(1, done)
+    }
+
+    @Test
+    fun whereThePhoneWasHoursAgoIsNotTakenAsHome() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        ShadowSystemClock.advanceBy(Duration.ofDays(1))
+        phoneIsAt(51.5, -0.12, age = Duration.ofHours(5))
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+        assertNull(store.home())
+        composeRule.runOnUiThread { phoneIsAt(28.39, -80.6) }
+        composeRule.waitForIdle()
+
+        assertEquals(GeoPoint(28.39, -80.6), store.home())
     }
 
     @Test

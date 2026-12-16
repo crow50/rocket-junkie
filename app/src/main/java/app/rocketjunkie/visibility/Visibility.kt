@@ -9,32 +9,31 @@ import kotlin.math.sqrt
 /** The app's estimate that a Launch can be seen with the naked eye from Home. Never a promise. */
 enum class Visibility { Likely, Possible, Unlikely }
 
-/** Which of the agreed rules settled an estimate. */
-enum class VisibilityRule {
+/** Which of the agreed rules settled an estimate, and the level it gives. */
+enum class VisibilityRule(val visibility: Visibility) {
     /** Sky cover at Home is over the limit, whatever else holds. */
-    Overcast,
+    Overcast(Visibility.Unlikely),
 
     /** Near, dark and clear: the only way to Likely. */
-    NearDarkClear,
+    NearDarkClear(Visibility.Likely),
 
     /** Near and dark, but sky cover is unknown, which caps Likely at Possible. */
-    NearDarkSkyUnknown,
+    NearDarkSkyUnknown(Visibility.Possible),
 
-    NearDaylight,
+    NearDaylight(Visibility.Possible),
 
     /** Farther than near but still in range, and dark. */
-    FartherDark,
+    FartherDark(Visibility.Possible),
 
     /** Farther than near but still in range, in daylight. */
-    FartherDaylight,
+    FartherDaylight(Visibility.Unlikely),
 
     /** The Pad is out of range. */
-    TooFar,
+    TooFar(Visibility.Unlikely),
 }
 
 /** An estimate together with what went into it, so the app can explain it. */
 data class VisibilityEstimate(
-    val visibility: Visibility,
     /** Great-circle distance from Home to the Pad. */
     val distanceKm: Double,
     /** The sun at Home at the Target time. */
@@ -42,7 +41,11 @@ data class VisibilityEstimate(
     /** Sky cover at Home, or null when it is not known. */
     val skyCoverPercent: Int?,
     val rule: VisibilityRule,
-)
+    /** The thresholds it was judged by, so an explanation cannot quote others. */
+    val config: VisibilityConfig,
+) {
+    val visibility: Visibility get() = rule.visibility
+}
 
 /**
  * Whether a Target time of this precision is known to the hour. Without the hour the sun's position
@@ -78,12 +81,7 @@ fun estimateVisibility(
         dark -> VisibilityRule.FartherDark
         else -> VisibilityRule.FartherDaylight
     }
-    val visibility = when (rule) {
-        VisibilityRule.NearDarkClear -> Visibility.Likely
-        VisibilityRule.NearDarkSkyUnknown, VisibilityRule.NearDaylight, VisibilityRule.FartherDark -> Visibility.Possible
-        VisibilityRule.Overcast, VisibilityRule.FartherDaylight, VisibilityRule.TooFar -> Visibility.Unlikely
-    }
-    return VisibilityEstimate(visibility, distanceKm, sun, skyCoverPercent, rule)
+    return VisibilityEstimate(distanceKm, sun, skyCoverPercent, rule, config)
 }
 
 private val PRECISIONS_KNOWN_TO_THE_HOUR = setOf("Second", "Minute", "Hour")

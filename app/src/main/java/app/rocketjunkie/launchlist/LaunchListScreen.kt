@@ -70,6 +70,7 @@ import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
 import app.rocketjunkie.visibility.VisibilityEstimate
+import app.rocketjunkie.visibility.estimate
 import app.rocketjunkie.visibility.launchVisibility
 import java.time.ZoneId
 import java.util.Locale
@@ -254,7 +255,7 @@ private fun LoadedList(
     }
     val spotlight = LaunchTiming.spotlight(rows)
     val visibilities = remember(rows, home) { rows.associate { it.launch.id to launchVisibility(it.launch, home) } }
-    fun estimate(row: LaunchRow) = (visibilities[row.launch.id] as? LaunchVisibility.Estimated)?.estimate
+    fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
         LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
     }

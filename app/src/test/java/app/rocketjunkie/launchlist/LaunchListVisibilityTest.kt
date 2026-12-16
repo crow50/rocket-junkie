@@ -99,7 +99,7 @@ class LaunchListVisibilityTest {
     }
 
     @Test
-    fun theLocationCanBeChangedFromTheTopOfTheList() {
+    fun homeCanBeChangedFromTheTopOfTheList() {
         show(nearThePad)
 
         composeRule.onNodeWithContentDescription("Your location").performClick()

@@ -146,7 +146,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun settingALocationFromThePromptBringsTheEstimatesAndFollows() {
+    fun settingHomeFromThePromptBringsTheEstimatesAndFollows() {
         waitFor("Hour precision, Go")
         composeRule.onNodeWithText("Set your location").performClick()
         composeRule.onNodeWithText("Latitude").performTextInput("28.4")
@@ -162,7 +162,18 @@ class MainActivityTest {
     }
 
     @Test
-    fun theLocationScreenOpenedFromAPageReturnsToThatPage() {
+    fun theListIsAsItWasAfterAVisitToTheHomeScreen() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithText("Followed").performClick()
+
+        composeRule.onNodeWithContentDescription("Your location").performClick()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun theHomeScreenOpenedFromAPageReturnsToThatPage() {
         openRow("1")
         waitFor("A synthetic batch of test satellites.")
         composeRule.onNodeWithText("Set your location").performClick()
