@@ -57,7 +57,27 @@ class VisibilityEstimateTest {
                 targetTimePrecision = case.precision,
                 skyCoverPercent = case.skyCoverPercent,
             )
-            assertEquals(case.name, case.expected, actual)
+            assertEquals(case.name, case.expected, actual?.visibility)
         }
+    }
+
+    @Test
+    fun theEstimateSaysWhichInputsAndRuleProducedIt() {
+        fun estimate(degrees: Double, at: String, skyCoverPercent: Int?) =
+            estimateVisibility(home, padDegreesNorth(degrees), Instant.parse(at), "Minute", skyCoverPercent)!!
+
+        val near = estimate(1.0, midnight, skyCoverPercent = null)
+        assertEquals(111.2, near.distanceKm, 0.1)
+        assertEquals(SunPosition.Night, near.sun)
+        assertEquals(null, near.skyCoverPercent)
+        assertEquals(VisibilityRule.NearDarkSkyUnknown, near.rule)
+
+        assertEquals(VisibilityRule.NearDarkClear, estimate(1.0, dusk, skyCoverPercent = 20).rule)
+        assertEquals(SunPosition.Twilight, estimate(1.0, dusk, skyCoverPercent = 20).sun)
+        assertEquals(VisibilityRule.NearDaylight, estimate(1.0, noon, skyCoverPercent = 20).rule)
+        assertEquals(VisibilityRule.FartherDark, estimate(2.0, midnight, skyCoverPercent = null).rule)
+        assertEquals(VisibilityRule.FartherDaylight, estimate(2.0, noon, skyCoverPercent = null).rule)
+        assertEquals(VisibilityRule.TooFar, estimate(3.0, midnight, skyCoverPercent = null).rule)
+        assertEquals(VisibilityRule.Overcast, estimate(1.0, midnight, skyCoverPercent = 80).rule)
     }
 }
