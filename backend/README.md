@@ -134,6 +134,7 @@ whether anything is due. Most ticks make no call.
 | `stream-lookups.ts` | Decides which detailed lookups for [Streams](#streams) are due. Pure functions of an injected clock. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
 | `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |
+| `wake.ts` | When the next tick that can do anything is due, from the rules `planTick` uses. A tick before that time stops after reading one row ([ADR-0007](../docs/adr/0007-stored-read-copies-and-quiet-ticks.md)). |
 | `poller.ts` | Runs one tick: the incremental poll, Stream lookups with a deadline, lookups of missing Launches, the sweep, then Stream lookups that can wait. A lease in `poll_state` keeps ticks from overlapping. |
 
 **What is kept.** A Launch is kept if its target time is inside the window and its precision is Month
@@ -158,6 +159,15 @@ attempts stored. This is not yet measured against real data (ADR-0005). Stream l
 plan's limit: in tests, a tick with a first lookup issued about 38 statements, plus 12 for each new
 Stream and 13 for each new `info_urls` Reference. A lookup cut off part-way stays owed, and each
 retry costs another LL2 call.
+
+**D1 cost.** The free plan limits the rows D1 reads and writes, so every request and every tick counts
+its own, from the `meta` D1 returns with each query (`src/d1-meter.ts`), and logs the numbers (`d1`:
+queries, rows read, rows written; never a query or a value). A tick that finds nothing due reads one
+row and writes none. A tick that works stores when the next one can ([ADR-0007](../docs/adr/0007-stored-read-copies-and-quiet-ticks.md)),
+and deleting the `next_due_at` row from `poll_state` makes the next tick plan in full. The read API
+keeps a stored copy of each body in `read_cache`, valid for one `read_state.version`, which the
+triggers of migration 0007 raise whenever a table the API reads changes: a `304` costs one row and a
+repeat read two, however many Launches there are. A new table the API reads needs its triggers.
 
 ### Streams
 

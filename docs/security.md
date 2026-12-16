@@ -101,11 +101,13 @@ The Worker writes one log line per request, as JSON:
 - `method` is the HTTP method, or `OTHER` for anything non-standard.
 - `route` is the route's fixed pattern, or `unmatched`. Never the raw path, which for an
   unknown request could carry anything.
+- `d1`, on routes that read the database, is how many D1 queries, rows read and rows written the
+  request used (`{"queries":1,"rowsRead":1,"rowsWritten":0}`): numbers, never a query or a value.
 - `status` is the response status, including `403`, `404`, `405`, `400` and `429`, so refused
   and rate-limited traffic shows up as a pattern without saying who sent it.
 
 The poller (#4) writes its own lines, `ll2-poll` and `ll2-poll-error`, with what each tick
-planned and did and how many records it counted. They come from a cron trigger, not from a
+planned and did, how many records it counted and its `d1` usage. They come from a cron trigger, not from a
 client, so they hold no client data. On a failure they include the error's message, which
 comes from LL2 or D1, not from a request.
 

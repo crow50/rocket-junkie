@@ -39,11 +39,12 @@ the data may be out of date rather than show it as current.
 
 ## Caching
 
-Every `200` response has a strong `ETag` computed from its body and `Cache-Control: no-cache`.
+Every `200` response has a strong `ETag` and `Cache-Control: no-cache`. The ETag is made from what the body is made from (the stored data, `dataAsOf` and the deploy's settings), not from the body's bytes, so the server can answer a `304` without building the body ([ADR-0007](adr/0007-stored-read-copies-and-quiet-ticks.md)).
 A client may keep a response, but must revalidate it each time it uses it. To revalidate, it sends
 the stored ETag in `If-None-Match` (one ETag, or a comma-separated list). If the response would be
 the same, the answer is `304 Not Modified` with the same `ETag` and no body. The body includes
-`dataAsOf`, so every successful poll changes the ETag, even when no Launch changed.
+`dataAsOf`, so every successful poll changes the ETag, even when no Launch changed. The ETag of a
+Launch's page also changes when any Launch changes, not only that one.
 
 ## `GET /launches`
 
