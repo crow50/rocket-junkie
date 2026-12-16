@@ -19,6 +19,7 @@ import java.util.TimeZone
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithTag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -261,6 +262,16 @@ class LaunchListScreenTest {
         assertEquals(true, rowTexts("13").contains("T-02:00:00"))
         composeRule.onNodeWithText("Watch").performClick()
         assertEquals(listOf("https://example.test/watch"), opened)
+    }
+
+    @Test
+    fun theSpotlightsFollowControlSitsBesideWatchClearOfTheCardsDrawing() {
+        showSpotlight(watchUrl = "https://example.test/watch")
+
+        val watch = composeRule.onNodeWithText("Watch").fetchSemanticsNode().boundsInRoot
+        val follow = composeRule.onNodeWithContentDescription("Follow Unseen status").fetchSemanticsNode().boundsInRoot
+        assertTrue("follow $follow, watch $watch", follow.center.y in watch.top..watch.bottom)
+        assertTrue("follow $follow, watch $watch", follow.left >= watch.right)
     }
 
     @Test

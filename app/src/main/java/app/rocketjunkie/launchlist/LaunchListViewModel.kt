@@ -1,6 +1,10 @@
 package app.rocketjunkie.launchlist
 
 import android.os.SystemClock
+import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.follow.InMemoryFollowPersistence
+import app.rocketjunkie.follow.visibilitiesAtHome
+import app.rocketjunkie.visibility.GeoPoint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -30,6 +34,10 @@ class LaunchListEnvironment(
     val settings: () -> LaunchListSettings,
     val wallClock: Clock = Clock.systemUTC(),
     val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    /** The Launches the user follows, which this screen also adds the Visible ones to. */
+    val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
+    /** Home as the device has it, or null if the user has not set one. */
+    val home: () -> GeoPoint? = { null },
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -55,6 +63,16 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         viewModelScope.launch {
             controller.restore()
             loadSettings()
+        }
+        // Each list that arrives may hold Launches that are now worth following.
+        viewModelScope.launch {
+            controller.state.collect { state ->
+                if (state is LaunchListState.Loaded) {
+                    withContext(Dispatchers.IO) {
+                        environment.follows.autoFollow(visibilitiesAtHome(state.launches, environment.home()))
+                    }
+                }
+            }
         }
     }
 

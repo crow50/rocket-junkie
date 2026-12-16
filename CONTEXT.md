@@ -39,7 +39,7 @@ A Provenance class for information the app concluded by running a rule, such as 
 A Provenance class for a match backed by neither an assertion nor a rule. Never shown by default.
 
 **Follow**:
-A user's opt-in to alerts for a Launch or Event, made by them or made automatically for a Launch whose Visibility is Likely or Possible.
+A user's opt-in to alerts for a Launch or Event, made by them or made automatically for a Launch whose Visibility is Likely or Possible. Kept only on the device, never sent to our server. A Launch the user unfollows is remembered as decided, so it is not auto-followed again; auto-follow never unfollows anything. A Launch that is Date TBD or Time TBD, or whose try is over, is never auto-followed. A scrubbed Launch's next try is a new Launch, so a Follow does not carry over to it yet (open question).
 
 **Target time**:
 The currently planned moment of a Launch or Event. It can move before a try, and it carries a precision as stated by its source, from a second up to a year.

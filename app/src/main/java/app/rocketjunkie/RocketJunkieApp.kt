@@ -1,6 +1,9 @@
 package app.rocketjunkie
 
 import android.app.Application
+import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
+import app.rocketjunkie.home.HomeStore
 import app.rocketjunkie.launchlist.HttpLaunchSource
 import app.rocketjunkie.launchlist.LaunchListEnvironment
 import app.rocketjunkie.launchlist.LaunchListSettingsStore
@@ -15,6 +18,10 @@ import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 open class RocketJunkieApp : Application() {
     private val settings by lazy { LaunchListSettingsStore(this) }
 
+    /** What the user follows, and Home, both kept only on this device. */
+    private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this)) }
+    private val home by lazy { HomeStore(this) }
+
     /** The base URL is the `rocketjunkie.apiBaseUrl` build setting, so a build can point at a fixture server. */
     private val source by lazy {
         HttpLaunchSource(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
@@ -25,6 +32,8 @@ open class RocketJunkieApp : Application() {
         source = source,
         cache = SharedPreferencesLaunchCache(this),
         settings = settings::settings,
+        follows = follows,
+        home = home::home,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */
@@ -33,5 +42,6 @@ open class RocketJunkieApp : Application() {
         cache = SharedPreferencesLaunchDetailCache(this),
         listCache = SharedPreferencesLaunchCache(this),
         settings = settings::settings,
+        follows = follows,
     )
 }

@@ -1,6 +1,7 @@
 package app.rocketjunkie.launchlist
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -23,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.theme.BigCountdown
 import app.rocketjunkie.theme.Flame
@@ -99,6 +104,8 @@ fun LaunchListRoute(
     val refreshing by viewModel.refreshing.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val moment = rememberMoment(viewModel.environment)
+    val follows = viewModel.environment.follows
+    val followed by follows.followed.collectAsState()
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -109,6 +116,8 @@ fun LaunchListRoute(
         onWatch = onWatch,
         theme = theme,
         onTheme = onTheme,
+        followed = followed,
+        onFollow = follows::set,
     )
 }
 
@@ -125,6 +134,9 @@ fun LaunchListScreen(
     onTheme: (ThemeChoice) -> Unit = {},
     /** A live item of the strip: the Launch's page, with this Stream chosen to watch. */
     onWatch: (launchId: String, streamId: String) -> Unit = { launchId, _ -> onOpen(launchId) },
+    /** The ids of the followed Launches. */
+    followed: Set<String> = emptySet(),
+    onFollow: (launchId: String, follow: Boolean) -> Unit = { _, _ -> },
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -153,7 +165,7 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch)
+                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow)
                 }
             }
         }
@@ -203,13 +215,17 @@ private fun LoadedList(
     settings: LaunchListSettings,
     onOpen: (String) -> Unit,
     onWatch: (String, String) -> Unit,
+    followed: Set<String>,
+    onFollow: (String, Boolean) -> Unit,
 ) {
+    var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
     val zone = ZoneId.systemDefault()
     val display = remember(locale, zone) { TimeDisplay(locale, zone) }
-    val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor) {
-        LaunchTiming.rows(state.launches, moment.wall, settings.recentFor)
+    val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor, followedOnly, followed) {
+        val shown = if (followedOnly) state.launches.filter { it.id in followed } else state.launches
+        LaunchTiming.rows(shown, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
@@ -217,12 +233,23 @@ private fun LoadedList(
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
-        if (strip.isNotEmpty()) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        // The strip is about what is on now, so it stays out of the view of followed Launches.
+        if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        item(key = "filter") {
+            FilterChip(
+                selected = followedOnly,
+                onClick = { followedOnly = !followedOnly },
+                label = { Text(stringResource(R.string.filter_followed)) },
+                // Ticked while on: the fill alone does not say that the list is filtered.
+                leadingIcon = if (followedOnly) ({ Text("✓") }) else null,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         // Before the first poll the status line already says "Waiting for first update".
-        if (rows.isEmpty() && state.freshness.dataAsOf != null) {
+        if (rows.isEmpty() && (state.freshness.dataAsOf != null || followedOnly)) {
             item(key = "empty") {
                 Text(
-                    text = stringResource(R.string.list_empty),
+                    text = stringResource(if (followedOnly) R.string.list_none_followed else R.string.list_empty),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
@@ -233,16 +260,26 @@ private fun LoadedList(
             if (members.isEmpty()) continue
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
-                item(key = spotlight.launch.id) { SpotlightCard(spotlight, display, onOpen) }
+                item(key = spotlight.launch.id) {
+                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow)
+                }
             }
-            items(members.filter { it != spotlight }, key = { it.launch.id }) { LaunchRowView(it, display, onOpen) }
+            items(members.filter { it != spotlight }, key = { it.launch.id }) {
+                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow)
+            }
         }
     }
 }
 
 /** The leading Launch, large, on the night sky, with its Stream one tap away. */
 @Composable
-private fun SpotlightCard(row: LaunchRow, display: TimeDisplay, onOpen: (String) -> Unit) {
+private fun SpotlightCard(
+    row: LaunchRow,
+    display: TimeDisplay,
+    onOpen: (String) -> Unit,
+    followed: Boolean,
+    onFollow: (String, Boolean) -> Unit,
+) {
     val launch = row.launch
     val uris = LocalUriHandler.current
     Box(
@@ -268,16 +305,27 @@ private fun SpotlightCard(row: LaunchRow, display: TimeDisplay, onOpen: (String)
                     TimingText(timing, display)
                 }
                 val url = launch.watchUrl
-                if (url != null) {
-                    Button(
-                        onClick = { uris.openWebPage(url) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }
-                } else {
-                    Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(12.dp))
+                // Follow sits with the card's other action, clear of the flight path drawn up its right side.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (url != null) {
+                        Button(
+                            onClick = { uris.openWebPage(url) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }
+                    } else {
+                        Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(12.dp))
+                        }
                     }
+                    FollowButton(
+                        launchName = launch.name,
+                        followed = followed,
+                        onFollow = { onFollow(launch.id, it) },
+                        withLabel = true,
+                        color = SkyText,
+                        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape),
+                    )
                 }
             }
         }
@@ -334,29 +382,39 @@ private fun GroupHeader(group: LaunchGroup) {
 }
 
 @Composable
-private fun LaunchRowView(row: LaunchRow, display: TimeDisplay, onOpen: (String) -> Unit) {
+private fun LaunchRowView(
+    row: LaunchRow,
+    display: TimeDisplay,
+    onOpen: (String) -> Unit,
+    followed: Boolean,
+    onFollow: (String, Boolean) -> Unit,
+) {
     val launch = row.launch
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .clickable { onOpen(launch.id) }
-                .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DateTile(launch, display)
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(launch.name, style = MaterialTheme.typography.titleMedium)
-                val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
-                if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                RowTimingText(row.timing, display)
-                RowStatus(launch)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onOpen(launch.id) }
+                    .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id }
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DateTile(launch, display)
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(launch.name, style = MaterialTheme.typography.titleMedium)
+                    val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
+                    if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RowTimingText(row.timing, display)
+                    RowStatus(launch)
+                }
             }
-            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Beside the row's own tap target, not in it, so following does not open the Launch.
+            FollowButton(launch.name, followed, { onFollow(launch.id, it) })
         }
     }
 }

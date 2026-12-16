@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchlist
 
+import app.rocketjunkie.visibility.GeoPoint
 import java.time.Instant
 
 /**
@@ -70,6 +71,8 @@ data class ApiLaunch(
     val windowEnd: Instant?,
     val rocket: String?,
     val padName: String?,
+    /** Where the Pad is, when the API gives both coordinates. Visibility is worked out from it. */
+    val padPosition: GeoPoint? = null,
     val state: LaunchState,
     /** The API's `overdue` flag, or, until it is served, our own reading of the same rule. */
     val overdue: Boolean,

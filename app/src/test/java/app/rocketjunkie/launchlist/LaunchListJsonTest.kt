@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchlist
 
+import app.rocketjunkie.visibility.GeoPoint
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +27,24 @@ class LaunchListJsonTest {
         assertEquals("Space Launch Complex 40", first.padName)
         assertEquals("Go for Launch", first.status)
         assertEquals(LaunchState.GO, first.state)
+    }
+
+    @Test
+    fun readsThePadsPositionWhenBothCoordinatesAreGiven() {
+        assertEquals(GeoPoint(28.56194122, -80.57735736), launch("1").padPosition)
+    }
+
+    @Test
+    fun aPadWithoutBothCoordinatesHasNoPosition() {
+        fun position(pad: String) = LaunchListJson.parse(
+            """{"dataAsOf":null,"launches":[{"id":"x","name":"X","pad":$pad}]}""",
+            NOW,
+        ).launches.single().padPosition
+        assertNull(position("null"))
+        assertNull(position("""{"name":"P","latitude":28.5,"longitude":null}"""))
+        assertNull(position("""{"name":"P","latitude":null,"longitude":-80.5}"""))
+        assertNull(position("""{"name":"P"}"""))
+        assertEquals(GeoPoint(28.5, -80.5), position("""{"name":"P","latitude":28.5,"longitude":-80.5}"""))
     }
 
     @Test
