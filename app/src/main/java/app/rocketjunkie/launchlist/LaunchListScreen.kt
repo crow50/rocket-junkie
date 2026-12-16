@@ -240,6 +240,8 @@ private fun LoadedList(
                 selected = followedOnly,
                 onClick = { followedOnly = !followedOnly },
                 label = { Text(stringResource(R.string.filter_followed)) },
+                // Ticked while on: the fill alone does not say that the list is filtered.
+                leadingIcon = if (followedOnly) ({ Text("✓") }) else null,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }

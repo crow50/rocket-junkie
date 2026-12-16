@@ -124,6 +124,18 @@ class FollowControlsTest {
     }
 
     @Test
+    fun theFollowedChipIsTickedOnlyWhileTheViewIsOn() {
+        showList()
+        composeRule.onNodeWithText("✓").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Followed").performClick()
+        composeRule.onNodeWithText("✓").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Followed").performClick()
+        composeRule.onNodeWithText("✓").assertDoesNotExist()
+    }
+
+    @Test
     fun theLaunchPageOffersToFollow() {
         showPage(followed = false)
         composeRule.onNodeWithText("Follow").assertIsDisplayed()
