@@ -131,6 +131,7 @@ whether anything is due. Most ticks make no call.
 | `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. Holds the Launch-and-Pad normalizer; images will add their own. |
 | `references.ts` | The References normalizer ([#10](https://github.com/crow50/rocket-junkie/issues/10)): which pages a response lists, and which it withdraws. See [the read API](../docs/api.md#references-from-ll2). |
 | `streams.ts` | The Streams normalizer ([#7](https://github.com/crow50/rocket-junkie/issues/7)): which Streams a response lists, and which it withdraws. See [Streams](#streams). |
+| `rocket.ts`, `rocket-detail.ts` | The rocket's configuration, boosters and landings from a `detailed` response, and the normalizer that keeps them ([#60](https://github.com/crow50/rocket-junkie/issues/60), [ADR-0008](../docs/adr/0008-rocket-detail-as-json-with-an-activity.md)). |
 | `stream-lookups.ts` | Decides which detailed lookups for [Streams](#streams) are due. Pure functions of an injected clock. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
 | `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |

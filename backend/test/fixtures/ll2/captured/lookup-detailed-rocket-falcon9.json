@@ -1,0 +1,353 @@
+{
+  "id": "05ffd064-8ad7-417e-a36c-905f046c602f",
+  "url": "https://ll.thespacedevs.com/2.3.0/launches/05ffd064-8ad7-417e-a36c-905f046c602f/",
+  "name": "Falcon 9 Block 5 | USSF-491",
+  "response_mode": "detailed",
+  "slug": "falcon-9-block-5-ussf-491",
+  "launch_designator": null,
+  "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+  },
+  "last_updated": "2026-12-13T22:28:44Z",
+  "net": "2026-12-17T02:21:00Z",
+  "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+  },
+  "window_end": "2026-12-17T06:21:00Z",
+  "window_start": "2026-12-17T02:21:00Z",
+  "probability": null,
+  "weather_concerns": null,
+  "failreason": "",
+  "hashtag": null,
+  "launch_service_provider": {
+    "response_mode": "normal",
+    "id": 121,
+    "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+    "name": "SpaceX",
+    "abbrev": "SpX",
+    "type": {
+      "id": 3,
+      "name": "Commercial"
+    },
+    "featured": true,
+    "country": [
+      {
+        "id": 2,
+        "name": "United States of America",
+        "alpha_2_code": "US",
+        "alpha_3_code": "USA",
+        "nationality_name": "American",
+        "nationality_name_composed": "Americano"
+      }
+    ],
+    "administrator": "CEO: Elon Musk",
+    "founding_year": 2002,
+    "launchers": "Falcon | Starship",
+    "spacecraft": "Dragon",
+    "parent": null,
+    "social_logo": {
+      "id": 94,
+      "name": "SpaceX social logo",
+      "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_20260407054626.jpg",
+      "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_thumbnail_20260407054626.jpeg",
+      "credit": "SpaceX",
+      "license": {
+        "id": 5,
+        "name": "CC BY-NC 2.0",
+        "priority": 1,
+        "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+      },
+      "single_use": true,
+      "variants": []
+    },
+    "total_launch_count": 756,
+    "consecutive_successful_launches": 241,
+    "successful_launches": 741,
+    "failed_launches": 15,
+    "pending_launches": 135,
+    "consecutive_successful_landings": 10,
+    "successful_landings": 700,
+    "failed_landings": 30,
+    "attempted_landings": 729,
+    "successful_landings_spacecraft": 65,
+    "failed_landings_spacecraft": 3,
+    "attempted_landings_spacecraft": 70,
+    "successful_landings_payload": 1,
+    "failed_landings_payload": 0,
+    "attempted_landings_payload": 1,
+    "info_url": "https://www.spacex.com/",
+    "wiki_url": "https://en.wikipedia.org/wiki/SpaceX",
+    "social_media_links": [
+      {
+        "id": 427,
+        "social_media": {
+          "id": 3,
+          "name": "Homepage",
+          "url": null
+        },
+        "url": "https://www.spacex.com/"
+      },
+      {
+        "id": 428,
+        "social_media": {
+          "id": 1,
+          "name": "X",
+          "url": "https://x.com"
+        },
+        "url": "https://x.com/spacex/"
+      },
+      {
+        "id": 429,
+        "social_media": {
+          "id": 6,
+          "name": "Youtube",
+          "url": "https://www.youtube.com/"
+        },
+        "url": "https://www.youtube.com/@spacex"
+      },
+      {
+        "id": 430,
+        "social_media": {
+          "id": 4,
+          "name": "LinkedIn",
+          "url": "https://www.linkedin.com/"
+        },
+        "url": "https://www.linkedin.com/company/spacex/"
+      }
+    ]
+  },
+  "rocket": {
+    "id": 9320,
+    "configuration": {
+      "response_mode": "detailed",
+      "id": 164,
+      "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/164/",
+      "name": "Falcon 9",
+      "full_name": "Falcon 9 Block 5",
+      "variant": "Block 5",
+      "active": true,
+      "is_placeholder": false,
+      "reusable": true,
+      "info_url": "https://www.spacex.com/vehicles/falcon-9/",
+      "wiki_url": "https://en.wikipedia.org/wiki/Falcon_9",
+      "alias": "",
+      "min_stage": 2,
+      "max_stage": 2,
+      "length": 70.0,
+      "diameter": 3.65,
+      "maiden_flight": "2018-05-11",
+      "launch_cost": 52000000,
+      "launch_mass": 549.0,
+      "leo_capacity": 22800.0,
+      "gto_capacity": 8300.0,
+      "geo_capacity": null,
+      "sso_capacity": null,
+      "to_thrust": 7607.0,
+      "apogee": 200.0,
+      "total_launch_count": 656,
+      "consecutive_successful_launches": 358,
+      "successful_launches": 655,
+      "failed_launches": 1,
+      "pending_launches": 118,
+      "attempted_landings": 646,
+      "successful_landings": 641,
+      "failed_landings": 5,
+      "consecutive_successful_landings": 341,
+      "fastest_turnaround": "PT38M31S"
+    },
+    "launcher_stage": [
+      {
+        "id": 1056,
+        "type": "Core",
+        "reused": true,
+        "launcher_flight_number": 19,
+        "launcher": {
+          "response_mode": "normal",
+          "id": 193,
+          "url": "https://ll.thespacedevs.com/2.3.0/launchers/193/",
+          "flight_proven": true,
+          "serial_number": "B1093",
+          "is_placeholder": false,
+          "status": {
+            "id": 3,
+            "name": "active"
+          },
+          "details": "Falcon 9 booster debuting on Starlink Group 11-11.",
+          "successful_landings": 18,
+          "attempted_landings": 18,
+          "flights": 18,
+          "last_launch_date": "2026-10-31T04:04:34Z",
+          "first_launch_date": "2025-04-07T23:06:10Z",
+          "fastest_turnaround": "P21DT22H7M44S"
+        },
+        "previous_flight_date": "2026-10-31T04:04:34Z",
+        "turn_around_time": "P46DT22H16M26S",
+        "landing": {
+          "id": 1992,
+          "url": "https://ll.thespacedevs.com/2.3.0/landings/1992/",
+          "attempt": true,
+          "success": null,
+          "description": "The Falcon 9 first stage B1093 will land on ASDS OCISLY after its 19th flight.",
+          "downrange_distance": 574.0,
+          "landing_location": {
+            "id": 1,
+            "name": "Of Course I Still Love You",
+            "active": true,
+            "abbrev": "OCISLY",
+            "location": null,
+            "longitude": null,
+            "latitude": null,
+            "successful_landings": 240,
+            "attempted_landings": 248,
+            "failed_landings": 8
+          },
+          "type": {
+            "id": 1,
+            "name": "Autonomous Spaceport Drone Ship",
+            "abbrev": "ASDS"
+          }
+        }
+      }
+    ]
+  },
+  "mission": {
+    "id": 7919,
+    "name": "USSF-491",
+    "type": "Government/Top Secret",
+    "orbit": {
+      "id": 8,
+      "name": "Low Earth Orbit",
+      "abbrev": "LEO"
+    },
+    "agencies": [
+      {
+        "response_mode": "normal",
+        "id": 1041,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/1041/",
+        "name": "United States Space Force",
+        "abbrev": "USSF",
+        "type": {
+          "id": 1,
+          "name": "Government"
+        },
+        "featured": false,
+        "country": [
+          {
+            "id": 2,
+            "name": "United States of America",
+            "alpha_2_code": "US",
+            "alpha_3_code": "USA",
+            "nationality_name": "American",
+            "nationality_name_composed": "Americano"
+          }
+        ],
+        "description": "The United States Space Force (USSF) is the space service branch of the U.S. Armed Forces, one of the eight U.S. uniformed services.",
+        "administrator": "Chief of Space Operations: Gen. Douglas Schiess",
+        "founding_year": 2019,
+        "launchers": "",
+        "spacecraft": "",
+        "parent": null,
+        "social_logo": {
+          "id": 2472,
+          "name": "United States Space Force social logo",
+          "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/united_states_s_image_20250916065613.jpg",
+          "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/united_states_s_image_thumbnail_20250916065613.jpeg",
+          "credit": "USSF",
+          "license": {
+            "id": 17,
+            "name": "Department of Defense Image Use Policy",
+            "priority": 6,
+            "link": "https://www.dimoc.mil/resources/limitations/"
+          },
+          "single_use": true,
+          "variants": []
+        },
+        "total_launch_count": 0,
+        "consecutive_successful_launches": 0,
+        "successful_launches": 0,
+        "failed_launches": 0,
+        "pending_launches": 0,
+        "consecutive_successful_landings": 0,
+        "successful_landings": 0,
+        "failed_landings": 0,
+        "attempted_landings": 0,
+        "successful_landings_spacecraft": 0,
+        "failed_landings_spacecraft": 0,
+        "attempted_landings_spacecraft": 0,
+        "successful_landings_payload": 0,
+        "failed_landings_payload": 0,
+        "attempted_landings_payload": 0,
+        "info_url": "https://www.spaceforce.mil/",
+        "wiki_url": "https://en.wikipedia.org/wiki/United_States_Space_Force",
+        "social_media_links": []
+      }
+    ],
+    "info_urls": [],
+    "vid_urls": []
+  },
+  "pad": {
+    "id": 16,
+    "url": "https://ll.thespacedevs.com/2.3.0/pads/16/",
+    "active": true,
+    "agencies": [],
+    "name": "Space Launch Complex 4E",
+    "info_url": null,
+    "wiki_url": "https://en.wikipedia.org/wiki/Vandenberg_Space_Launch_Complex_4#SLC-4E",
+    "map_url": "https://www.google.com/maps?q=34.632,-120.611",
+    "latitude": 34.632,
+    "longitude": -120.611,
+    "country": {
+      "id": 2,
+      "name": "United States of America",
+      "alpha_2_code": "US",
+      "alpha_3_code": "USA",
+      "nationality_name": "American",
+      "nationality_name_composed": "Americano"
+    },
+    "map_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/map_images/pad_16_20200803143532.jpg",
+    "total_launch_count": 316,
+    "orbital_launch_attempt_count": 316,
+    "fastest_turnaround": "P1DT8H3M21S",
+    "location": {
+      "response_mode": "normal",
+      "id": 11,
+      "url": "https://ll.thespacedevs.com/2.3.0/locations/11/",
+      "name": "Vandenberg SFB, CA, USA",
+      "active": true,
+      "country": {
+        "id": 2,
+        "name": "United States of America",
+        "alpha_2_code": "US",
+        "alpha_3_code": "USA",
+        "nationality_name": "American",
+        "nationality_name_composed": "Americano"
+      },
+      "map_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/map_images/location_11_20200803142416.jpg",
+      "longitude": -120.52023,
+      "latitude": 34.75133,
+      "timezone_name": "America/Los_Angeles",
+      "total_launch_count": 932,
+      "total_landing_count": 40
+    }
+  },
+  "webcast_live": false,
+  "orbital_launch_attempt_count": 7469,
+  "location_launch_attempt_count": 933,
+  "pad_launch_attempt_count": 317,
+  "agency_launch_attempt_count": 757,
+  "orbital_launch_attempt_count_year": 296,
+  "location_launch_attempt_count_year": 81,
+  "pad_launch_attempt_count_year": 79,
+  "agency_launch_attempt_count_year": 138,
+  "flightclub_url": "https://flightclub.io/result?llId=05ffd064-8ad7-417e-a36c-905f046c602f",
+  "info_urls": [],
+  "vid_urls": [],
+  "pad_turnaround": "P3DT10M2S",
+  "_captured": "A real LL2 2.3.0 `detailed` lookup of one launch (Falcon 9 Block 5 | USSF-491), captured on 2026-12-16 from the owner's machine with one anonymous call, then trimmed: images, long descriptions, families, manufacturer, program, payloads, timeline, updates and the stream and info lists are removed. Everything kept is as LL2 gave it."
+}

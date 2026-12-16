@@ -20,6 +20,8 @@ export interface LaunchOptions {
   webcastLive?: boolean;
   /** An LL2 status id and name; "Go for Launch" unless given. */
   status?: keyof typeof STATUSES;
+  /** The LL2 `rocket` object this launch has, as a `detailed` lookup returns it. */
+  rocket?: Record<string, unknown>;
 }
 
 const STATUSES = {
@@ -40,6 +42,7 @@ export function launch(net: number, opts: LaunchOptions = {}): Record<string, un
     net_precision: { id: 1, name: opts.precision ?? "Minute", abbrev: "", description: "" },
     webcast_live: opts.webcastLive ?? false,
     status: STATUSES[opts.status ?? "go"],
+    ...(opts.rocket ? { rocket: structuredClone(opts.rocket) } : {}),
   };
 }
 

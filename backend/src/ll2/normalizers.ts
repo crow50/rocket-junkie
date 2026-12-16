@@ -27,6 +27,7 @@ import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
 import { ll2Assertion, type Ll2Launch } from "./shape";
 import { references } from "./references";
+import { rocketDetail } from "./rocket-detail";
 import { streams } from "./streams";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
@@ -254,4 +255,4 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references, rocketDetail];

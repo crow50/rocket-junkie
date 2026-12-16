@@ -75,6 +75,7 @@ countdown, using the flags below.
       "windowStart": "2026-12-12T03:15:00Z",
       "windowEnd": "2026-12-12T07:45:00Z",
       "rocket": "Falcon 9 Block 5",
+      "rocketDetail": null,
       "agency": "SpaceX",
       "mission": "Starlink Group 12-1",
       "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
@@ -179,6 +180,7 @@ countdown, using the flags below.
       "windowStart": "2026-12-20T00:00:00Z",
       "windowEnd": "2026-12-20T00:00:00Z",
       "rocket": "Electron",
+      "rocketDetail": null,
       "agency": "Rocket Lab",
       "mission": "Synthetic Payload A",
       "missionDescription": "A test payload.",
@@ -216,6 +218,7 @@ countdown, using the flags below.
       "windowStart": "2027-01-15T00:00:00Z",
       "windowEnd": "2027-01-15T00:00:00Z",
       "rocket": "Falcon Heavy",
+      "rocketDetail": null,
       "agency": "SpaceX",
       "mission": null,
       "missionDescription": null,
@@ -268,6 +271,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "windowStart": "2026-12-12T03:15:00Z",
     "windowEnd": "2026-12-12T07:45:00Z",
     "rocket": "Falcon 9 Block 5",
+    "rocketDetail": null,
     "agency": "SpaceX",
     "mission": "Starlink Group 12-1",
     "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
@@ -377,6 +381,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `timeTbd` | boolean | Time TBD: the day is known but the hour is not. No countdown, no alerts. |
 | `windowStart`, `windowEnd` | string or null | The launch window, ISO 8601 UTC. |
 | `rocket` | string or null | The rocket's name. |
+| `rocketDetail` | object or null | The rocket's configuration, its boosters and their landings (see [Rocket detail](#rocket-detail)). `null` until the Launch has had a detailed lookup. |
 | `agency` | string or null | The launch service provider's name. |
 | `mission`, `missionDescription` | string or null | The mission's name and description. |
 | `pad` | object or null | The Pad: `name`, `latitude`, `longitude` (degrees; either may be null). |
@@ -485,6 +490,92 @@ level the poller uses. Which of them LL2 includes there is not yet confirmed fro
 A page is withdrawn when a `detailed` response no longer lists it and includes every field it was
 seen in. A `normal` response never withdraws, nor does an absent object. A scrubbed try's References
 are never changed.
+
+### Rocket detail
+
+`rocketDetail` is read from Launch Library 2's `detailed` response, which the poller fetches at the
+milestones of [ADR-0006](adr/0006-stream-details-fetched-at-milestones.md): LL2's `normal` level gives
+the rocket's name and nothing else. So it is `null` until a Launch has had one of those lookups
+(about a day before liftoff), and a lighter response never removes it
+([ADR-0008](adr/0008-rocket-detail-as-json-with-an-activity.md)). It is Asserted by `Launch Library 2`,
+and `provenance` says which retrieval it came from.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `vehicle` | object or null | The rocket's configuration. Every value is as LL2 gives it, in metres, tonnes, kilonewtons or kilograms as named, and `null` when LL2 does not give it. |
+| `boosters` | array or null | One entry per stage LL2 lists, in its order: a Falcon 9 has one, a Falcon Heavy three. Empty when LL2 lists none, `null` when it has said nothing. |
+| `provenance` | object | The retrieval it came from: `class` (always `Asserted`), `agent`, `method` (`rocket-detail`), `retrievedAt` and `sourceUrl`. |
+
+A booster has `type` (`Core`, `Strap-on Booster`, or a name not seen before), `reused`, `flightNumber`
+(which flight of this booster the Launch is), `serialNumber`, `previousFlightDate`,
+`turnaroundSeconds` (since that flight), its own record (`flights`, `attemptedLandings`,
+`successfulLandings`) and a `landing` or `null`. A landing has `attempt` (whether one is planned),
+`success` (`null` until LL2 gives an outcome), `description`, `downrangeKm`, and `location` and `type`,
+each `{ "name", "abbrev" }` or `null`, with names not seen before passed through as given.
+
+This is the `rocketDetail` of Falcon 9 Block 5 | USSF-491, from a real LL2 response captured on
+2026-12-16 (`backend/test/fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json`):
+
+<!-- rocket-detail-example -->
+```json
+{
+  "vehicle": {
+    "fullName": "Falcon 9 Block 5",
+    "variant": "Block 5",
+    "reusable": true,
+    "lengthM": 70,
+    "diameterM": 3.65,
+    "liftoffMassT": 549,
+    "thrustKn": 7607,
+    "leoCapacityKg": 22800,
+    "gtoCapacityKg": 8300,
+    "maidenFlight": "2018-05-11",
+    "totalLaunches": 656,
+    "successfulLaunches": 655,
+    "failedLaunches": 1,
+    "attemptedLandings": 646,
+    "successfulLandings": 641
+  },
+  "boosters": [
+    {
+      "type": "Core",
+      "reused": true,
+      "flightNumber": 19,
+      "serialNumber": "B1093",
+      "previousFlightDate": "2026-10-31T04:04:34Z",
+      "turnaroundSeconds": 4054586,
+      "flights": 18,
+      "attemptedLandings": 18,
+      "successfulLandings": 18,
+      "landing": {
+        "attempt": true,
+        "success": null,
+        "description": "The Falcon 9 first stage B1093 will land on ASDS OCISLY after its 19th flight.",
+        "downrangeKm": 574,
+        "location": {
+          "name": "Of Course I Still Love You",
+          "abbrev": "OCISLY"
+        },
+        "type": {
+          "name": "Autonomous Spaceport Drone Ship",
+          "abbrev": "ASDS"
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "class": "Asserted",
+    "agent": {
+      "kind": "source",
+      "name": "Launch Library 2",
+      "version": null
+    },
+    "method": "rocket-detail",
+    "retrievedAt": "2026-12-16T11:53:08.244Z",
+    "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/05ffd064-8ad7-417e-a36c-905f046c602f/"
+  }
+}
+```
 
 ### Scrubbed tries
 
