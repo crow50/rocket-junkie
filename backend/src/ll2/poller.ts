@@ -32,6 +32,9 @@ const MINUTE = 60_000;
 const MAX_BACKOFF = 60 * MINUTE;
 /** Longer than any tick should take; a crashed tick's lease expires after this. */
 const TICK_LEASE = 10 * MINUTE;
+/** D1 queries per Worker invocation on the Free plan, and the queries `storeNextDue` makes. */
+const FREE_PLAN_QUERIES = 50;
+const NEXT_DUE_QUERIES = 6;
 
 export interface PollerDeps {
   db: D1Database;
@@ -59,6 +62,8 @@ export interface TickReport {
   counts: PollCounts;
   /** The D1 queries and rows the tick used (issue #59). */
   d1: D1Usage;
+  /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
+  nextDueStored: boolean;
   error?: string;
 }
 
@@ -242,6 +247,7 @@ function idleReport(skipped: string): TickReport {
     absentFlagged: 0,
     counts: emptyCounts(),
     d1: noD1,
+    nextDueStored: false,
   };
 }
 
@@ -266,14 +272,14 @@ export async function runTick(input: PollerDeps): Promise<TickReport> {
   if (!(await acquireTickLease(db, now, TICK_LEASE))) return finish(idleReport("another tick is running"));
   let report: TickReport;
   try {
-    report = await tick({ ...deps, log }, now);
+    report = await tick({ ...deps, log }, now, meter);
   } finally {
     await releaseTickLease(db);
   }
   return finish(report);
 }
 
-async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number): Promise<TickReport> {
+async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number, meter: D1Meter): Promise<TickReport> {
   const { db, settings, log } = deps;
 
   const state = await getPollState(db);
@@ -313,6 +319,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     absentFlagged: 0,
     counts: run.counts,
     d1: noD1,
+    nextDueStored: false,
   };
 
   try {
@@ -346,12 +353,17 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       throw e;
     }
   }
-  try {
-    await storeNextDue(deps);
-  } catch (e) {
-    // Only a saving: without it the next tick plans in full, as every tick once did. It must never
-    // fail a tick whose work is done (Free plan: 50 D1 queries per invocation).
-    log("ll2-next-due-failed", { error: e instanceof Error ? e.name : "unknown" });
+  // Only a saving: without it the next tick plans in full, as every tick once did. So it is left out
+  // when the tick has used so many queries that it would take it past the Free plan's 50 per
+  // invocation (the lease still has to be released), and its failure never fails a tick whose work is
+  // done.
+  if (meter.snapshot().queries + NEXT_DUE_QUERIES + 1 <= FREE_PLAN_QUERIES) {
+    try {
+      await storeNextDue(deps);
+      report.nextDueStored = true;
+    } catch (e) {
+      log("ll2-next-due-failed", { error: e instanceof Error ? e.name : "unknown" });
+    }
   }
   return report;
 }

@@ -76,6 +76,14 @@ describe("conditional requests", () => {
   });
 });
 
+describe("a Launch that does not exist", () => {
+  it("is a 404 even for a request that says it holds any copy", async () => {
+    await poll(upcoming);
+    const { res } = await get("/launches/999999", { "If-None-Match": "*" });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("the stored copy", () => {
   it("is built once, then served for a constant couple of rows, whatever the number of Launches", async () => {
     await poll(upcoming);

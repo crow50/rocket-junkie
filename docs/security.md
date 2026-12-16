@@ -106,7 +106,7 @@ The Worker writes one log line per request, as JSON:
 - `status` is the response status, including `403`, `404`, `405`, `400` and `429`, so refused
   and rate-limited traffic shows up as a pattern without saying who sent it.
 
-The poller (#4) writes its own lines, `ll2-poll` and `ll2-poll-error`, with what each tick
+The poller (#4) writes its own lines, `ll2-poll`, `ll2-poll-error` and `ll2-next-due-failed` (the error's class only, when it could not store when the next tick is due), with what each tick
 planned and did, how many records it counted and its `d1` usage. They come from a cron trigger, not from a
 client, so they hold no client data. On a failure they include the error's message, which
 comes from LL2 or D1, not from a request.

@@ -15,7 +15,7 @@ export interface PollState {
   backoffUntil: string | null;
   consecutiveFailures: number;
   sweepPages: number;
-  /** Epoch-millisecond time, as ISO text, before which a tick finds nothing to do (see `wake.ts`). */
+  /** A time, as ISO text, before which a tick finds nothing to do (see `wake.ts`). */
   nextDueAt: string | null;
 }
 

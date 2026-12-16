@@ -53,6 +53,15 @@ describe("a tick with nothing due", () => {
     expect(fastLookups).toEqual(inFull.lookups);
   }, LONG);
 
+  it("never takes a tick past the Free plan's 50 D1 queries by storing when the next is due", async () => {
+    const ll2 = world();
+    const busy = (await run(ll2, T0 + 3 * HOUR)).filter((r) => !r.skipped);
+    expect(busy.some((r) => r.nextDueStored)).toBe(true);
+    // Ticks that ingest a whole window can already pass 50 by themselves; the saving is left out of those.
+    for (const r of busy.filter((r) => r.nextDueStored)) expect(r.d1.queries).toBeLessThanOrEqual(50);
+    expect(busy.some((r) => !r.nextDueStored && r.d1.queries > 40)).toBe(true);
+  }, LONG);
+
   it("does the work when it comes due", async () => {
     const ll2 = world();
     const reports = await run(ll2, T0 + 3 * HOUR);
