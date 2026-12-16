@@ -61,4 +61,6 @@ data class LaunchDetail(
     val scrub: ApiScrub?,
     val previousLaunchId: String?,
     val nextLaunchId: String?,
+    /** The rocket's configuration, boosters and landings; null until the Launch has had a detailed lookup (#60). */
+    val rocketDetail: ApiRocketDetail? = null,
 )

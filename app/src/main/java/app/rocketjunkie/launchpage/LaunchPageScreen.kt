@@ -55,6 +55,7 @@ import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.LaunchTiming
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.RowTiming
@@ -249,6 +250,20 @@ private fun LoadedPage(
                 }
             }
 
+            // What LL2 lists of the rocket, once the Launch has had a detailed lookup.
+            detail.rocketDetail?.let { rocketDetail ->
+                val format = remember(locale) { RocketFormat(locale) }
+                val resources = LocalContext.current.resources
+                val launched = launch.state == LaunchState.IN_FLIGHT || launch.state.isOutcome
+                val cards = rocketCards(rocketDetail, format, display, resources, launched)
+                for (section in RocketSection.entries) {
+                    val ofSection = cards.filter { it.section == section }
+                    if (ofSection.isEmpty()) continue
+                    SectionLabel(stringResource(if (section == RocketSection.ROCKET) R.string.section_rocket else R.string.section_landing))
+                    ofSection.forEach { RocketCardFact(it, why(ROCKET)) }
+                }
+            }
+
             if (pages.isNotEmpty()) {
                 SectionLabel(stringResource(R.string.section_read_up))
                 CardGroup(pages) { reference ->
@@ -287,6 +302,7 @@ private data class Why(
 
 private const val SCRUB = "scrub"
 private const val PREVIOUS = "previous"
+private const val ROCKET = "rocket"
 private fun streamKey(stream: ApiStream) = "stream:${stream.id}"
 private fun referenceKey(reference: ApiReference) = "reference:${reference.id}"
 
@@ -301,6 +317,7 @@ private fun whys(state: LaunchPageState.Loaded): Map<String, Why> = buildMap {
     detail.references.forEach {
         put(referenceKey(it), Why(referenceLabel(it), it.provenance, statement = referenceStatement(it, resources)))
     }
+    detail.rocketDetail?.let { put(ROCKET, Why(stringResource(R.string.rocket_details), it.provenance, statement = stringResource(R.string.statement_rocket))) }
     detail.scrub?.let { scrub ->
         scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, evidence = scrub.evidence)) }
     }
@@ -534,12 +551,24 @@ private fun Muted(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Fact(label: String, content: @Composable () -> Unit) {
+private fun Fact(label: String, why: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                why?.invoke()
+            }
             content()
         }
+    }
+}
+
+/** One card of a rocket's detail, with the info control that says where it came from. */
+@Composable
+private fun RocketCardFact(card: RocketCard, why: (@Composable () -> Unit)?) {
+    Fact(card.label, why) {
+        card.title?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+        card.lines.forEach { Text(it) }
     }
 }
 

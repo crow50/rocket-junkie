@@ -1,0 +1,115 @@
+package app.rocketjunkie.launchpage
+
+import android.content.res.Resources
+import app.rocketjunkie.R
+import app.rocketjunkie.launchlist.TimeDisplay
+
+/** Which heading a card of the rocket's detail sits under. */
+enum class RocketSection { ROCKET, LANDING }
+
+/** One card on the Launch page: a small [label], an optional bold [title], and the lines under them. */
+data class RocketCard(val section: RocketSection, val label: String, val title: String?, val lines: List<String>)
+
+/**
+ * The cards the Launch page draws for a rocket (issue #60): its specifications, each booster, and each
+ * landing. A value the API does not give leaves its line out, and a card with nothing to say is not
+ * drawn, so nothing is shown as zero or as a guess.
+ */
+fun rocketCards(
+    detail: ApiRocketDetail,
+    format: RocketFormat,
+    display: TimeDisplay,
+    resources: Resources,
+    /** The Launch has lifted off, so a landing with no outcome is one LL2 has not reported, not one still to come. */
+    launched: Boolean = false,
+): List<RocketCard> {
+    fun s(id: Int, vararg args: Any) = resources.getString(id, *args)
+    val cards = mutableListOf<RocketCard>()
+
+    detail.vehicle?.let { v ->
+        val lines = listOfNotNull(
+            both(v.lengthM, v.diameterM, { s(R.string.rocket_size, format.length(it.first), format.length(it.second)) },
+                { s(R.string.rocket_size_length, format.length(it)) }, { s(R.string.rocket_size_diameter, format.length(it)) }),
+            both(v.liftoffMassT, v.thrustKn, { s(R.string.rocket_power, format.mass(it.first), format.thrust(it.second)) },
+                { s(R.string.rocket_mass, format.mass(it)) }, { s(R.string.rocket_thrust, format.thrust(it)) }),
+            both(v.leoCapacityKg, v.gtoCapacityKg, { s(R.string.rocket_capacity, format.payload(it.first), format.payload(it.second)) },
+                { s(R.string.rocket_capacity_leo, format.payload(it)) }, { s(R.string.rocket_capacity_gto, format.payload(it)) }),
+            reuse(v, format, resources),
+            v.totalLaunches?.let { total ->
+                val launches = resources.getQuantityString(R.plurals.rocket_launches, total, total)
+                v.successfulLaunches?.let { s(R.string.rocket_launches_successful, launches, it) } ?: launches
+            },
+            if (v.successfulLandings != null && (v.attemptedLandings ?: 0) > 0) s(R.string.rocket_landings, v.successfulLandings, v.attemptedLandings!!) else null,
+        )
+        if (lines.isNotEmpty()) cards += RocketCard(RocketSection.ROCKET, s(R.string.rocket_specs), null, lines)
+    }
+
+    val boosters = detail.boosters.orEmpty()
+    for (b in boosters) {
+        val flights = b.flights?.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.booster_flown, it, it) }
+        val record = if (b.successfulLandings != null && (b.attemptedLandings ?: 0) > 0) {
+            if (flights != null) s(R.string.booster_record, flights, b.successfulLandings, b.attemptedLandings!!) else null
+        } else {
+            flights
+        }
+        val lines = listOfNotNull(
+            when {
+                // "First flight" only where nothing says otherwise: a later flight number wins.
+                b.reused == false && (b.flightNumber == null || b.flightNumber == 1) -> s(R.string.booster_first_flight)
+                b.flightNumber != null && b.reused == true -> s(R.string.booster_flight_reused, b.flightNumber)
+                b.flightNumber != null -> s(R.string.booster_flight, b.flightNumber)
+                b.reused == true -> s(R.string.booster_reused)
+                else -> null
+            },
+            b.previousFlightDate?.let { date ->
+                val day = display.date(date)
+                b.turnaroundSeconds?.let { s(R.string.booster_last_flew, day, format.turnaround(it)) } ?: s(R.string.booster_last_flew_only, day)
+            },
+            record,
+        )
+        if (b.serialNumber != null || lines.isNotEmpty()) cards += RocketCard(RocketSection.ROCKET, boosterLabel(b.type, resources), b.serialNumber, lines)
+    }
+
+    for (b in boosters) {
+        val l = b.landing ?: continue
+        val lines = listOfNotNull(
+            l.type?.let { type -> type.abbrev?.let { s(R.string.landing_type, type.name, it) } ?: type.name },
+            when {
+                l.success == true -> s(R.string.landing_landed)
+                l.success == false -> s(R.string.landing_failed)
+                l.attempt == false -> s(R.string.landing_none)
+                l.attempt == true -> s(if (launched) R.string.landing_unreported else R.string.landing_planned)
+                else -> null
+            },
+            l.downrangeKm?.let { s(R.string.landing_downrange, format.distance(it)) },
+        )
+        val label = if (boosters.size > 1 && b.serialNumber != null) s(R.string.landing_label_for, b.serialNumber) else s(R.string.landing_label)
+        if (l.location != null || lines.isNotEmpty()) cards += RocketCard(RocketSection.LANDING, label, l.location?.name, lines)
+    }
+    return cards
+}
+
+private fun boosterLabel(type: String?, resources: Resources): String = when (type) {
+    "Core" -> resources.getString(R.string.booster_core)
+    "Strap-on Booster" -> resources.getString(R.string.booster_side)
+    null -> resources.getString(R.string.booster_generic)
+    else -> type
+}
+
+private fun reuse(v: RocketVehicle, format: RocketFormat, resources: Resources): String? {
+    val first = format.date(v.maidenFlight)
+    return when {
+        v.reusable == true -> if (first != null) resources.getString(R.string.rocket_reusable_first, first) else resources.getString(R.string.rocket_reusable)
+        v.reusable == false -> if (first != null) resources.getString(R.string.rocket_not_reusable_first, first) else resources.getString(R.string.rocket_not_reusable)
+        first != null -> resources.getString(R.string.rocket_first_flew, first)
+        else -> null
+    }
+}
+
+/** Two values read as one line, or whichever one there is, or nothing. */
+private fun <T : Any> both(a: T?, b: T?, together: (Pair<T, T>) -> String, onlyA: (T) -> String, onlyB: (T) -> String): String? = when {
+    a != null && b != null -> together(a to b)
+    a != null -> onlyA(a)
+    b != null -> onlyB(b)
+    else -> null
+}

@@ -45,8 +45,65 @@ object LaunchDetailJson {
             scrub = scrub?.let { ApiScrub(text(it, "evidence"), provenance(it.optJSONObject("provenance"))) },
             previousLaunchId = text(o, "previousLaunchId"),
             nextLaunchId = text(o, "nextLaunchId"),
+            rocketDetail = rocketDetail(o.optJSONObject("rocketDetail")),
         )
     }
+
+    private fun rocketDetail(o: JSONObject?): ApiRocketDetail? {
+        if (o == null) return null
+        return ApiRocketDetail(
+            vehicle = o.optJSONObject("vehicle")?.let(::vehicle),
+            boosters = o.optJSONArray("boosters")?.let { items(it, ::booster) },
+            provenance = provenance(o.optJSONObject("provenance")) ?: return null,
+        )
+    }
+
+    private fun vehicle(o: JSONObject) = RocketVehicle(
+        fullName = text(o, "fullName"),
+        variant = text(o, "variant"),
+        reusable = bool(o, "reusable"),
+        lengthM = number(o, "lengthM"),
+        diameterM = number(o, "diameterM"),
+        liftoffMassT = number(o, "liftoffMassT"),
+        thrustKn = number(o, "thrustKn"),
+        leoCapacityKg = number(o, "leoCapacityKg"),
+        gtoCapacityKg = number(o, "gtoCapacityKg"),
+        maidenFlight = text(o, "maidenFlight"),
+        totalLaunches = whole(o, "totalLaunches"),
+        successfulLaunches = whole(o, "successfulLaunches"),
+        failedLaunches = whole(o, "failedLaunches"),
+        attemptedLandings = whole(o, "attemptedLandings"),
+        successfulLandings = whole(o, "successfulLandings"),
+    )
+
+    private fun booster(o: JSONObject) = ApiBooster(
+        type = text(o, "type"),
+        reused = bool(o, "reused"),
+        flightNumber = whole(o, "flightNumber"),
+        serialNumber = text(o, "serialNumber"),
+        previousFlightDate = instant(o, "previousFlightDate"),
+        turnaroundSeconds = (o.opt("turnaroundSeconds") as? Number)?.toLong(),
+        flights = whole(o, "flights"),
+        attemptedLandings = whole(o, "attemptedLandings"),
+        successfulLandings = whole(o, "successfulLandings"),
+        landing = o.optJSONObject("landing")?.let(::landing),
+    )
+
+    private fun landing(o: JSONObject) = ApiLanding(
+        attempt = bool(o, "attempt"),
+        success = bool(o, "success"),
+        description = text(o, "description"),
+        downrangeKm = number(o, "downrangeKm"),
+        location = o.optJSONObject("location")?.let(::named),
+        type = o.optJSONObject("type")?.let(::named),
+    )
+
+    private fun named(o: JSONObject): Named? = text(o, "name")?.let { Named(it, text(o, "abbrev")) }
+
+    // A value of another type is left out, never coerced: the API says null where LL2 gave nothing.
+    private fun bool(o: JSONObject, key: String): Boolean? = o.opt(key) as? Boolean
+    private fun number(o: JSONObject, key: String): Double? = (o.opt(key) as? Number)?.toDouble()
+    private fun whole(o: JSONObject, key: String): Int? = (o.opt(key) as? Number)?.toInt()
 
     private fun <T : Any> items(array: JSONArray?, read: (JSONObject) -> T?): List<T> = buildList {
         for (i in 0 until (array?.length() ?: 0)) {

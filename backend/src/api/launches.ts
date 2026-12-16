@@ -212,7 +212,41 @@ async function links(db: D1Database, scope: Scope): Promise<Links> {
 
 const idOrNull = (id: number | undefined) => (id === undefined ? null : String(id));
 
+interface RocketDetailRow extends ProvenanceRow {
+  launch_id: number;
+  vehicle: string | null;
+  boosters: string | null;
+}
+
+/**
+ * A Launch's rocket (#60, ADR-0008): the configuration and the boosters with their landings, as LL2
+ * gave them in its last detailed response, and the retrieval they came from. Always Asserted.
+ */
+async function rocketDetails(db: D1Database, scope: Scope) {
+  const { results } = await db
+    .prepare(
+      `SELECT d.launch_id, d.vehicle, d.boosters, 'Asserted' AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name,
+         ag.version AS p_agent_version, ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url
+       FROM launch_rocket_detail d
+       JOIN prov_activity ac ON ac.id = d.activity_id JOIN prov_agent ag ON ag.id = ac.agent_id
+       WHERE d.launch_id IN (${scope.sql})`,
+    )
+    .bind(...scope.binds)
+    .all<RocketDetailRow>();
+  return new Map(
+    results.map((r) => [
+      r.launch_id,
+      {
+        vehicle: r.vehicle === null ? null : (JSON.parse(r.vehicle) as unknown),
+        boosters: r.boosters === null ? null : (JSON.parse(r.boosters) as unknown),
+        provenance: provenance(r),
+      },
+    ]),
+  );
+}
+
 interface Related {
+  rocketDetail: Awaited<ReturnType<typeof rocketDetails>>;
   streams: Map<number, StreamRow[]>;
   references: Map<number, ReturnType<typeof referenceJson>[]>;
   scrubs: Scrubs;
@@ -228,7 +262,7 @@ function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean)
   return rankStreams(rankable, ranking).map((s) => s.json);
 }
 
-function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, ranking: StreamRanking) {
+function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links }: Related, ranking: StreamRanking) {
   return {
     id: String(r.id),
     name: r.name,
@@ -240,6 +274,8 @@ function toJson(r: LaunchRow, { streams, references, scrubs, links }: Related, r
     windowStart: r.window_start,
     windowEnd: r.window_end,
     rocket: r.rocket_name,
+    // From a detailed lookup, so null until the Launch has had one (#60).
+    rocketDetail: rocketDetail.get(r.id) ?? null,
     agency: r.agency_name,
     mission: r.mission_name,
     missionDescription: r.mission_description,
@@ -271,6 +307,7 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
     .bind(...scope.binds)
     .all<LaunchRow>();
   const related: Related = {
+    rocketDetail: await rocketDetails(db, scope),
     streams: await attached(db, "stream", scope, [STREAM_COLUMNS], (row: StreamRow) => row),
     references: await attached(db, "reference", scope, [REFERENCE_COLUMNS], referenceJson),
     scrubs: await scrubs(db, scope),

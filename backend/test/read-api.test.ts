@@ -52,7 +52,7 @@ function get(path: string, headers: Record<string, string> = {}) {
 
 // D1 storage is shared by the tests in a file, so each test starts from empty tables.
 beforeEach(async () => {
-  const tables = ["launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
+  const tables = ["launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
 });

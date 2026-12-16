@@ -37,6 +37,10 @@ records from Launch 1 and serves whatever a test says LL2 currently holds.
 
 ## `captured/`: the owner's real responses
 
+| File | What it covers |
+| --- | --- |
+| `lookup-detailed-rocket-falcon9.json` | A real `detailed` lookup of Falcon 9 Block 5 \| USSF-491, captured 2026-12-16 with one anonymous call from the owner's machine and then trimmed (images, long descriptions, families, manufacturer, program, payloads, timeline, updates and the stream and info lists removed). It has the rocket's configuration and a reused booster (B1093, 19th flight) with a planned drone ship landing (#60). |
+
 These capture steps are for the owner. Run them from your own machine, not from a Cloudflare
 Worker or a shared environment: the free limit is 15 calls an hour per IP. The block below makes
 three calls; the one for [streams](#streams-7) makes one per launch.

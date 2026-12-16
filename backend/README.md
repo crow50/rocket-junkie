@@ -131,6 +131,7 @@ whether anything is due. Most ticks make no call.
 | `normalizers.ts` | Turns each launch object into records. A response is fetched once and passed to every normalizer. Holds the Launch-and-Pad normalizer; images will add their own. |
 | `references.ts` | The References normalizer ([#10](https://github.com/crow50/rocket-junkie/issues/10)): which pages a response lists, and which it withdraws. See [the read API](../docs/api.md#references-from-ll2). |
 | `streams.ts` | The Streams normalizer ([#7](https://github.com/crow50/rocket-junkie/issues/7)): which Streams a response lists, and which it withdraws. See [Streams](#streams). |
+| `rocket.ts`, `rocket-detail.ts` | The rocket's configuration, boosters and landings from a `detailed` response, and the normalizer that keeps them ([#60](https://github.com/crow50/rocket-junkie/issues/60), [ADR-0008](../docs/adr/0008-rocket-detail-as-json-with-an-activity.md)). |
 | `stream-lookups.ts` | Decides which detailed lookups for [Streams](#streams) are due. Pure functions of an injected clock. |
 | `state.ts` | Holds the cursor, the freshness timestamps, backoff, the call log and each Launch's in-window and upcoming state. |
 | `scrub.ts` | The scrub inference rule (#6), a pure function. See [Scrub inference](#scrub-inference). |
@@ -158,7 +159,7 @@ about 3,600. A run that hits the limit fails part-way through, and each retry ke
 attempts stored. This is not yet measured against real data (ADR-0005). Stream lookups meet the Free
 plan's limit: in tests, a tick with a first lookup issued about 38 statements, plus 12 for each new
 Stream and 13 for each new `info_urls` Reference. A lookup cut off part-way stays owed, and each
-retry costs another LL2 call.
+retry costs another LL2 call. The rocket normalizer ([#60](https://github.com/crow50/rocket-junkie/issues/60)) adds about 3 queries for each page of detailed lookups and 4 more for each Launch whose rocket detail changed, so a first lookup now issues about 45 statements before the Stream and Reference writes. Storing `next_due_at` is left out of a tick that has already used too many queries ([ADR-0007](../docs/adr/0007-stored-read-copies-and-quiet-ticks.md)).
 
 **D1 cost.** The free plan limits the rows D1 reads and writes, so every request and every tick counts
 its own, from the `meta` D1 returns with each query (`src/d1-meter.ts`), and logs the numbers (`d1`:
