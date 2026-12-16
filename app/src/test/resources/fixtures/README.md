@@ -55,6 +55,7 @@ ids match Launches in `launches-synthetic.json`, so a row in the list opens its 
 | --- | --- | --- |
 | `launch-detail-normal.json` | 1 | Mission summary, Streams (one hidden, one Derived) and References |
 | `launch-detail-two-youtube.json` | 1 | As `normal`, but Streams 1 (live) and 3 are both YouTube videos |
+| `launch-detail-rocket.json` | 1 | As `normal`, with a `rocketDetail`: the real Falcon 9 vehicle, a reused booster (B1093, 19th flight) and its planned drone ship landing |
 | `launch-detail-time-tbd.json` | 3 | Time TBD: no countdown |
 | `launch-detail-date-tbd.json` | 6 | Date TBD: no countdown |
 | `launch-detail-scrubbed.json` | 11 | A Scrubbed try; its next try is 12 |

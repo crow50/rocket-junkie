@@ -1,0 +1,197 @@
+package app.rocketjunkie.launchpage
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import app.rocketjunkie.launchlist.DataFreshness
+import app.rocketjunkie.launchlist.LaunchListSettings
+import app.rocketjunkie.launchlist.Moment
+import app.rocketjunkie.launchlist.NOW
+import app.rocketjunkie.launchlist.fixture
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.TimeZone
+
+/**
+ * Seam: what the Launch page shows of a rocket (issue #60), from fixtures. The rocket is the real Falcon 9
+ * Block 5 | USSF-491 capture; its variants are SYNTHETIC edits. Expected strings are literals.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-rGB-w411dp-h5000dp")
+class RocketSectionsTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val phoneZone = TimeZone.getDefault()
+
+    @Before
+    fun useUtc() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(phoneZone)
+
+    private val base = LaunchDetailJson.parse(fixture("launch-detail-rocket.json"), NOW).detail
+    private val rocket = base.rocketDetail!!
+    private val core = rocket.boosters!!.single()
+
+    private fun show(detail: LaunchDetail = base) {
+        val state = LaunchPageState.Loaded(detail, DataFreshness(NOW, NOW, fetchedElapsedMillis = 5_000, fetchedWall = NOW))
+        composeRule.setContent {
+            LaunchPageScreen(state, Moment(NOW, 5_000), LaunchListSettings(), onBack = {}, onRetry = {}, onOpenLaunch = {})
+        }
+    }
+
+    private fun with(rocketDetail: ApiRocketDetail?) = base.copy(rocketDetail = rocketDetail)
+    private fun withBooster(change: ApiBooster.() -> ApiBooster) = with(rocket.copy(boosters = listOf(core.change())))
+    private fun withLanding(change: ApiLanding.() -> ApiLanding) = withBooster { copy(landing = landing!!.change()) }
+
+    private fun texts() = composeRule.allTexts().map { it.replace(' ', ' ') }
+    private fun assertShows(vararg expected: String) {
+        val shown = texts()
+        for (e in expected) assertTrue("\"$e\" not in $shown", e in shown)
+    }
+    private fun assertNowhere(vararg parts: String) {
+        val shown = texts()
+        for (p in parts) assertTrue("\"$p\" in $shown", shown.none { p in it })
+    }
+
+    @Test
+    fun theVehicleBoosterAndLandingAreShownInMetricUnits() {
+        show()
+
+        assertShows(
+            "The rocket", "Specifications",
+            "70 m tall · 3.65 m wide",
+            "Liftoff mass 549 t · thrust 7,607 kN",
+            "To low Earth orbit 22,800 kg · to geostationary transfer orbit 8,300 kg",
+            "Reusable · first flew 11 May 2018",
+            "656 launches, 655 successful",
+            "641 landings in 646 attempts",
+            "Core booster", "B1093", "Flight 19 · reused",
+            "Last flew 31 Oct 2026 · 46 d 22 h turnaround",
+            "Flown 18 times · 18 of 18 landings succeeded",
+            "Landing", "Of Course I Still Love You", "Autonomous Spaceport Drone Ship (ASDS)", "Landing planned", "574 km downrange",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h5000dp")
+    fun theSameInFeetAndPoundsForAPhoneThatUsesThem() {
+        show()
+
+        assertShows(
+            "230 ft tall · 12 ft wide",
+            "Liftoff mass 1,210,000 lb · thrust 1,710,000 lbf",
+            "To low Earth orbit 50,300 lb · to geostationary transfer orbit 18,300 lb",
+            "Reusable · first flew May 11, 2018",
+            "Last flew Oct 31, 2026 · 46 d 22 h turnaround",
+            "357 mi downrange",
+        )
+    }
+
+    @Test
+    fun aLaunchWithNoRocketDetailShowsNoneOfIt() {
+        show(with(null))
+
+        assertNowhere("The rocket", "Specifications", "Booster", "Landing")
+        composeRule.onAllNodesWithContentDescription("Where this came from: Rocket details").assertCountEquals(0)
+    }
+
+    @Test
+    fun aBoosterOnItsFirstFlightHasNoPreviousFlight() {
+        show(withBooster { copy(reused = false, flightNumber = 1, previousFlightDate = null, turnaroundSeconds = null) })
+
+        assertShows("First flight")
+        assertNowhere("Last flew", "reused", "turnaround")
+    }
+
+    @Test
+    fun aMissingValueLeavesOutItsLineAndAnEmptyCardIsNotDrawn() {
+        show(
+            with(
+                rocket.copy(
+                    vehicle = RocketVehicle(
+                        "Falcon 9 Block 5", "Block 5", null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    ),
+                    boosters = emptyList(),
+                ),
+            ),
+        )
+
+        assertNowhere("Specifications", "Booster", "Landing", "tall", "Liftoff", "launches,")
+    }
+
+    @Test
+    fun aSuccessfulLandingSaysLanded() {
+        show(withLanding { copy(success = true) })
+        assertShows("Landed")
+        assertNowhere("Landing planned")
+    }
+
+    @Test
+    fun aFailedLandingSaysSo() {
+        show(withLanding { copy(success = false) })
+        assertShows("Landing failed")
+    }
+
+    @Test
+    fun aLandingLLTwoSaysIsNotPlannedSaysThat() {
+        show(withLanding { copy(attempt = false, success = null, location = null, type = null, downrangeKm = null) })
+        assertShows("No landing planned")
+        assertNowhere("downrange", "Of Course")
+    }
+
+    @Test
+    fun aLandingWithNoStatedPlanOrOutcomeSaysNeither() {
+        show(withLanding { copy(attempt = null, success = null) })
+        assertShows("Of Course I Still Love You")
+        assertNowhere("Landing planned", "Landed", "No landing planned", "Landing failed")
+    }
+
+    @Test
+    fun aBoosterWithNoLandingHasNoLandingCard() {
+        show(withBooster { copy(landing = null) })
+        assertShows("B1093")
+        assertNowhere("Landing", "downrange")
+    }
+
+    @Test
+    fun aTypeAndPlaceNotSeenBeforeAreShownAsGiven() {
+        show(withLanding { copy(type = Named("Hovercraft Of The Future", null), location = Named("Somewhere New", null)) })
+        assertShows("Somewhere New", "Hovercraft Of The Future")
+    }
+
+    @Test
+    fun everyBoosterOfASideBoosterRocketHasItsOwnCardsNamedByItsPart() {
+        val side = core.copy(type = "Strap-on Booster", serialNumber = "B1086")
+        val side2 = core.copy(type = "Strap-on Booster", serialNumber = "B1087")
+        show(with(rocket.copy(boosters = listOf(core, side, side2))))
+
+        assertShows("Core booster", "B1093", "B1086", "B1087")
+        assertTrue(texts().count { it == "Side booster" } == 2)
+        // Each landing says which booster it is for once there are several.
+        assertShows("Landing · B1093", "Landing · B1086", "Landing · B1087")
+    }
+
+    @Test
+    fun theInfoControlOnEachCardSaysWhereTheRocketDetailCameFrom() {
+        show()
+
+        // One for the specifications, one for the booster and one for its landing.
+        composeRule.onAllNodesWithContentDescription("Where this came from: Rocket details").assertCountEquals(3)
+        composeRule.onAllNodesWithContentDescription("Where this came from: Rocket details").onFirst().performClick()
+
+        assertShows(
+            "Where this came from", "Listed by Launch Library 2",
+            "It's what they list for this launch's rocket and booster.",
+        )
+    }
+}

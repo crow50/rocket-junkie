@@ -16,6 +16,12 @@ A Launch whose target time and launch window have passed with no liftoff reporte
 **Event**:
 A watchable space occurrence other than a liftoff, such as a spacewalk, docking, or landing.
 
+**Booster**:
+A stage of the rocket that a Launch flies, with a serial number and a flight history: which flight of its own this Launch is, and how long since its last. A Falcon 9 has one; a Falcon Heavy has three. As Launch Library 2 lists them.
+
+**Landing**:
+Where and how a Booster is planned to come back, and what happened once it has. Its outcome is not known until it happens, and a Booster with no Landing is expendable or has none planned.
+
 **Pad**:
 The specific site a rocket lifts off from, with a known position. Launches point to their Pad, and its position is what Visibility measures from Home.
 _Avoid_: Launch site

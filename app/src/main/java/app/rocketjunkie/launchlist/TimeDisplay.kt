@@ -38,6 +38,11 @@ class TimeDisplay(private val locale: Locale, private val zone: ZoneId) {
     /** A Day-precision (or coarser) date: the UTC calendar date as given. */
     fun utcDate(t: Instant): String = dateFormat.format(t)
 
+    private val localDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(zone)
+
+    /** The day in the phone's zone, as in `Oct 31, 2026`. */
+    fun date(t: Instant): String = localDateFormat.format(t)
+
     /** "NET March 2027" for a Date TBD Launch, or null when we have nothing trustworthy to say. */
     fun dateTbdLabel(precision: String?, target: Instant?): String? {
         if (target == null) return null
