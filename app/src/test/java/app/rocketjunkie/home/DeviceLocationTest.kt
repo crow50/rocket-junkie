@@ -51,6 +51,28 @@ class DeviceLocationTest {
         assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
     }
 
+    /** As on a phone whose owner never accepted the network location service: only the fused one answers. */
+    @Test
+    fun withNetworkLocationOffTheFusedProviderIsAsked() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
+
+        requestCoarseLocation(context, CancellationSignal()) { answers += it }
+        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(locationManager).simulateLocation(
+            Location(LocationManager.FUSED_PROVIDER).apply {
+                latitude = 28.39
+                longitude = -80.6
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
+    }
+
     @Test
     fun withoutPermissionNoLocationIsOffered() {
         ask()
