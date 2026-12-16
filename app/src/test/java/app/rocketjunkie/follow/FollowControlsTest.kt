@@ -34,16 +34,17 @@ class FollowControlsTest {
 
     private val moment = Moment(NOW, elapsedMillis = 5_000)
     private val changes = mutableListOf<Pair<String, Boolean>>()
+    private val opened = mutableListOf<String>()
 
-    private fun showList(followed: Set<String> = emptySet()) = composeRule.setContent {
+    private fun showList(followed: Set<String> = emptySet(), only: String? = null) = composeRule.setContent {
         val parsed = parsedFixture()
         LaunchListScreen(
-            state = LaunchListState.Loaded(parsed.launches, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
+            state = LaunchListState.Loaded(parsed.launches.filter { only == null || it.id == only }, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
             refreshing = false,
             moment = moment,
             settings = LaunchListSettings(),
             onRefresh = {},
-            onOpen = {},
+            onOpen = { opened += it },
             followed = followed,
             onFollow = { id, follow -> changes += id to follow },
         )
@@ -81,11 +82,18 @@ class FollowControlsTest {
     }
 
     @Test
-    fun followingDoesNotOpenTheLaunch() {
-        // The control sits beside the row, not in it, so a tap on it is only a follow.
+    fun followingFromARowDoesNotOpenTheLaunch() {
         showList()
         composeRule.onNodeWithContentDescription("Follow Hour precision, Go").performClick()
-        assertEquals(1, changes.size)
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun followingFromTheSpotlightDoesNotOpenTheLaunch() {
+        showList(only = "1") // the only Launch leads the list, as the large card
+        composeRule.onNodeWithText("Follow").performClick()
+        assertEquals(listOf("1" to true), changes)
+        assertEquals(emptyList<String>(), opened)
     }
 
     @Test

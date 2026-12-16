@@ -1,6 +1,7 @@
 package app.rocketjunkie.launchlist
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -282,50 +284,49 @@ private fun SpotlightCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(24.dp)),
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onOpen(launch.id) }
+            .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id },
     ) {
-        Box(
-            modifier = Modifier
-                .clickable { onOpen(launch.id) }
-                .semantics(mergeDescendants = true) { testTag = LaunchListTags.ROW_PREFIX + launch.id },
-        ) {
-            Sky(launch.id.hashCode(), Modifier.matchParentSize())
-            CompositionLocalProvider(LocalContentColor provides SkyText) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatusLine(launch)
-                    Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-                    val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
-                    if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium, color = SkyDim)
-                    val timing = row.timing
-                    if (timing is RowTiming.Countdown) {
-                        BigCountdown(timing.remaining, stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)), SkyText, SkyDim)
-                        Text(display.dateTime(timing.target), style = MaterialTheme.typography.bodyLarge)
-                    } else {
-                        TimingText(timing, display)
-                    }
-                    val url = launch.watchUrl
+        Sky(launch.id.hashCode(), Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides SkyText) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatusLine(launch)
+                Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+                val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
+                if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium, color = SkyDim)
+                val timing = row.timing
+                if (timing is RowTiming.Countdown) {
+                    BigCountdown(timing.remaining, stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)), SkyText, SkyDim)
+                    Text(display.dateTime(timing.target), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    TimingText(timing, display)
+                }
+                val url = launch.watchUrl
+                // Follow sits with the card's other action, clear of the flight path drawn up its right side.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (url != null) {
                         Button(
                             onClick = { uris.openWebPage(url) },
                             colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                         ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }
                     } else {
-                        Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(12.dp))
                         }
                     }
+                    FollowButton(
+                        launchName = launch.name,
+                        followed = followed,
+                        onFollow = { onFollow(launch.id, it) },
+                        withLabel = true,
+                        color = SkyText,
+                        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape),
+                    )
                 }
             }
         }
-        // Beside the card's own tap target, not in it, so following does not open the Launch.
-        FollowButton(
-            launchName = launch.name,
-            followed = followed,
-            onFollow = { onFollow(launch.id, it) },
-            color = SkyText,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
     }
 }
 
