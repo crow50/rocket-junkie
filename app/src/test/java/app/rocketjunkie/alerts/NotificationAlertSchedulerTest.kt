@@ -47,6 +47,14 @@ class NotificationAlertSchedulerTest {
     }
 
     @Test
+    fun aScrubIsLabelledAsOurInference() {
+        scheduler.post(StatusChanged("l-42", "Falcon 9 | Starlink 12-3", from = "Go for Launch", to = "Scrubbed"))
+
+        val shown = shadowOf(notifications).allNotifications.single()
+        assertEquals("Status: Scrubbed, inferred by us (was Go for Launch)", shown.extras.getString("android.text"))
+    }
+
+    @Test
     fun targetTimeChangeIsShownOnTheTimeChannelInTheUsersZoneAndOpensTheLaunch() {
         scheduler.post(
             TargetTimeChanged(

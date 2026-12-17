@@ -15,19 +15,21 @@ data class LaunchUpdate(
     val targetTime: Instant?,
     /** Target time precision as Launch Library 2 gives it, for example "Second" or "Day". */
     val targetTimePrecision: String?,
+    /** Our own reading that the Target time and window passed with no news. */
+    val overdue: Boolean = false,
+    /** The id of the scrubbed try this one follows, if any. */
+    val previousLaunchId: String? = null,
 ) {
     companion object {
-        /** The same from a Launch on the list. Overdue and Scrubbed are Derived, so they take the status's place. */
+        /** The same from a Launch on the list. A scrub is Derived, and takes the status's place. */
         fun of(launch: ApiLaunch) = LaunchUpdate(
             launchId = launch.id,
             name = launch.name,
-            status = when {
-                launch.state == LaunchState.SCRUBBED -> SCRUBBED
-                launch.overdue -> OVERDUE
-                else -> launch.status ?: "Unknown"
-            },
+            status = if (launch.state == LaunchState.SCRUBBED) SCRUBBED else launch.status ?: "Unknown",
             targetTime = launch.targetTime,
             targetTimePrecision = launch.targetTimePrecision.takeUnless { launch.dateTbd || launch.timeTbd },
+            overdue = launch.overdue,
+            previousLaunchId = launch.previousLaunchId,
         )
 
         /**
@@ -49,6 +51,8 @@ data class LaunchUpdate(
                 status = data["status"] ?: return null,
                 targetTime = targetTime,
                 targetTimePrecision = data["targetTimePrecision"],
+                overdue = data["overdue"] == "true",
+                previousLaunchId = data["previousLaunchId"],
             )
         }
     }
@@ -116,27 +120,33 @@ class LaunchAlerts(
      * Brings alerts up to date with [listed], the whole list the app has just read, and with what is
      * followed now. A remembered Launch that is no longer followed, or no longer listed, loses its
      * reminders; one still followed is remembered, so its new Target time is news if it returns.
+     * One replaced by its next try was scrubbed, which is announced. Its Follow does not carry over.
      */
     @Synchronized
     fun sync(listed: List<LaunchUpdate>) {
         listed.forEach(::onUpdate)
         val listedIds = listed.mapTo(HashSet()) { it.launchId }
+        val replacedIds = listed.mapNotNullTo(HashSet()) { it.previousLaunchId }
         for (id in memory.rememberedIds()) {
             val followed = follows.isFollowed(id)
             if (followed && id in listedIds) continue
             scheduler.replaceReminders(id, emptySet())
-            if (!followed) memory.forget(id)
+            val replaced = id in replacedIds
+            if (followed && replaced) announceScrub(id)
+            if (!followed || replaced) memory.forget(id)
+        }
+    }
+
+    private fun announceScrub(launchId: String) {
+        val previous = memory.lastKnown(launchId)?.takeIf { it.hasPreciseTime() } ?: return
+        if (previous.status != SCRUBBED) {
+            scheduler.post(StatusChanged(launchId, previous.name, previous.status, SCRUBBED))
         }
     }
 
     @Synchronized
     fun onUpdate(update: LaunchUpdate) {
         if (!follows.isFollowed(update.launchId)) return
-        // Our own reading of a try with no news, so it is neither announced nor compared against.
-        if (update.status == OVERDUE) {
-            scheduler.replaceReminders(update.launchId, emptySet())
-            return
-        }
         // Changes are only news if the Launch was already getting alerts before this update.
         val previous = memory.lastKnown(update.launchId)?.takeIf { it.hasPreciseTime() }
         memory.remember(update)
@@ -151,7 +161,8 @@ class LaunchAlerts(
         if (previous != null && previous.targetTime != target) {
             scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target))
         }
-        if (update.status == SCRUBBED) {
+        // Neither will lift off as planned, though only a scrub says the try was called off.
+        if (update.status == SCRUBBED || update.overdue) {
             scheduler.replaceReminders(update.launchId, emptySet())
             return
         }
@@ -162,9 +173,8 @@ class LaunchAlerts(
     }
 }
 
-/** The Derived statuses after which this try will not lift off as planned, so its reminders are void. */
-private const val SCRUBBED = "Scrubbed"
-private const val OVERDUE = "Overdue"
+/** The status we give a try we infer was scrubbed. */
+internal const val SCRUBBED = "Scrubbed"
 
 /**
  * Precisions finer than a day. A coarser one is Date TBD or Time TBD; so is an unseen value, which

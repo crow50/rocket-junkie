@@ -6,9 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Seam: what the phone does when a data message about a Launch arrives. Observed through a fake
- * [AlertScheduler] (pending reminders and posted alerts) and syncing the list the app reads. Expected times are
- * worked out by hand from the literals below.
+ * Seam: what the phone does when it hears about a Launch, from a data message or the list it reads.
+ * Observed through a fake [AlertScheduler] (the reminders asked for and the alerts posted). Expected
+ * times are worked out by hand from the literals below.
  */
 class LaunchAlertsTest {
     private val scheduler = FakeAlertScheduler()
@@ -22,7 +22,9 @@ class LaunchAlertsTest {
         status: String = "Go for Launch",
         targetTime: String? = "2027-03-05T12:00:00Z",
         precision: String? = "Second",
-    ) = LaunchUpdate(id, "Falcon 9 | Starlink 12-3", status, targetTime?.let(Instant::parse), precision)
+        overdue: Boolean = false,
+        previous: String? = null,
+    ) = LaunchUpdate(id, "Falcon 9 | Starlink 12-3", status, targetTime?.let(Instant::parse), precision, overdue, previous)
 
     @Test
     fun followedLaunchGetsRemindersAtEachConfiguredPoint() {
@@ -139,18 +141,54 @@ class LaunchAlertsTest {
     @Test
     fun overdueCancelsPendingReminders() {
         alerts.onUpdate(update(status = "Go for Launch"))
-        alerts.onUpdate(update(status = "Overdue"))
+        alerts.onUpdate(update(overdue = true))
 
         assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
     }
 
     @Test
     fun overdueIsOurOwnReadingSoItIsNotAnnounced() {
-        alerts.onUpdate(update(status = "Go for Launch"))
-        alerts.onUpdate(update(status = "Overdue"))
-        alerts.onUpdate(update(status = "Go for Launch"))
+        alerts.onUpdate(update())
+        alerts.onUpdate(update(overdue = true))
+        alerts.onUpdate(update())
 
         assertEquals(emptyList<ChangeAlert>(), scheduler.posted)
+    }
+
+    @Test
+    fun aStatusChangeWhileOverdueIsStillAnnounced() {
+        alerts.onUpdate(update())
+        alerts.onUpdate(update(status = "On Hold", overdue = true))
+
+        assertEquals(
+            listOf(StatusChanged("falcon-1", "Falcon 9 | Starlink 12-3", from = "Go for Launch", to = "On Hold")),
+            scheduler.posted,
+        )
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+
+    /** The list shows only the latest try, so this is how a scrub with a new date arrives. */
+    @Test
+    fun aFollowedLaunchReplacedByItsNextTryIsAnnouncedAsScrubbedOnce() {
+        val nextTry = update(id = "falcon-2", targetTime = "2027-03-06T12:00:00Z", previous = "falcon-1")
+        alerts.sync(listOf(update()))
+        alerts.sync(listOf(nextTry))
+        alerts.sync(listOf(nextTry))
+
+        assertEquals(
+            listOf(StatusChanged("falcon-1", "Falcon 9 | Starlink 12-3", from = "Go for Launch", to = "Scrubbed")),
+            scheduler.posted,
+        )
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+
+    @Test
+    fun aScrubAlreadyAnnouncedIsNotAnnouncedAgainWhenTheNextTryAppears() {
+        alerts.sync(listOf(update()))
+        alerts.sync(listOf(update(status = "Scrubbed")))
+        alerts.sync(listOf(update(id = "falcon-2", previous = "falcon-1")))
+
+        assertEquals(1, scheduler.posted.size)
     }
 
     @Test

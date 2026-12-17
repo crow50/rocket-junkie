@@ -34,7 +34,7 @@ class NotificationAlertScheduler(
     private val pending = context.getSharedPreferences("reminder_alarms", Context.MODE_PRIVATE)
 
     override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
-        val set = pending.getStringSet(launchId, emptySet()).orEmpty()
+        val alreadySet = pending.getStringSet(launchId, emptySet()).orEmpty()
             .associate { it.substringBefore('@').toLong() to it.substringAfter('@').toLong() }
         val now = clock.instant()
         val wanted = mutableMapOf<Long, Long>()
@@ -44,20 +44,23 @@ class NotificationAlertScheduler(
             if (reminder.at.isAfter(now)) {
                 alarms.set(AlarmManager.RTC_WAKEUP, at, reminderAlarm(reminder.launchId, reminder.launchName, lead))
                 wanted[lead] = at
-            } else if (set[lead] == at) {
+            } else if (alreadySet[lead] == at) {
                 // Alarms are not exact: this one may still be on its way.
                 wanted[lead] = at
             }
         }
-        for (lead in set.keys - wanted.keys) alarms.cancel(reminderAlarm(launchId, "", lead))
+        for (lead in alreadySet.keys - wanted.keys) alarms.cancel(reminderAlarm(launchId, "", lead))
         val saved = wanted.map { (lead, at) -> "$lead@$at" }.toSet()
         pending.edit().apply { if (saved.isEmpty()) remove(launchId) else putStringSet(launchId, saved) }.apply()
     }
 
     override fun post(alert: ChangeAlert) {
         when (alert) {
-            is StatusChanged ->
-                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: ${alert.to} (was ${alert.from})")
+            is StatusChanged -> {
+                // A scrub is Derived, and says so.
+                val to = if (alert.to == SCRUBBED) "$SCRUBBED, inferred by us" else alert.to
+                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: $to (was ${alert.from})")
+            }
             is TargetTimeChanged ->
                 show(
                     alert.launchId,
