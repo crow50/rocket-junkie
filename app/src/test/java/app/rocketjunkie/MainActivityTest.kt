@@ -4,7 +4,10 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -142,6 +145,46 @@ class MainActivityTest {
         assertFalse(statusBarHasDarkIcons())
     }
 
+    @Test
+    fun settingHomeFromThePromptBringsTheEstimatesAndFollows() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithText("Set your location").performClick()
+        composeRule.onNodeWithText("Enter coordinates instead").performClick()
+        composeRule.onNodeWithText("Latitude").performTextInput("28.4")
+        composeRule.onNodeWithText("Longitude").performTextInput("-80.6")
+        composeRule.onNodeWithText("Save").performClick()
+
+        // Back on the list, with an estimate where the prompt was, and the Visible Launch followed.
+        waitFor("Possibly visible · estimate")
+        composeRule.onAllNodes(hasText("Set your location")).assertCountEquals(0)
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("Unfollow Hour precision, Go").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun theListIsAsItWasAfterAVisitToTheHomeScreen() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithText("Followed").performClick()
+
+        composeRule.onNodeWithContentDescription("Your location").performClick()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun theHomeScreenOpenedFromAPageReturnsToThatPage() {
+        openRow("1")
+        waitFor("A synthetic batch of test satellites.")
+        composeRule.onNodeWithText("Set your location").performClick()
+        composeRule.onNodeWithText("Use this phone's location").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Back").performClick()
+
+        waitFor("A synthetic batch of test satellites.")
+    }
+
     private companion object {
         const val STATUS_BAR = 100
     }
@@ -157,6 +200,7 @@ class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
+        home = homeStore.updates,
     )
 
     override fun launchPageEnvironment() = LaunchPageEnvironment(
@@ -170,5 +214,6 @@ class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
+        home = homeStore.updates,
     )
 }

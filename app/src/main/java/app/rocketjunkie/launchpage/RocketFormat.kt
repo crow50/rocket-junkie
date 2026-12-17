@@ -55,6 +55,12 @@ class RocketFormat(private val locale: Locale, private val units: Units = Units.
         Units.IMPERIAL -> "${figures(kilometres * MILES_PER_KILOMETRE)} mi"
     }
 
+    /** A distance said as "about": whole kilometres or miles, never less than one. */
+    fun aboutDistance(kilometres: Double): String = when (units) {
+        Units.METRIC -> "${whole.format(maxOf(1.0, kilometres))} km"
+        Units.IMPERIAL -> "${whole.format(maxOf(1.0, kilometres * MILES_PER_KILOMETRE))} mi"
+    }
+
     /** The two largest units of a duration: `46 d 22 h`, `5 h 12 min`, `38 min`. */
     fun turnaround(seconds: Long): String {
         val days = seconds / 86_400

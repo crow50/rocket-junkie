@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -37,7 +38,7 @@ class LaunchListEnvironment(
     /** The Launches the user follows, which this screen also adds the Visible ones to. */
     val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
     /** Home as the device has it, or null if the user has not set one. */
-    val home: () -> GeoPoint? = { null },
+    val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -64,12 +65,12 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
             controller.restore()
             loadSettings()
         }
-        // Each list that arrives may hold Launches that are now worth following.
+        // Each list that arrives, and each change of Home, may make Launches worth following.
         viewModelScope.launch {
-            controller.state.collect { state ->
+            combine(controller.state, environment.home, ::Pair).collect { (state, home) ->
                 if (state is LaunchListState.Loaded) {
                     withContext(Dispatchers.IO) {
-                        environment.follows.autoFollow(visibilitiesAtHome(state.launches, environment.home()))
+                        environment.follows.autoFollow(visibilitiesAtHome(state.launches, home))
                     }
                 }
             }

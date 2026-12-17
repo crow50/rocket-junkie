@@ -37,6 +37,17 @@ class HomeStoreTest {
     }
 
     @Test
+    fun whoeverIsWatchingHearsOfAChange() {
+        val store = HomeStore(context)
+
+        store.setHome(GeoPoint(28.39, -80.6))
+        assertEquals(GeoPoint(28.39, -80.6), store.updates.value)
+
+        store.clear()
+        assertNull(store.updates.value)
+    }
+
+    @Test
     fun coordinatesOffTheGlobeAreRejectedAndHomeIsKept() {
         val store = HomeStore(context)
         store.setHome(GeoPoint(28.39, -80.6))

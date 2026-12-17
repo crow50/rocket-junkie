@@ -19,8 +19,11 @@ import app.rocketjunkie.launchlist.LaunchCache
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.rememberMoment
+import app.rocketjunkie.visibility.GeoPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -35,6 +38,8 @@ class LaunchPageEnvironment(
     val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
     /** The Launches the user follows; the same store as the list's. */
     val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
+    /** Home as the device has it, or null if the user has not set one; the same as the list's. */
+    val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -48,6 +53,8 @@ fun LaunchPageRoute(
     onOpenLaunch: (String) -> Unit,
     /** A Stream to select and start playing, from a live item on the list; null to just open the page. */
     watchStreamId: String? = null,
+    /** Opens the screen where Home is set. */
+    onSetHome: () -> Unit = {},
 ) {
     val controller = remember(environment, id) {
         LaunchPageController(
@@ -71,6 +78,7 @@ fun LaunchPageRoute(
         }
     }
     val followed by environment.follows.followed.collectAsState()
+    val home by environment.home.collectAsState()
     LaunchPageScreen(
         state = state,
         moment = rememberMoment(environment),
@@ -81,5 +89,7 @@ fun LaunchPageRoute(
         watchStreamId = watchStreamId,
         followed = id in followed,
         onFollow = { environment.follows.set(id, it) },
+        home = home,
+        onSetHome = onSetHome,
     )
 }
