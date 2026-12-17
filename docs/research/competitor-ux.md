@@ -1,0 +1,100 @@
+# Competitor UX review: launch tracker apps
+
+Desk research from store listings, project pages and the reviews they show, gathered on 2026-12-17. Nothing here was installed or tested on a phone yet; the checklist at the end is for the session that does that. Listing facts were read from the pages linked below (some through stored copies dated October to December 2026), so ratings and prices drift. Review quotes are a handful of visible reviews per store page, not a survey.
+
+What this builds on: design D and its mock-ups (#53, PR 56, branch prototype/53-ui-mockups), the Launch page (#12), Watch (#13), the Live now strip (#14), Home and Visibility (#15), Follow (#18), reminders (#38) and the flight tracker plan (#55). No earlier competitor research was found in the repo, issues or PRs.
+
+## The apps
+
+### On Android (installable later)
+
+| App | Who | Rating | Money | What stands out |
+| --- | --- | --- | --- | --- |
+| [Next Spaceflight](https://play.google.com/store/apps/details?id=com.nextspaceflight.android.nextspaceflight) | NASASpaceflight | 4.8 (about 17K), 500K+ | Free, ad free | 3D launch simulation and live playback (position, speed, altitude), pad satellite maps with a pad manifest and viewing info, launch weather, status-change alerts, filters by location and agency, local pad time, Starbase road closures. Tabs: Home, Launches, Vehicles. |
+| [Space Launch Now](https://chrome-stats.com/d/me.calebjones.spacelaunchnow) ([iOS](https://apps.apple.com/us/app/id1399715731)) | Caleb Jones, on Launch Library | 4.77 (about 14K), about 300K | Free with ads; Pro $2.99/mo or $19.99/yr, lifetime $49.99 (iOS listing) | Alerts filtered by agency and location, mute Starlink, search, history, vehicle pages, day/night theme. The old Android codebase was [archived in April 2026](https://www.github.com/ItsCalebJones/SpaceLaunchNow-Android) and replaced by a Kotlin Multiplatform app (Android, Wear OS, iOS). |
+| [Go4Liftoff](https://www.appbrain.com/app/go4liftoff-rocket-launches/com.go4liftoff.go4liftoffapplication) | JRascagneres | 4.3 (about 130), 10K+ | Free with ads; supporter plan removes ads, adds payload orbit tracking | Step-by-step flight timeline, ISS tracker, pad weather, alerts filtered by provider or location, home screen widget, dark and light. |
+| [Rock It!](https://github.com/xarantolus/rockit) | open source (MIT) | n/a (F-Droid, APK) | Free | Launch Library 2 and Spaceflight News, subscribe to single launches, offline cache for a few days, countdown in local time. Small and plain; a useful baseline for an LL2 client. |
+
+### iOS only (study from store screenshots; cannot go on the Android phone)
+
+| App | Rating | Money | What stands out |
+| --- | --- | --- | --- |
+| [Launchy](https://apps.apple.com/app/id6758246000) | new (1 rating) | Free core; Launch Director $6.99/mo or $49.99/yr | Closest to Rocket Junkie's idea. Visibility from your location with direction, peak elevation, cloud cover and viewing times; an alert when a launch rises above your horizon; Lock Screen and Dynamic Island countdowns; a launch console with mission clock, sequence timeline and in-app webcasts; a "Launch Passport" log of launches watched online, seen in the sky, or seen in person. |
+| [T-Minus](https://apps.apple.com/us/app/id1496516813) | 4.7 (908) | Free with ads; premium $1.99 to $3.49/mo | Alerts at 24 h, 1 h and 10 min, per-launch subscriptions, home and Lock Screen countdown widgets, in-app video with picture-in-picture, FlightClub telemetry links, watch app with a compass to the pad. |
+| [Supercluster](https://apps.apple.com/us/app/supercluster/id1500045135) | 4.4 (191) | Free | In-app streams, deep astronaut and station data, ISS pass alerts with a compass and "best pass" alerts. Reviewers mention viewing spots. |
+| [Space Launch Schedule](https://apps.apple.com/us/app/id1024681892) | 3.8 (165) | Free with ads; Patreon removes ads | Add to calendar, alerts when date or time changes, alerts by location, best places to watch, filters by site and agency, 12/24 h, font size. |
+| [Space Coast Launches](https://apps.apple.com/us/app/id6449440459) | 2.3 (235) | Free, no ads | Brevard County's official app: Cape and KSC only, in-app stream, map of viewing spots, AR compass to the pad. Check whether an Android version exists. |
+| [Rocketwatchr](https://apps.apple.com/us/app/rocketwatchr/id1544637294) | 4.6 (88) | Free with ads; $6.99 removes ads | Alerts at 1 day, 30 min and 5 min, plus delay, cancel and outcome alerts, each switchable. |
+
+Also seen, not reviewed: LaunchX, OrbitQ, Spacian, Rocketry, Pocket Rocket, XLaunch, SpaceXNow (Android, SpaceX only), Launch Console (the app Space Coast Launches reviewers miss).
+
+## What reviewers say
+
+**Praise**
+- One place for everything, accurate times, delay reasons. ("Great info all in 1 place", Space Launch Now; "extremely up-to-date", Next Spaceflight.)
+- Being kept informed during a delay. ("Kept me informed" during a weather delay, Space Launch Now.)
+- Built-in live video without hunting for it (Space Coast Launches, T-Minus).
+- No clutter and no ads (Space Coast Launches, T-Minus).
+
+**Complaints, most common first**
+1. **Alerts that are late, missing or ignore settings.** The clear number one across apps. "the notifications haven't worked properly for years"; alerts for every launch "regardless of settings"; alerts that arrive after the launch (Space Launch Now). "doesn't always notify me", arrives after the event (Next Spaceflight). "Imminent" alerts one to two hours early (Space Coast Launches).
+2. **A countdown that lies at T-0.** The countdown resets without saying whether it launched (Space Launch Now). The countdown moved on while status stayed on "Hold", and the reviewer missed Artemis (Next Spaceflight).
+3. **No way to see only my area.** "there is no filter to choose just Cape Canaveral" and missed "eight launches maybe 10" (Supercluster); "Cannot choose cape Canaveral only" from someone who watches from their yard (Rocketwatchr); a US-only filter still showed New Zealand (Space Launch Now).
+4. **Widgets that go stale.** Requests for a widget that updates at least daily without opening the app, and one that shows only favourites (Next Spaceflight). Widgets and dark mode requested for years (Supercluster).
+5. **Ads that do not fit.** Suggestive ads in a 4+ app (Space Launch Now); "ad-heavy" given as the reason to switch (T-Minus).
+6. **Crashes, lag, blank screens** (Supercluster, Go4Liftoff, Space Launch Schedule).
+7. **Accessibility and clutter.** A VoiceOver user says the redesigned home tab works worse, and the launch timeline adds clutter; asks for a toggle (Next Spaceflight).
+8. **Small asks:** direction of travel after launch (Rocketwatchr), links in the default browser, not Chrome (Next Spaceflight), a compass that points the right way (Space Coast Launches).
+
+## Where Rocket Junkie stands
+
+| Theme | Others | Rocket Junkie |
+| --- | --- | --- |
+| Stream inside the app with PiP | T-Minus, Supercluster, Space Coast Launches, Launchy. Next Spaceflight links out. | Done (#13), with an "Open in YouTube" fallback and LL2's own labels. |
+| Honest status at T-0 | Two of the biggest apps get this wrong in reviews. | Overdue as its own state, scrub chain, data freshness, and #55's amber "Liftoff not confirmed". A real strength; keep it loud. |
+| Where data came from | Nobody shows it. | "Where this came from" on every item. Unique. |
+| Visibility from home | Only Launchy (direction, elevation, clouds, times). Others offer viewing spots near the pad. | Likely / Possible / Unlikely chip (#15) and auto-follow (#18). No direction, timing or clouds yet (#16). |
+| Alert timing choices | 24 h / 1 h / 10 min (T-Minus), 1 d / 30 min / 5 min (Rocketwatchr), plus change and outcome alerts. | 24 h and about 1 h, webcast live and end, time and status changes (#38). Stream-live (#19) and push (#17) not built; reliability is #39. |
+| Area filter | Agency and location filters, often leaky. | Follow and auto-follow, but no pad or region filter on the list. |
+| Widget and lock-screen countdown | T-Minus, Launchy, Go4Liftoff, Next Spaceflight. | Planned in ADR-0001, not filed. |
+| Flight timeline | Next Spaceflight, Go4Liftoff, Launchy. | Planned (#55). |
+| Pad weather | Next Spaceflight, Go4Liftoff, Launchy. | Home cloud cover only (#16). |
+| Ads | Most are ad-supported; ad content draws complaints. | AdMob on list screens (#21) with a $1.99 removal (#22). |
+
+## UX ideas for Rocket Junkie, ranked
+
+Ranked by how often the problem shows up in reviews, how well it fits what Rocket Junkie already has, and cost.
+
+1. **Make alerts visibly trustworthy.** Every competitor is marked down for alerts. On a followed Launch's page, show which alerts are set and when they will fire ("Alerts: 24 h before, 1 h before, when the stream goes live"), and a one-tap check for what can block them (notifications off, exact alarms denied, battery optimisation). Say plainly when an alert moved because the target time moved. Pairs with #39 and #38.
+2. **Tell people where and when to look.** Extend the Visibility chip with the compass direction from Home to the Pad, a rough "look low in the east-northeast from about T+1:30" line, and a note when it is a twilight launch (the plume is the show). Launchy is the only app doing this, and Florida news sites publish per-launch "seconds after liftoff" visibility maps because people want it. The bearing needs no new data. Later, a "rises above your horizon" alert.
+3. **A Visible from Home filter.** One chip on the list: Launches whose Visibility is Likely or Possible. This answers the Cape-only requests without a pad picker, and reuses #15 and #18. A plain pad filter can follow.
+4. **A countdown widget that keeps itself fresh,** with an option to show only followed Launches. In the last hour, an ongoing notification with a live chronometer is Android's version of a Live Activity. Already promised in ADR-0001; worth filing.
+5. **Keep T-0 honest everywhere.** Wherever a countdown is shown (list, spotlight, widget, notification), at zero it switches to "Liftoff not confirmed · checked 2 min ago", never to a reset or a new countdown. This is where Next Spaceflight and Space Launch Now lose people.
+6. **A flight timeline that can be folded away** (#55), readable by TalkBack as a list of events and times, with the 3D or tracker view optional. Answers the clutter and accessibility complaint before it happens.
+7. **Add to calendar** from the Launch page, using the window, not just T-0. Cheap and asked for.
+8. **"Did you see it?" as a log** (#20). Launchy turns it into a passport of launches watched online, seen in the sky or in person. The same prompt can tune Visibility and give people a record.
+9. **Ads that cannot embarrass.** If #21 goes ahead: maximum ad content rating G, list screens only, never on the Launch page, the player or near the countdown.
+
+Not recommended yet: AR compass (Space Coast Launches reviewers say theirs points the wrong way; a plain bearing is safer), astronaut databases, collectible cards, news feeds. They dilute "everything to watch a launch in one place".
+
+## Checklist for the on-phone session
+
+Install from Play on the spare Google account: **Next Spaceflight**, **Space Launch Now** (the new multiplatform build), **Go4Liftoff**. **Rock It!** comes from F-Droid or an APK, which needs "install unknown apps" for one app; ask EJ first. If Play has an Android **Space Coast Launches** or **Space Launch Schedule**, add them. Skip Supercluster, Launchy, T-Minus and Rocketwatchr (iOS only); use their store screenshots.
+
+For each app, capture a screenshot and a layout dump (uiautomator) of each step, and note taps and time:
+
+1. **First run:** every onboarding screen and permission prompt, in order (notifications, location, exact alarms, battery). What is asked before showing any value?
+2. **Launch list:** top of the list and one scroll down. How is the next launch featured? How are Time TBD and Date TBD shown? Status colours?
+3. **Launch page** for the next Florida launch: order of sections, where the stream is, how the window and precision are worded, weather, pad map, timeline.
+4. **Taps from opening the app to a playing stream** for the next launch. Does it play in the app? Is there PiP?
+5. **Notification settings:** every option, lead times, per-launch vs global, filters by agency or pad, and quiet hours.
+6. **Filters:** can you show only Cape Canaveral or only launches visible from home? Does the filter also apply to alerts?
+7. **Viewing help:** anything on where to watch, direction, visibility from home, viewing spots.
+8. **Widgets:** add each size, screenshot, check again a few hours later without opening the app (does it go stale?).
+9. **At and after T-0** for a launch that happens during the session: what the countdown shows, whether status lags, what changes after liftoff.
+10. **Dark mode and font size:** switch the phone to dark and largest font; screenshot list and Launch page.
+11. **TalkBack:** swipe through the list and the Launch page; note what is read and anything unlabeled.
+12. **Ads:** where they appear, how large, whether any sit near the stream or countdown.
+13. **Offline:** airplane mode, reopen; what still works.
+
+Then the same steps on Rocket Junkie, so the comparison is like for like.
