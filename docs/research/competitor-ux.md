@@ -105,7 +105,7 @@ A separate session installed five rival apps on a real Android phone over adb (N
 
 ### Proposed changes
 
-- **Say where to look.** Give a direction and distance, such as "look east, 70 km" (from Orlando the Cape is due east). None of the rivals tried showed a visibility estimate for the user's own location, so this is open ground. Adds to idea 2 above.
+- **Say where to look.** Give a direction and the distance to the Pad, such as "look east" from Orlando, where the Cape is due east. None of the rivals tried showed a visibility estimate for the user's own location, so this is open ground. Adds to idea 2 above.
 - **Say what Follow will do.** List each alert time and what could delay it, as Rock It does. Adds to idea 1.
 - **Less noise.** Show the Visibility chip only when a Launch may be visible, and group the ten "Read up" rows.
 - **Honest countdowns.** "About 12 PM" when only the hour is known, and "Liftoff not confirmed" at zero. Adds to idea 5.
