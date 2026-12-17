@@ -6,6 +6,7 @@ import android.os.Looper
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.MainActivity
+import app.rocketjunkie.launchlist.MutableClock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -24,7 +25,12 @@ class NotificationAlertSchedulerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
-    private val scheduler = NotificationAlertScheduler(context, ZoneId.of("America/New_York"))
+    private val clock = MutableClock(Instant.parse("2027-03-01T00:00:00Z"))
+    private val scheduler = NotificationAlertScheduler(context, ZoneId.of("America/New_York"), clock)
+
+    private fun reminder(lead: Duration, at: String) = Reminder("l-42", "Falcon 9 | Starlink 12-3", lead, Instant.parse(at))
+
+    private fun alarmTimes() = shadowOf(alarms).scheduledAlarms.map { Instant.ofEpochMilli(it.triggerAtMs).toString() }
 
     @Test
     fun statusChangeIsShownOnTheStatusChannelAndOpensTheLaunch() {
@@ -99,5 +105,37 @@ class NotificationAlertSchedulerTest {
         scheduler.replaceReminders("l-42", emptySet())
 
         assertEquals(0, shadowOf(alarms).scheduledAlarms.size)
+    }
+
+    @Test
+    fun aReminderWhoseTimeHasPassedIsNotSet() {
+        scheduler.replaceReminders(
+            "l-42",
+            setOf(
+                reminder(Duration.ofHours(1), "2027-02-28T23:30:00Z"),
+                reminder(Duration.ofMinutes(10), "2027-03-01T00:20:00Z"),
+            ),
+        )
+
+        assertEquals(listOf("2027-03-01T00:20:00Z"), alarmTimes())
+    }
+
+    /** Alarms are not exact, so a reminder can still be on its way after its time. */
+    @Test
+    fun aDueReminderNotYetDeliveredSurvivesARefresh() {
+        val reminders = setOf(reminder(Duration.ofMinutes(10), "2027-03-01T00:20:00Z"))
+        scheduler.replaceReminders("l-42", reminders)
+        clock.now = Instant.parse("2027-03-01T00:21:00Z")
+        scheduler.replaceReminders("l-42", reminders)
+
+        assertEquals(listOf("2027-03-01T00:20:00Z"), alarmTimes())
+    }
+
+    @Test
+    fun aTargetMovedSoThatAReminderIsAlreadyPastCancelsItsOldAlarm() {
+        scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofHours(1), "2027-03-02T00:00:00Z")))
+        scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofHours(1), "2027-02-28T23:30:00Z")))
+
+        assertEquals(emptyList<String>(), alarmTimes())
     }
 }

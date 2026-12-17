@@ -27,4 +27,10 @@ class SharedPreferencesLaunchMemory(context: Context) : LaunchMemory {
             .put("targetTimePrecision", update.targetTimePrecision ?: "")
         prefs.edit().putString(update.launchId, json.toString()).apply()
     }
+
+    override fun rememberedIds(): Set<String> = prefs.all.keys.toSet()
+
+    override fun forget(launchId: String) {
+        prefs.edit().remove(launchId).apply()
+    }
 }

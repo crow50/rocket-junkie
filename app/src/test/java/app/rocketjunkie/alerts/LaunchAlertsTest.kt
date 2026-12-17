@@ -1,25 +1,21 @@
 package app.rocketjunkie.alerts
 
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
  * Seam: what the phone does when a data message about a Launch arrives. Observed through a fake
- * [AlertScheduler] (pending reminders and posted alerts) with a fixed clock. Expected times are
+ * [AlertScheduler] (pending reminders and posted alerts) and syncing the list the app reads. Expected times are
  * worked out by hand from the literals below.
  */
 class LaunchAlertsTest {
-    private val now = Instant.parse("2027-03-01T00:00:00Z")
-    private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val scheduler = FakeAlertScheduler()
     private val follows = FakeFollows("falcon-1")
     private val reminderPoints = listOf(Duration.ofHours(24), Duration.ofHours(1), Duration.ofMinutes(10))
 
-    private val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory(), clock, reminderPoints)
+    private val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory()) { reminderPoints }
 
     private fun update(
         id: String = "falcon-1",
@@ -38,17 +34,6 @@ class LaunchAlertsTest {
                 Reminder("falcon-1", "Falcon 9 | Starlink 12-3", Duration.ofHours(1), Instant.parse("2027-03-05T11:00:00Z")),
                 Reminder("falcon-1", "Falcon 9 | Starlink 12-3", Duration.ofMinutes(10), Instant.parse("2027-03-05T11:50:00Z")),
             ),
-            scheduler.pendingReminders("falcon-1"),
-        )
-    }
-
-    @Test
-    fun reminderPointsAlreadyPassedAreNotScheduled() {
-        // Now is 2027-03-01T00:00Z; T-0 at 00:30 leaves only the 10 minute reminder ahead.
-        alerts.onUpdate(update(targetTime = "2027-03-01T00:30:00Z"))
-
-        assertEquals(
-            setOf(Reminder("falcon-1", "Falcon 9 | Starlink 12-3", Duration.ofMinutes(10), Instant.parse("2027-03-01T00:20:00Z"))),
             scheduler.pendingReminders("falcon-1"),
         )
     }
@@ -157,5 +142,55 @@ class LaunchAlertsTest {
         alerts.onUpdate(update(status = "Overdue"))
 
         assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+
+    @Test
+    fun overdueIsOurOwnReadingSoItIsNotAnnounced() {
+        alerts.onUpdate(update(status = "Go for Launch"))
+        alerts.onUpdate(update(status = "Overdue"))
+        alerts.onUpdate(update(status = "Go for Launch"))
+
+        assertEquals(emptyList<ChangeAlert>(), scheduler.posted)
+    }
+
+    @Test
+    fun syncingTheListSchedulesTheFollowedLaunchesOnIt() {
+        alerts.sync(listOf(update(), update(id = "electron-7")))
+
+        assertEquals(3, scheduler.pendingReminders("falcon-1").size)
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("electron-7"))
+    }
+
+    @Test
+    fun anUnfollowedLaunchLosesItsRemindersAtTheNextSync() {
+        alerts.sync(listOf(update()))
+        follows.ids -= "falcon-1"
+        alerts.sync(listOf(update()))
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+
+    @Test
+    fun followingAgainDoesNotAnnounceWhatChangedInBetween() {
+        alerts.sync(listOf(update()))
+        follows.ids -= "falcon-1"
+        alerts.sync(listOf(update()))
+        follows.ids += "falcon-1"
+        alerts.sync(listOf(update(targetTime = "2027-03-09T12:00:00Z")))
+
+        assertEquals(emptyList<ChangeAlert>(), scheduler.posted)
+    }
+
+    @Test
+    fun aLaunchThatLeavesTheListLosesItsRemindersAndAnnouncesItsNewTimeWhenItReturns() {
+        alerts.sync(listOf(update()))
+        alerts.sync(emptyList())
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+
+        alerts.sync(listOf(update(targetTime = "2027-06-09T12:00:00Z")))
+
+        assertEquals(1, scheduler.posted.size)
+        assertEquals(3, scheduler.pendingReminders("falcon-1").size)
     }
 }

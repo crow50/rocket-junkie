@@ -1,11 +1,12 @@
 package app.rocketjunkie.alerts
 
-import java.time.Clock
+import app.rocketjunkie.launchlist.ApiLaunch
+import app.rocketjunkie.launchlist.LaunchState
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
-/** What a data message says about a Launch, as the backend publishes it. */
+/** What a data message, or the list the app reads, says about a Launch. */
 data class LaunchUpdate(
     val launchId: String,
     val name: String,
@@ -16,6 +17,19 @@ data class LaunchUpdate(
     val targetTimePrecision: String?,
 ) {
     companion object {
+        /** The same from a Launch on the list. Overdue and Scrubbed are Derived, so they take the status's place. */
+        fun of(launch: ApiLaunch) = LaunchUpdate(
+            launchId = launch.id,
+            name = launch.name,
+            status = when {
+                launch.state == LaunchState.SCRUBBED -> SCRUBBED
+                launch.overdue -> OVERDUE
+                else -> launch.status ?: "Unknown"
+            },
+            targetTime = launch.targetTime,
+            targetTimePrecision = launch.targetTimePrecision.takeUnless { launch.dateTbd || launch.timeTbd },
+        )
+
         /**
          * Reads an FCM data message about a Launch. PROVISIONAL: the keys are a proposal until the
          * backend's publisher (#17) settles the format. Returns null for a message that is not a
@@ -68,6 +82,11 @@ interface LaunchMemory {
     fun lastKnown(launchId: String): LaunchUpdate?
 
     fun remember(update: LaunchUpdate)
+
+    /** The Launches with an update remembered, which are those that may have reminders pending. */
+    fun rememberedIds(): Set<String>
+
+    fun forget(launchId: String)
 }
 
 /** Whether the user follows a Launch. Supplied by Follow (#18). */
@@ -77,22 +96,47 @@ fun interface Follows {
 
 /** Puts alerts on the phone. Quiet hours and reboot/Doze survival (#39) live behind this. */
 interface AlertScheduler {
-    /** Make [reminders] the only pending reminders for the Launch. An empty set cancels them all. */
+    /**
+     * Make [reminders] the Launch's only reminders. An empty set cancels them all. One whose time has
+     * passed is not set, but if it was already pending for that time it is left to be delivered.
+     */
     fun replaceReminders(launchId: String, reminders: Set<Reminder>)
 
     fun post(alert: ChangeAlert)
 }
 
-/** Turns data messages about Launches into reminders and change alerts for the ones the user follows. */
+/** Turns what is heard about Launches into reminders and change alerts for the ones the user follows. */
 class LaunchAlerts(
     private val follows: Follows,
     private val scheduler: AlertScheduler,
     private val memory: LaunchMemory,
-    private val clock: Clock,
-    private val reminderPoints: List<Duration>,
+    private val reminderPoints: () -> List<Duration>,
 ) {
+    /**
+     * Brings alerts up to date with [listed], the whole list the app has just read, and with what is
+     * followed now. A remembered Launch that is no longer followed, or no longer listed, loses its
+     * reminders; one still followed is remembered, so its new Target time is news if it returns.
+     */
+    @Synchronized
+    fun sync(listed: List<LaunchUpdate>) {
+        listed.forEach(::onUpdate)
+        val listedIds = listed.mapTo(HashSet()) { it.launchId }
+        for (id in memory.rememberedIds()) {
+            val followed = follows.isFollowed(id)
+            if (followed && id in listedIds) continue
+            scheduler.replaceReminders(id, emptySet())
+            if (!followed) memory.forget(id)
+        }
+    }
+
+    @Synchronized
     fun onUpdate(update: LaunchUpdate) {
         if (!follows.isFollowed(update.launchId)) return
+        // Our own reading of a try with no news, so it is neither announced nor compared against.
+        if (update.status == OVERDUE) {
+            scheduler.replaceReminders(update.launchId, emptySet())
+            return
+        }
         // Changes are only news if the Launch was already getting alerts before this update.
         val previous = memory.lastKnown(update.launchId)?.takeIf { it.hasPreciseTime() }
         memory.remember(update)
@@ -107,22 +151,20 @@ class LaunchAlerts(
         if (previous != null && previous.targetTime != target) {
             scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target))
         }
-        if (update.status in ENDED) {
+        if (update.status == SCRUBBED) {
             scheduler.replaceReminders(update.launchId, emptySet())
             return
         }
         scheduler.replaceReminders(
             update.launchId,
-            reminderPoints
-                .map { Reminder(update.launchId, update.name, it, target - it) }
-                .filter { it.at.isAfter(clock.instant()) }
-                .toSet(),
+            reminderPoints().map { Reminder(update.launchId, update.name, it, target - it) }.toSet(),
         )
     }
 }
 
-/** Statuses after which this try will not lift off as planned, so its reminders are void. */
-private val ENDED = setOf("Scrubbed", "Overdue")
+/** The Derived statuses after which this try will not lift off as planned, so its reminders are void. */
+private const val SCRUBBED = "Scrubbed"
+private const val OVERDUE = "Overdue"
 
 /**
  * Precisions finer than a day. A coarser one is Date TBD or Time TBD; so is an unseen value, which

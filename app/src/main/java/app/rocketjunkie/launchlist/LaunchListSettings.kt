@@ -13,6 +13,8 @@ data class LaunchListSettings(
     val recentFor: Duration = Duration.ofHours(24),
     /** How many of the next Launches the "Live now / Next up" strip shows after the live ones. */
     val stripNextUp: Int = LiveStrip.DEFAULT_NEXT_COUNT,
+    /** How long before the Target time each reminder for a followed Launch comes; none turns them off. */
+    val reminderPoints: List<Duration> = listOf(Duration.ofHours(24), Duration.ofHours(1), Duration.ofMinutes(10)),
 )
 
 /** Keeps [LaunchListSettings] in the app's private preferences. Nothing here reaches the network. */
@@ -26,18 +28,24 @@ class LaunchListSettingsStore(context: Context) {
             refreshEvery = minutes(REFRESH_EVERY, d.refreshEvery),
             recentFor = minutes(RECENT_FOR, d.recentFor),
             stripNextUp = prefs.getInt(STRIP_NEXT_UP, d.stripNextUp).coerceAtLeast(0),
+            reminderPoints = prefs.getStringSet(REMINDER_POINTS, null)
+                ?.mapNotNull { it.toLongOrNull()?.let(Duration::ofMinutes) }
+                ?.sortedDescending()
+                ?: d.reminderPoints,
         )
     }
 
     fun save(settings: LaunchListSettings) {
         require(!settings.staleAfter.isNegative && !settings.recentFor.isNegative) { "Durations cannot be negative" }
         require(settings.stripNextUp >= 0) { "The strip cannot show fewer than none" }
+        require(settings.reminderPoints.all { it >= Duration.ofMinutes(1) }) { "A reminder comes before the Launch" }
         require(settings.refreshEvery >= Duration.ofMinutes(1)) { "Refreshing more than once a minute is too often" }
         prefs.edit()
             .putLong(STALE_AFTER, settings.staleAfter.toMinutes())
             .putLong(REFRESH_EVERY, settings.refreshEvery.toMinutes())
             .putLong(RECENT_FOR, settings.recentFor.toMinutes())
             .putInt(STRIP_NEXT_UP, settings.stripNextUp)
+            .putStringSet(REMINDER_POINTS, settings.reminderPoints.map { it.toMinutes().toString() }.toSet())
             .apply()
     }
 
@@ -49,5 +57,6 @@ class LaunchListSettingsStore(context: Context) {
         const val REFRESH_EVERY = "refresh_every_minutes"
         const val RECENT_FOR = "recent_for_minutes"
         const val STRIP_NEXT_UP = "strip_next_up"
+        const val REMINDER_POINTS = "reminder_points_minutes"
     }
 }

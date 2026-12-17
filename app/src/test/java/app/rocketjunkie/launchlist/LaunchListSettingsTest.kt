@@ -22,6 +22,19 @@ class LaunchListSettingsTest {
     }
 
     @Test
+    fun remindersComeADayAnHourAndTenMinutesBeforeUnlessChanged() {
+        val store = LaunchListSettingsStore(context)
+        assertEquals(
+            listOf(Duration.ofHours(24), Duration.ofHours(1), Duration.ofMinutes(10)),
+            store.settings().reminderPoints,
+        )
+
+        store.save(LaunchListSettings(reminderPoints = listOf(Duration.ofMinutes(30))))
+
+        assertEquals(listOf(Duration.ofMinutes(30)), LaunchListSettingsStore(context).settings().reminderPoints)
+    }
+
+    @Test
     fun theStripShowsNoNextUpLaunchesUnlessChanged() {
         assertEquals(0, LaunchListSettingsStore(context).settings().stripNextUp)
         LaunchListSettingsStore(context).save(LaunchListSettings(stripNextUp = 5))
