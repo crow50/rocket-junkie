@@ -1,6 +1,6 @@
 # Competitor UX review: launch tracker apps
 
-Desk research from store listings, project pages and the reviews they show, gathered on 2026-12-17. Nothing here was installed or tested on a phone yet; the checklist at the end is for the session that does that. Listing facts were read from the pages linked below (some through stored copies dated October to December 2026), so ratings and prices drift. Review quotes are a handful of visible reviews per store page, not a survey.
+Desk research from store listings, project pages and the reviews they show, gathered on 2026-12-17, followed the same day by a review on a real Android phone (see [Phone review](#phone-review-dec-17)). Listing facts were read from the pages linked below (some through stored copies dated October to December 2026), so ratings and prices drift. Review quotes are a handful of visible reviews per store page, not a survey.
 
 What this builds on: design D and its mock-ups (#53, PR 56, branch prototype/53-ui-mockups), the Launch page (#12), Watch (#13), the Live now strip (#14), Home and Visibility (#15), Follow (#18), reminders (#38) and the flight tracker plan (#55). No earlier competitor research was found in the repo, issues or PRs.
 
@@ -98,3 +98,31 @@ For each app, capture a screenshot and a layout dump (uiautomator) of each step,
 13. **Offline:** airplane mode, reopen; what still works.
 
 Then the same steps on Rocket Junkie, so the comparison is like for like.
+
+## Phone review (Dec 17)
+
+A separate session installed five rival apps on a real Android phone over adb (Next Spaceflight, Space Launch Now, Go4Liftoff, the Visit Space Coast tourism app and Rock It), worked through the checklist above, then did the same on the installed Rocket Junkie build. What follows is that session's report, summarised; it was not re-checked here. It also produced a design canvas with four proposed screens and a side-by-side of the five apps, which the owner has.
+
+### Proposed changes
+
+- **Say where to look.** Give a direction and distance, such as "look east, 70 km" (from Orlando the Cape is due east). None of the rivals tried showed a visibility estimate for the user's own location, so this is open ground. Adds to idea 2 above.
+- **Say what Follow will do.** List each alert time and what could delay it, as Rock It does. Adds to idea 1.
+- **Less noise.** Show the Visibility chip only when a Launch may be visible, and group the ten "Read up" rows.
+- **Honest countdowns.** "About 12 PM" when only the hour is known, and "Liftoff not confirmed" at zero. Adds to idea 5.
+- **A home screen widget.** Four of the five rivals have one. Idea 4.
+
+### Problems found in Rocket Junkie
+
+- **Follow sends no alerts** on the installed build. PR 66 adds them (#38).
+- **False precision.** A Long March launch known only to the hour showed 12:10 PM and a countdown in seconds.
+- **Weak stream choice.** For Saturday's Falcon 9 the only playable Stream offered was an unofficial re-stream.
+- **Watch button contrast.** White text on the orange button is about 2.6 to 1, below the 4.5 to 1 that WCAG asks for normal text.
+
+### Worth keeping
+
+- Rocket Junkie was the only app where picture-in-picture worked.
+- It says clearly when it is offline.
+
+### Not tested
+
+Behaviour at liftoff, widgets going stale, TalkBack, large text in the rival apps, and paid or location-based features.
