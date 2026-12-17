@@ -101,7 +101,65 @@ Then the same steps on Rocket Junkie, so the comparison is like for like.
 
 ## Phone review (Dec 17)
 
-A separate session installed five rival apps on a real Android phone over adb (Next Spaceflight, Space Launch Now, Go4Liftoff, the Visit Space Coast tourism app and Rock It), worked through the checklist above, then did the same on the installed Rocket Junkie build. What follows is that session's report, summarised; it was not re-checked here. It also produced a design canvas with four proposed screens and a side-by-side of the five apps, which the owner has.
+The session that did the testing installed five rival apps on a Samsung Galaxy S24 Ultra (Android 14) over adb, walked through them, then did the same with the installed Rocket Junkie build. The reference Launch was the Dec 19 Falcon 9 (Amazon Leo LF-04), whose stream was not live yet. The four proposed screens and a side-by-side table are in a [design canvas](https://claude.ai/artifact/KQqECzYwTkexbLY4zCV2cj) that is private to the owner.
+
+### What each app did
+
+**Next Spaceflight 4.3.0**
+
+- First run: one notification prompt, then the list.
+- List: three photo cards with a relative time ("1 day, 18 hours"); upcoming cards carry no status word.
+- Launch page: liftoff time, window bar, folded timeline, stream button, flight simulation, article, mission, rocket, agency, booster, pad map with the direction of flight ("Launching Northeast"), stats.
+- Watching: leaves for the YouTube app. A picker offers official, NASASpaceflight and 24/7 streams.
+- Alerts: a bell per Launch (time and status changes); global 1 day, 1 hour and 10 minutes, livestream only, filters by location and agency, custom sounds.
+- List filters: date, favourite locations and agencies, recoveries only, suborbital only, TBD. Nothing for visibility from home.
+- Offline: shows the cached list without saying it is offline. No ads seen. Has a widget.
+
+**Space Launch Now 5.55.0**
+
+- First run: welcome, notification ask, full-screen paywall, then a second offer sheet over the home screen.
+- List: large next-launch card with a ticking countdown and status pill, then stats and history.
+- Launch page: countdown, window bar, player in the app, other videos with publisher, timeline, FlightClub link, update notes with source links.
+- Watching: plays in the app; no picture-in-picture seen on leaving.
+- Alerts: follow all, or pick providers and locations. 24 hours and 10 minutes are on; 1 hour, 1 minute and time changes are greyed out in a section marked Premium.
+- Schedule filters say that they do not change the home screen or notifications.
+- Offline: "API Request Error" replaces the next launch. Ads: a banner on the screens seen (empty at times), plus a large ad between the details and the video. Has two widgets.
+
+**Go4Liftoff 5.6.0**
+
+- First run: a ten-screen tour including a notification ask and a supporter offer.
+- List: next-launch card, daily briefing, upcoming cards with a favourite heart and booster flight badges. A time known to the hour reads "~12:10 PM".
+- Launch page: countdown, window opens / NET / closes, timeline with a T-minus or relative-to-now switch, videos labelled official or unofficial with language, mission, provider, vehicle, core, pad (weather is paid).
+- Watching: plays in the app; no picture-in-picture seen.
+- Alerts: 24 hours, 1 hour, 10 and 5 minutes; status and webcast-live switches; provider and location filters; space station pass alerts.
+- List filters: presets for Florida, SpaceX, crewed and heavy lift, plus custom ones.
+- Offline: empty placeholders. Ads: a banner on every screen seen, Settings included. Has a widget.
+
+**Space Coast Launches 1.0.42** (`com.visitspacecoast.app`)
+
+- Cape Canaveral and Kennedy only. Entries with status TBD show no date at all. No countdown.
+- Launch page: mission, info and past-launch tabs; the Watch button was greyed out.
+- Viewing: a Google My Maps layer of viewing spots, and a tourism web page. The compass shows only a permission notice without location.
+- Offline: shows the cached list without saying so. No ads seen. No widget.
+
+**Rock It! 1.7.1** (the developer's GitHub release)
+
+- Opens on past launches; upcoming ones are below.
+- Launch page: countdown, a "Receive notifications" box that says when they fire (1 hour, 15 and 5 minutes, plus updates) and warns that without the exact-alarm permission they can be up to an hour late, then mission, info, rocket, booster, pad map, timeline, update notes.
+- Offline: shows the cached list without saying so. No ads seen. Has a widget.
+
+**Rocket Junkie (installed build from `main`)**
+
+- First run was not repeated, because the install already had data.
+- Launch page played the stream in the app and kept a picture-in-picture window on leaving.
+- With Home set to a point in Orlando, nearly every row carried an "Unlikely visible" chip.
+- Offline: shows the cached list, says it is offline, and gives the age of the data. No widget, timeline or booster details in this build.
+
+### Corrections to the desk research above
+
+- Rocket Junkie is not the only app that shows a source: Space Launch Now and Rock It link sources on their update notes. Provenance on every item is still unique among those tried.
+- Rock It! is not on the main F-Droid store. It ships from the developer's GitHub releases or the developer's own F-Droid repo.
+- Space Coast Launches does exist for Android.
 
 ### Proposed changes
 
@@ -113,16 +171,16 @@ A separate session installed five rival apps on a real Android phone over adb (N
 
 ### Problems found in Rocket Junkie
 
-- **Follow sends no alerts** on the installed build. PR 66 adds them (#38).
+- **Follow sends no alerts** on the installed build (from the code and PR 66, which adds them for #38; not observed by waiting for one).
 - **False precision.** A Long March launch known only to the hour showed 12:10 PM and a countdown in seconds.
 - **Weak stream choice.** For Saturday's Falcon 9 the only playable Stream offered was an unofficial re-stream.
 - **Watch button contrast.** White text on the orange button is about 2.6 to 1, below the 4.5 to 1 that WCAG asks for normal text.
 
 ### Worth keeping
 
-- Rocket Junkie was the only app where picture-in-picture worked.
+- Picture-in-picture: of the three in-app players tried (Space Launch Now, Go4Liftoff, Rocket Junkie), only Rocket Junkie kept a window on leaving. All were on a stream that was not live yet.
 - It says clearly when it is offline.
 
 ### Not tested
 
-Behaviour at liftoff, widgets going stale, TalkBack, large text in the rival apps, and paid or location-based features.
+Behaviour at liftoff, widgets going stale (only that they exist was checked), TalkBack, large text in the rival apps, light theme, time taken per step, and paid or location-based features. Rival apps were not given the phone's location.
