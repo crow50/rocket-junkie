@@ -23,6 +23,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 - JDK 17, Android SDK platform 35. The Gradle wrapper pins Gradle; Android Gradle Plugin, Kotlin and Compose versions are pinned in `build.gradle.kts` and `app/build.gradle.kts`.
 - Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
+- Checks that need a real phone (notifications, alarms, looks) are run with `scripts/device/phone`: see [docs/device-testing.md](docs/device-testing.md).
 - The app reads from the deployed Worker named by `rocketjunkie.apiBaseUrl` in `gradle.properties`. Point a build somewhere else with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set it in `~/.gradle/gradle.properties`).
 
 ### Debug signing key
