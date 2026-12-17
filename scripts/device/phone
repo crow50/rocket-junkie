@@ -12,6 +12,9 @@ serial_file="${XDG_CONFIG_HOME:-$HOME/.config}/android-test-phone/serial"
 
 die() { echo "phone: $*" >&2; exit 1; }
 
+# As the launcher does, so an app that is already open comes forward instead of gaining a second screen.
+open_app() { a shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/.MainActivity"; }
+
 serial() {
   local s="${PHONE_SERIAL:-}"
   [ -n "$s" ] || { [ -r "$serial_file" ] && s="$(head -n1 "$serial_file")"; }
@@ -86,7 +89,9 @@ case "$cmd" in
     mkdir -p "$out"
     [ ! -e "$out/saved-data.tar" ] || die "$out/saved-data.tar exists: run '$0 end' first"
     a shell am force-stop "$pkg"
-    a exec-out run-as "$pkg" sh -c 'mkdir -p shared_prefs && tar -cf - shared_prefs' > "$out/saved-data.tar"
+    a exec-out run-as "$pkg" tar -cf - shared_prefs > "$out/saved-data.tar"
+    # adb does not pass on every failure, and clearing cannot be undone without this.
+    tar -tf "$out/saved-data.tar" >/dev/null 2>&1 || { rm "$out/saved-data.tar"; die "could not save the app's data; nothing cleared (has the app been opened?)"; }
     a shell dumpsys package "$pkg" | grep -q 'POST_NOTIFICATIONS: granted=true' && echo yes > "$out/had-permission" || echo no > "$out/had-permission"
     a shell pm clear "$pkg" ;;
   end)
@@ -96,10 +101,11 @@ case "$cmd" in
     a exec-in run-as "$pkg" tar -xf - < "$out/saved-data.tar"
     [ "$(cat "$out/had-permission")" = yes ] && a shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
     rm "$out/saved-data.tar" "$out/had-permission" ;;
-  start) mine; a shell am start -W -n "$pkg/.MainActivity" ;;
+  start) mine; open_app ;;
   home) mine; a shell input keyevent HOME ;;
   # Leaving and coming back is what makes the app fetch again. Never force-stop for this: it drops alarms.
-  refresh) mine; a shell input keyevent HOME; sleep 2; a shell am start -W -n "$pkg/.MainActivity" >/dev/null ;;
+  refresh) mine; a shell input keyevent HOME; sleep 2; open_app >/dev/null ;;
+  shade) mine; a shell cmd statusbar expand-notifications; sleep 1 ;;
   ui) screen ;;
   tap)
     mine

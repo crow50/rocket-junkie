@@ -66,7 +66,8 @@ class Handler(BaseHTTPRequestHandler):
         launches = load()
         data_as_of = stamp(now())
         if self.path == "/launches":
-            body = {"dataAsOf": data_as_of, "launches": launches}
+            # Only the latest try is listed; earlier ones stay readable by id.
+            body = {"dataAsOf": data_as_of, "launches": launches[:1]}
         else:
             found = [l for l in launches if self.path == f"/launches/{l['id']}"]
             if not found:
@@ -107,7 +108,18 @@ def main():
         current.update(targetTime=stamp(moved), windowStart=stamp(moved), windowEnd=stamp(moved + dt.timedelta(hours=2)))
     else:
         number = int(current["id"].rsplit("-", 1)[1])
-        launches = [launch(number + 1, later, previous=current["id"])]
+        current["nextLaunchId"] = f"device-test-{number + 1}"
+        current["scrub"] = {
+            "evidence": "Scrub inferred: the device test replaced this try",
+            "provenance": {
+                "class": "Derived",
+                "agent": {"kind": "rule", "name": "scrub-inference", "version": "1"},
+                "method": "target-time-moved",
+                "retrievedAt": stamp(now()),
+                "sourceUrl": None,
+            },
+        }
+        launches.insert(0, launch(number + 1, later, previous=current["id"]))
     save(launches)
 
 

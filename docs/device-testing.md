@@ -66,7 +66,13 @@ scripts/device/phone start
 | Status | `fake_backend.py hold`, `refresh` | "Status: On Hold (was Go for Launch)" |
 | Time | `fake_backend.py move --by 60`, `refresh` | "Target time moved to ..." |
 | Scrub | `fake_backend.py scrub --in 1440`, `refresh` | "Status: Scrubbed, inferred by us (was On Hold)" |
-| Tap | pull down the shade, tap an alert | that Launch's page opens |
+| Tap | `shade`, then `tap "<the alert's text>"` | that Launch's page opens |
+| Cold tap | swipe the app from Recents, tap an alert, go home, open the app by its icon | still one copy of the app |
+| App closed | `go --in 12`, follow, swipe the app from Recents, wait | the reminder still arrives |
 | Unfollow | follow the next try, unfollow it, `alarms` | no alarms |
 
-Then `scripts/device/phone end`, `install-ci` to put CI's build back, and `release`.
+Then `adb reverse --remove tcp:8787`, `scripts/device/phone end`, `install-ci` to put CI's build back, and
+`release`.
+
+`dumpsys alarm` shows each alarm's `window=`, the most Android may delay it. Seen on Android 14: about 2
+minutes for a reminder due in 3, 42 minutes for one due in an hour, and a full hour for one due a day later.

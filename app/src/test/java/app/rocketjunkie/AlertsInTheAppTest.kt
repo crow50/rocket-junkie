@@ -2,6 +2,7 @@ package app.rocketjunkie
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +16,7 @@ import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.launchlist.LaunchListEnvironment
 import java.time.Duration
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +55,14 @@ class AlertsInTheAppTest {
 
         composeRule.waitUntil(5_000) { requested() != null }
         assertArrayEquals(arrayOf(Manifest.permission.POST_NOTIFICATIONS), requested())
+    }
+
+    /** Without this, the app's icon after an alert opened it starts a second copy on top of the first. */
+    @Test
+    fun theAppStaysOneScreenWhicheverWayItWasOpened() {
+        val info = composeRule.activity.packageManager.getActivityInfo(composeRule.activity.componentName, 0)
+
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
     }
 
     @Test
