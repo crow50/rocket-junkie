@@ -17,6 +17,8 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
+import app.rocketjunkie.visibility.SightingStore
 
 /**
  * Builds what the screens depend on. Tests run a subclass (Robolectric's `@Config(application = ...)`)
@@ -35,6 +37,9 @@ open class RocketJunkieApp : Application() {
     private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this)) }
     val homeStore by lazy { HomeStore(this) }
 
+    /** Answers to "Did you see it?" and the thresholds they tune: on this phone only. */
+    private val sightings by lazy { SightingStore(SharedPreferencesSightingPersistence(this)) }
+
     /** The base URL is the `rocketjunkie.apiBaseUrl` build setting, so a build can point at a fixture server. */
     private val source by lazy {
         HttpLaunchSource(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
@@ -48,8 +53,8 @@ open class RocketJunkieApp : Application() {
     }
 
     /**
-     * Where a push data message goes (docs/push.md). The Firebase messaging service, which needs the
-     * owner's Firebase project (#25), will hand each message to this.
+     * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
+     * hands each message to this.
      */
     open val pushMessages: PushMessages by lazy { PushMessages(alerts) }
 
@@ -62,6 +67,7 @@ open class RocketJunkieApp : Application() {
         home = homeStore.updates,
         alerts = alerts,
         exactAlarms = exactAlarms,
+        sightings = sightings,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */
@@ -72,5 +78,6 @@ open class RocketJunkieApp : Application() {
         settings = settings::settings,
         follows = follows,
         home = homeStore.updates,
+        sightings = sightings,
     )
 }

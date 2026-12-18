@@ -100,6 +100,8 @@ fun ExplainedVisibilityChip(
     estimate: VisibilityEstimate,
     onChangeHome: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Puts the distances back to their starting values; offered while they are tuned. */
+    onResetTuning: () -> Unit = {},
 ) {
     var explaining by rememberSaveable { mutableStateOf(false) }
     Box(
@@ -118,6 +120,10 @@ fun ExplainedVisibilityChip(
             onChangeHome = {
                 explaining = false
                 onChangeHome()
+            },
+            onResetTuning = {
+                explaining = false
+                onResetTuning()
             },
             onDismiss = { explaining = false },
         )

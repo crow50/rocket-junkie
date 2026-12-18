@@ -33,7 +33,12 @@ import app.rocketjunkie.launchpage.RocketFormat
 /** What went into an estimate: the distance, the sun, the sky and the rule that settled it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun VisibilitySheet(estimate: VisibilityEstimate, onChangeHome: () -> Unit, onDismiss: () -> Unit) {
+internal fun VisibilitySheet(
+    estimate: VisibilityEstimate,
+    onChangeHome: () -> Unit,
+    onResetTuning: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     // The same units as the rest of the app.
     val format = RocketFormat(currentLocale())
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -67,6 +72,20 @@ internal fun VisibilitySheet(estimate: VisibilityEstimate, onChangeHome: () -> U
                         estimate.skyCoverPercent?.let { stringResource(R.string.visibility_sky_percent, it) }
                             ?: stringResource(R.string.visibility_sky_unknown),
                     )
+                }
+            }
+            val tuned = estimate.config.tunedPercent
+            if (tuned != 0) {
+                Text(
+                    stringResource(
+                        if (tuned > 0) R.string.visibility_tuned_wider else R.string.visibility_tuned_narrower,
+                        kotlin.math.abs(tuned),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                TextButton(onClick = onResetTuning, contentPadding = PaddingValues(vertical = 8.dp)) {
+                    Text(stringResource(R.string.visibility_reset_tuning))
                 }
             }
             Text(

@@ -20,6 +20,8 @@ import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.rememberMoment
 import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.InMemorySightingPersistence
+import app.rocketjunkie.visibility.SightingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,8 @@ class LaunchPageEnvironment(
     val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
     /** Home as the device has it, or null if the user has not set one; the same as the list's. */
     val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
+    /** The user's answers and the thresholds they tune; the same store as the list's. */
+    val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -79,6 +83,7 @@ fun LaunchPageRoute(
     }
     val followed by environment.follows.followed.collectAsState()
     val home by environment.home.collectAsState()
+    val tuned by environment.sightings.config.collectAsState()
     LaunchPageScreen(
         state = state,
         moment = rememberMoment(environment),
@@ -91,5 +96,7 @@ fun LaunchPageRoute(
         onFollow = { environment.follows.set(id, it) },
         home = home,
         onSetHome = onSetHome,
+        visibilityConfig = tuned,
+        onResetTuning = environment.sightings::reset,
     )
 }

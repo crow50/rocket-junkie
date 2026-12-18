@@ -68,3 +68,6 @@ The place the user has set as their own location, used to judge whether a Launch
 **Visibility**:
 The app's estimate (Likely, Possible, or Unlikely) that a Launch can be seen with the naked eye from Home, based on pad distance, sun position, and sky cover. An estimate, never a promise.
 _Avoid_: See, viewable
+
+**Sighting**:
+The user's answer to "Did you see it?" about a Launch they followed that has flown and was Likely or Possible to be seen: Saw it, Didn't, or Skip. Asked once per Launch, a while after its Target time. Kept only on the device, never sent to our server. Each Saw it or Didn't tunes the two distances of Visibility by a small step, within 30% of where they started; Skip changes nothing. The Visibility explanation says when the distances were tuned and by how much, and the user can reset them.
