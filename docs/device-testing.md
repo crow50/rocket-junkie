@@ -69,6 +69,7 @@ scripts/device/phone start
 | Tap | `shade`, then `tap "<the alert's text>"` | that Launch's page opens |
 | Cold tap | swipe the app from Recents, tap an alert, go home, open the app by its icon | still one copy of the app |
 | Late notice | follow a Launch with exact alarms off | "Reminders can be late" on the list; `alarms` shows `window=+1h0m0s0ms` |
+| Later | tap "Not now" | the notice goes; the bell at the top ("Allow exact reminders") opens the same screen, and goes once the permission is on |
 | Exact | tap the notice, turn on the switch, **leave the screen** (Back or Home) | `appops get app.rocketjunkie SCHEDULE_EXACT_ALARM` says `allow`; with the app closed, `alarms` shows `window=0` within a second and `adb logcat -s ExactAlarmReceiver` two lines |
 | Revoked | turn it off and leave the screen | `alarms` shows none until the app is opened; then `window=+1h` and the notice returns |
 | Exact delivery | `go --in 13`, follow, wait | the reminder is posted within a second of its time (`dumpsys notification --noredact`, `mCreationTimeMs`) |

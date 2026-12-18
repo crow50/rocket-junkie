@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -129,7 +130,7 @@ fun LaunchListRoute(
     val follows = viewModel.environment.follows
     val followed by follows.followed.collectAsState()
     val home by viewModel.environment.home.collectAsState()
-    val lateReminders = rememberLateReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
+    val exactReminders = rememberExactReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -144,17 +145,21 @@ fun LaunchListRoute(
         onFollow = follows::set,
         home = home,
         onSetHome = onSetHome,
-        lateReminders = lateReminders,
+        lateReminders = exactReminders?.notice,
+        onAllowExactReminders = exactReminders?.openSettings,
     )
 }
 
 /**
- * The notice that reminders can be late: while something is followed, permission to set exact alarms is
- * missing and "Not now" has not been chosen. The permission is read again on each return to the app, which
- * is where the user comes back from the system switch.
+ * What the list offers while exact alarms are off: [openSettings] for the bell at the top, always, and
+ * the [notice] that reminders can be late too, while something is followed and "Not now" has not been
+ * chosen. The permission is read again on each return to the app, which is where the user comes back
+ * from the system switch.
  */
+private class ExactReminders(val openSettings: () -> Unit, val notice: LateReminders?)
+
 @Composable
-private fun rememberLateReminders(setup: ExactAlarmSetup?, following: Boolean): LateReminders? {
+private fun rememberExactReminders(setup: ExactAlarmSetup?, following: Boolean): ExactReminders? {
     if (setup == null) return null
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(setup.canSetExactAlarms()) }
@@ -167,25 +172,32 @@ private fun rememberLateReminders(setup: ExactAlarmSetup?, following: Boolean): 
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    if (!following || allowed || dismissed) return null
-    return LateReminders(
-        onAllow = {
-            try {
-                context.startActivity(setup.settingsIntent())
-            } catch (e: ActivityNotFoundException) {
-                // A phone without that screen: the app's own settings page has the same switch on most.
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
-                    )
-                }
+    if (allowed) return null
+    val openSettings = {
+        try {
+            context.startActivity(setup.settingsIntent())
+        } catch (e: ActivityNotFoundException) {
+            // A phone without that screen: the app's own settings page has the same switch on most.
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                )
             }
-        },
-        onDismiss = {
-            setup.promptDismissed = true
-            dismissed = true
-        },
-    )
+        }
+        Unit
+    }
+    val notice = if (following && !dismissed) {
+        LateReminders(
+            onAllow = openSettings,
+            onDismiss = {
+                setup.promptDismissed = true
+                dismissed = true
+            },
+        )
+    } else {
+        null
+    }
+    return ExactReminders(openSettings, notice)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -210,6 +222,8 @@ fun LaunchListScreen(
     onSetHome: () -> Unit = {},
     /** The notice that reminders can be late, or null when there is none to show. */
     lateReminders: LateReminders? = null,
+    /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
+    onAllowExactReminders: (() -> Unit)? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -223,6 +237,7 @@ fun LaunchListScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f),
                 )
+                onAllowExactReminders?.let { ExactRemindersButton(it) }
                 HomeButton(onSetHome)
                 ThemeButton(theme, onTheme)
             }
@@ -251,6 +266,14 @@ internal fun Centered(content: @Composable () -> Unit) {
     // Scrollable so pull-to-refresh still works on a full-screen message.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    }
+}
+
+@Composable
+private fun ExactRemindersButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.exact_reminders_button)
+    IconButton(onClick = onClick) {
+        Icon(Icons.Outlined.Notifications, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

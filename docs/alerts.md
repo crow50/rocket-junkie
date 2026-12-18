@@ -19,9 +19,11 @@ plain `set` call used before #39 was measured on Android 14: `window=` was 2 min
 3 min, 42 min for one due in an hour, and **1 h for one due a day ahead**. Read each alarm's `window=` with
 `scripts/device/phone alarms`.
 
-The app never assumes the permission. The user gives it on the system screen the list's "Reminders can be
-late" notice opens, and "Not now" hides the notice for good. The permission is read again each time the app
-is returned to, and every refresh sets each pending reminder again.
+The app never assumes the permission. The user gives it on the system screen that the list's "Reminders can be
+late" notice opens. "Not now" hides the notice for good, but a bell at the top of the list ("Allow exact
+reminders") opens the same screen for as long as the permission is off, so it can be turned on later. The
+permission is read again each time the app is returned to, and every refresh sets each pending reminder
+again.
 
 **Giving it** (seen on the phone above): Samsung applies the change when the user leaves the Alarms and
 reminders screen, not when the switch is flipped. At that moment the system starts the app if it is not

@@ -2,7 +2,9 @@ package app.rocketjunkie.launchlist
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,7 +24,7 @@ class LateRemindersPromptTest {
 
     private val taps = mutableListOf<String>()
 
-    private fun show(notice: LateReminders?) = composeRule.setContent {
+    private fun show(notice: LateReminders?, header: (() -> Unit)? = null) = composeRule.setContent {
         val parsed = parsedFixture()
         LaunchListScreen(
             state = LaunchListState.Loaded(parsed.launches, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
@@ -32,6 +34,7 @@ class LateRemindersPromptTest {
             onRefresh = {},
             onOpen = {},
             lateReminders = notice,
+            onAllowExactReminders = header,
         )
     }
 
@@ -61,5 +64,22 @@ class LateRemindersPromptTest {
 
         composeRule.onNodeWithText("Hour precision, Go").assertIsDisplayed()
         composeRule.onAllNodesWithText("Reminders can be late").assertCountEquals(0)
+    }
+
+    /** What is left once "Not now" has hidden the notice: a way to turn exact reminders on later. */
+    @Test
+    fun theHeaderAlwaysOffersExactRemindersWhileTheyAreOff() {
+        show(notice = null, header = { taps += "allow" })
+
+        composeRule.onNodeWithContentDescription("Allow exact reminders").performClick()
+
+        assertEquals(listOf("allow"), taps)
+    }
+
+    @Test
+    fun noHeaderButtonOnceTheyAreOn() {
+        show(notice = null, header = null)
+
+        composeRule.onAllNodesWithContentDescription("Allow exact reminders").assertCountEquals(0)
     }
 }

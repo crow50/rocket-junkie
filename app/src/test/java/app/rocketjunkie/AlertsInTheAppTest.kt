@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -96,6 +97,33 @@ class AlertsInTheAppTest {
 
         val started = shadowOf(composeRule.activity).nextStartedActivity
         assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, started.action)
+    }
+
+    @Test
+    fun afterNotNowExactRemindersCanStillBeTurnedOnFromTheHeader() {
+        follow()
+        waitFor("Reminders can be late")
+        composeRule.onNodeWithText("Not now").performClick()
+        composeRule.onAllNodesWithText("Reminders can be late").assertCountEquals(0)
+
+        composeRule.onNodeWithContentDescription("Allow exact reminders").performClick()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, started.action)
+    }
+
+    @Test
+    fun theHeaderButtonIsThereBeforeAnythingIsFollowedAndGoneOncePermissionIsGiven() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithContentDescription("Allow exact reminders").assertExists()
+
+        AlertingApp.alarmSetup.allowed = true
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("Allow exact reminders").fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test
