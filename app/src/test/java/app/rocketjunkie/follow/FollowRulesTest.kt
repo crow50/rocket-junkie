@@ -25,4 +25,29 @@ class FollowRulesTest {
     fun aLikelyVisibleLaunchIsAutoFollowed() {
         assertTrue(FollowRules.isFollowed(launch(Visibility.Likely), choice = null))
     }
+
+    @Test
+    fun anUnlikelyVisibleLaunchIsNotAutoFollowed() {
+        assertFalse(FollowRules.isFollowed(launch(Visibility.Unlikely), choice = null))
+    }
+
+    @Test
+    fun aPossiblyVisibleLaunchIsAutoFollowed() {
+        assertTrue(FollowRules.isFollowed(launch(Visibility.Possible), choice = null))
+    }
+
+    @Test
+    fun unfollowingALikelyVisibleLaunchKeepsItUnfollowed() {
+        assertFalse(FollowRules.isFollowed(launch(Visibility.Likely), choice = FollowChoice.Unfollowed))
+    }
+
+    @Test
+    fun followingAnUnlikelyVisibleLaunchManuallyFollowsIt() {
+        assertTrue(FollowRules.isFollowed(launch(Visibility.Unlikely), choice = FollowChoice.Followed))
+    }
+
+    @Test
+    fun aLaunchWithNoVisibilityEstimateIsNotAutoFollowed() {
+        assertFalse(FollowRules.isFollowed(launch(null), choice = null))
+    }
 }
