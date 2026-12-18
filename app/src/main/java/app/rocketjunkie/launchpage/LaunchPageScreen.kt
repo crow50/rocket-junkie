@@ -75,6 +75,7 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
+import app.rocketjunkie.visibility.VisibilityConfig
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
@@ -109,6 +110,9 @@ fun LaunchPageScreen(
     home: GeoPoint? = null,
     /** Opens the screen where Home is set. */
     onSetHome: () -> Unit = {},
+    /** The Visibility thresholds as the user's answers have tuned them. */
+    visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
+    onResetTuning: () -> Unit = {},
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -146,7 +150,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning)
             }
         }
     }
@@ -162,6 +166,8 @@ private fun LoadedPage(
     watchStreamId: String?,
     home: GeoPoint?,
     onSetHome: () -> Unit,
+    visibilityConfig: VisibilityConfig,
+    onResetTuning: () -> Unit,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -169,7 +175,7 @@ private fun LoadedPage(
     val detail = state.detail
     val launch = detail.launch
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibility = remember(launch, home) { launchVisibility(launch, home) }
+    val visibility = remember(launch, home, visibilityConfig) { launchVisibility(launch, home, visibilityConfig) }
     val whys = whys(state)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
@@ -214,7 +220,7 @@ private fun LoadedPage(
             // Which Launch this is, before anything about it.
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
-            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome) }
+            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning) }
             ScrubBanners(
                 state = state,
                 display = display,

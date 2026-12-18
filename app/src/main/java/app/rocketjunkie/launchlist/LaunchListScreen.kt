@@ -81,6 +81,8 @@ import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.theme.ThemeChoice
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
+import app.rocketjunkie.visibility.VisibilityConfig
+import app.rocketjunkie.visibility.launchToAskAbout
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
@@ -131,6 +133,16 @@ fun LaunchListRoute(
     val followed by follows.followed.collectAsState()
     val home by viewModel.environment.home.collectAsState()
     val exactReminders = rememberExactReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
+    val sightings = viewModel.environment.sightings
+    val answers by sightings.sightings.collectAsState()
+    val tuned by sightings.config.collectAsState()
+    val loaded = state as? LaunchListState.Loaded
+    // Looked at again each minute, which is as fine as the delay it waits for.
+    val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, moment.wall.epochSecond / 60) {
+        loaded?.let {
+            launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, tuned)
+        }?.let { launch -> SightingQuestion(launch) { sightings.answer(launch.id, it) } }
+    }
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -146,6 +158,9 @@ fun LaunchListRoute(
         home = home,
         onSetHome = onSetHome,
         lateReminders = exactReminders?.notice,
+        sightingQuestion = question,
+        visibilityConfig = tuned,
+        onResetTuning = sightings::reset,
         onAllowExactReminders = exactReminders?.openSettings,
     )
 }
@@ -224,6 +239,12 @@ fun LaunchListScreen(
     lateReminders: LateReminders? = null,
     /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
     onAllowExactReminders: (() -> Unit)? = null,
+    /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
+    sightingQuestion: SightingQuestion? = null,
+    /** The Visibility thresholds as the user's answers have tuned them. */
+    visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
+    /** Puts the tuned distances back to their starting values. */
+    onResetTuning: () -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -254,7 +275,10 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders)
+                    is LaunchListState.Loaded -> LoadedList(
+                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders,
+                        sightingQuestion, visibilityConfig, onResetTuning,
+                    )
                 }
             }
         }
@@ -325,6 +349,9 @@ private fun LoadedList(
     home: GeoPoint?,
     onSetHome: () -> Unit,
     lateReminders: LateReminders?,
+    sightingQuestion: SightingQuestion?,
+    visibilityConfig: VisibilityConfig,
+    onResetTuning: () -> Unit,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
@@ -336,7 +363,9 @@ private fun LoadedList(
         LaunchTiming.rows(shown, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
-    val visibilities = remember(rows, home) { rows.associate { it.launch.id to launchVisibility(it.launch, home) } }
+    val visibilities = remember(rows, home, visibilityConfig) {
+        rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig) }
+    }
     fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
         LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
@@ -345,6 +374,7 @@ private fun LoadedList(
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        sightingQuestion?.let { item(key = "sighting") { SightingQuestionCard(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.
         if (LaunchVisibility.NeedsHome in visibilities.values) {
@@ -376,11 +406,11 @@ private fun LoadedList(
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
                 item(key = spotlight.launch.id) {
-                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome)
+                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome, onResetTuning)
                 }
             }
             items(members.filter { it != spotlight }, key = { it.launch.id }) {
-                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome)
+                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome, onResetTuning)
             }
         }
     }
@@ -396,6 +426,7 @@ private fun SpotlightCard(
     onFollow: (String, Boolean) -> Unit,
     estimate: VisibilityEstimate?,
     onChangeHome: () -> Unit,
+    onResetTuning: () -> Unit,
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
@@ -421,7 +452,7 @@ private fun SpotlightCard(
                 } else {
                     TimingText(timing, display)
                 }
-                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome) }
+                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning) }
                 val url = launch.watchUrl
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -509,6 +540,7 @@ private fun LaunchRowView(
     onFollow: (String, Boolean) -> Unit,
     estimate: VisibilityEstimate?,
     onChangeHome: () -> Unit,
+    onResetTuning: () -> Unit,
 ) {
     val launch = row.launch
     Surface(
@@ -532,7 +564,7 @@ private fun LaunchRowView(
                     if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RowTimingText(row.timing, display)
                     RowStatus(launch)
-                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome) }
+                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning) }
                 }
             }
             // Beside the row's own tap target, not in it, so following does not open the Launch.

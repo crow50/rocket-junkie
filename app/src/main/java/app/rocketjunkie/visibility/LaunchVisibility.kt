@@ -18,12 +18,12 @@ val LaunchVisibility?.estimate: VisibilityEstimate?
  * The Visibility of [launch] from [home], or null when it has none: no Pad position, a Date TBD or
  * Time TBD Launch, or a try that is already over. Sky cover is not known yet (#16), so none is given.
  */
-fun launchVisibility(launch: ApiLaunch, home: GeoPoint?): LaunchVisibility? {
+fun launchVisibility(launch: ApiLaunch, home: GeoPoint?, config: VisibilityConfig = VisibilityConfig.Default): LaunchVisibility? {
     val pad = launch.padPosition ?: return null
     val targetTime = launch.targetTime ?: return null
     if (launch.dateTbd || launch.timeTbd || launch.state.isOutcome || launch.overdue) return null
     if (!isKnownToTheHour(launch.targetTimePrecision)) return null
     if (home == null) return LaunchVisibility.NeedsHome
-    return estimateVisibility(home, pad, targetTime, launch.targetTimePrecision, skyCoverPercent = null)
+    return estimateVisibility(home, pad, targetTime, launch.targetTimePrecision, skyCoverPercent = null, config = config)
         ?.let(LaunchVisibility::Estimated)
 }
