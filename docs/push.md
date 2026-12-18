@@ -88,17 +88,39 @@ The service account's JSON key is the Worker secret `FCM_SERVICE_ACCOUNT`, never
 token is kept in memory and never logged. No push token, user or device is stored or logged: the backend
 knows topics, not phones.
 
-## What only the owner can do
+## The phone's half (built)
 
-1. **Create the Firebase project** (FCM only; no Analytics), under
-   [#25](https://github.com/crow50/rocket-junkie/issues/25).
-2. **Make the service account key**: Project settings, Service accounts, Generate new private key. Then
-   `cd backend && npx wrangler secret put FCM_SERVICE_ACCOUNT < key.json`, and delete the file.
-3. **Register the Android app** `app.rocketjunkie` in the project and download `google-services.json` to
-   `app/` (it holds project identifiers, not secrets).
-4. **Tell the agent** it is there. Then the phone half is small:
-   add `firebase-messaging` and the Google services Gradle plugin; a `FirebaseMessagingService` whose
-   `onMessageReceived` calls `RocketJunkieApp.pushMessages.onMessage(remoteMessage.data)`; and
-   `FirebaseMessaging.getInstance().subscribeToTopic("all")` at start. The parsing, the alerts and the
-   topic names are built and tested already.
-5. **Confirm on a real phone** that a message arrives in the foreground and the background.
+`PushService` receives a data message and hands it to `RocketJunkieApp.pushMessages`; `PushSubscription`
+joins the topic `all` (with `-Procketjunkie.pushTopicPrefix=...` as the build's prefix, matching the backend's
+`PUSH_TOPIC_PREFIX`) each time the app starts. The Firebase libraries are in, but the Google services Gradle
+plugin is applied **only when `app/google-services.json` exists**. Without it the app builds and runs, the
+subscription says it is unavailable, and push is simply off, so nothing breaks before the file arrives.
+
+**What Google sees.** Firebase gives each install an installation id and a registration token, which Google
+holds so FCM can reach the phone. They are never sent to our server, which knows topics and not phones (the
+service ignores a new token). Analytics is not added and its collection is switched off in the manifest.
+This belongs in the privacy policy and the Play data-safety form ("Device or other IDs", collected by
+Firebase for message delivery) under [#26](https://github.com/crow50/rocket-junkie/issues/26).
+
+## What the owner does
+
+Done: the Firebase project, its service account, and the `FCM_SERVICE_ACCOUNT` secret.
+
+1. **Register the Android app** `app.rocketjunkie` in the Firebase project (Project settings, Your apps) and
+   download `google-services.json` into `app/`. **Commit it**: it holds project identifiers and a client API
+   key, not secrets, and CI needs it to build an APK that receives push. In the Google Cloud console, restrict
+   that API key to Android apps with the package `app.rocketjunkie` and the SHA-1 of `app/debug.keystore`
+   (`keytool -list -v -keystore app/debug.keystore -storepass android`), so a copy of the key is of no use.
+2. **Confirm on a real phone** (below).
+
+## Testing delivery on a phone
+
+With the file in place and a build installed (`scripts/device/phone install-ci`), follow a Launch and then:
+
+- **Foreground and background, as the backend sends it:** wait for a real change, or send the fixture with
+  an access token for the service account (`gcloud auth print-access-token`), changing `launchId` to a Launch
+  the phone follows:
+  `jq '{message}' backend/test/fixtures/push/launch-update.json | curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" https://fcm.googleapis.com/v1/projects/<project>/messages:send -d @-`
+- Expect a status or Target time alert from the app; `adb logcat -s FirebaseMessaging` shows delivery. Send the
+  same message again and expect none (a repeat is not a change).
+- Repeat with the app swiped from Recents. Delivery to a force-stopped app does not happen: that is Android's rule.

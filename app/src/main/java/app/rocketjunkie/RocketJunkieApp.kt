@@ -15,12 +15,20 @@ import app.rocketjunkie.launchlist.LaunchListSettingsStore
 import app.rocketjunkie.launchlist.SharedPreferencesLaunchCache
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
+import app.rocketjunkie.push.FirebaseTopicSubscriber
+import app.rocketjunkie.push.PushSubscription
 
 /**
  * Builds what the screens depend on. Tests run a subclass (Robolectric's `@Config(application = ...)`)
  * that swaps the network and the clocks for fixtures, so no global state needs swapping back.
  */
 open class RocketJunkieApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Joins the push topic when the app has a Firebase project; does nothing, harmlessly, without one.
+        PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX).start()
+    }
+
     private val settings by lazy { LaunchListSettingsStore(this) }
 
     /** What the user follows, and Home, both kept only on this device. */
@@ -43,7 +51,7 @@ open class RocketJunkieApp : Application() {
      * Where a push data message goes (docs/push.md). The Firebase messaging service, which needs the
      * owner's Firebase project (#25), will hand each message to this.
      */
-    val pushMessages by lazy { PushMessages(alerts) }
+    open val pushMessages: PushMessages by lazy { PushMessages(alerts) }
 
     /** The Launch list's network, cache, settings and clocks. */
     open fun launchListEnvironment() = LaunchListEnvironment(
