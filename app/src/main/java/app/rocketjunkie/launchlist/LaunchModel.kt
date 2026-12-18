@@ -84,6 +84,8 @@ data class ApiLaunch(
      * Launch's status plays no part in it.
      */
     val liveStreamId: String? = null,
+    /** The id of the scrubbed try this one follows, if any. */
+    val previousLaunchId: String? = null,
 )
 
 /** `GET /launches`: the Launches plus how fresh they are. */

@@ -191,7 +191,7 @@ class MainActivityTest {
 }
 
 /** The app with the network swapped for the fixtures: the backend is unreachable in these tests. */
-class FixtureApp : RocketJunkieApp() {
+open class FixtureApp : RocketJunkieApp() {
     private val listCache = MemoryCache()
 
     override fun launchListEnvironment() = LaunchListEnvironment(

@@ -2,10 +2,8 @@ package app.rocketjunkie.alerts
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,15 +17,12 @@ import org.robolectric.RobolectricTestRunner
 class LaunchAlertsAcrossRestartsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val scheduler = FakeAlertScheduler()
-    private val clock = Clock.fixed(Instant.parse("2027-03-01T00:00:00Z"), ZoneOffset.UTC)
 
     private fun freshProcess() = LaunchAlerts(
         FakeFollows("l-42"),
         scheduler,
         SharedPreferencesLaunchMemory(context),
-        clock,
-        listOf(Duration.ofHours(1)),
-    )
+    ) { listOf(Duration.ofHours(1)) }
 
     private fun update(status: String) =
         LaunchUpdate("l-42", "Falcon 9 | Starlink 12-3", status, Instant.parse("2027-03-05T12:00:00Z"), "Second")
@@ -42,5 +37,15 @@ class LaunchAlertsAcrossRestartsTest {
             listOf(StatusChanged("l-42", "Falcon 9 | Starlink 12-3", from = "To Be Confirmed", to = "Go for Launch")),
             scheduler.posted,
         )
+    }
+
+    @Test
+    fun aLaunchUnfollowedSinceTheLastProcessHasItsRemindersCancelled() {
+        freshProcess().sync(listOf(update("Go for Launch")))
+        LaunchAlerts(FakeFollows(), scheduler, SharedPreferencesLaunchMemory(context)) { listOf(Duration.ofHours(1)) }
+            .sync(listOf(update("Go for Launch")))
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("l-42"))
+        assertEquals(emptySet<String>(), SharedPreferencesLaunchMemory(context).rememberedIds())
     }
 }

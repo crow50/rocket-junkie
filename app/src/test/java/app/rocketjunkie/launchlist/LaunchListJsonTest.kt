@@ -116,4 +116,11 @@ class LaunchListJsonTest {
     fun aBodyThatIsNotALaunchListIsRejected() {
         LaunchListJson.parse("<html>Bad gateway</html>", NOW)
     }
+
+    @Test
+    fun aNextTryNamesTheScrubbedOneItFollows() {
+        val body = """{"launches":[{"id":"2","name":"Next try","previousLaunchId":"1"}]}"""
+
+        assertEquals("1", LaunchListJson.parse(body, NOW).launches.single().previousLaunchId)
+    }
 }

@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import app.rocketjunkie.MainActivity
 import app.rocketjunkie.R
+import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -24,29 +25,42 @@ import java.util.Locale
 class NotificationAlertScheduler(
     private val context: Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val clock: Clock = Clock.systemUTC(),
 ) : AlertScheduler {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
-    /** Which reminder leads (in seconds) have an alarm set, per Launch, so stale ones can be cancelled. */
+    /** Per Launch, "lead@time" (seconds, epoch millis) of each alarm set, so stale ones can be cancelled. */
     private val pending = context.getSharedPreferences("reminder_alarms", Context.MODE_PRIVATE)
 
     override fun replaceReminders(launchId: String, reminders: Set<Reminder>) {
-        val wanted = reminders.map { it.lead.seconds.toString() }.toSet()
-        for (stale in pending.getStringSet(launchId, emptySet()).orEmpty() - wanted) {
-            alarms.cancel(reminderAlarm(launchId, "", stale.toLong()))
-        }
+        val alreadySet = pending.getStringSet(launchId, emptySet()).orEmpty()
+            .associate { it.substringBefore('@').toLong() to it.substringAfter('@').toLong() }
+        val now = clock.instant()
+        val wanted = mutableMapOf<Long, Long>()
         for (reminder in reminders) {
-            val alarm = reminderAlarm(reminder.launchId, reminder.launchName, reminder.lead.seconds)
-            alarms.set(AlarmManager.RTC_WAKEUP, reminder.at.toEpochMilli(), alarm)
+            val lead = reminder.lead.seconds
+            val at = reminder.at.toEpochMilli()
+            if (reminder.at.isAfter(now)) {
+                alarms.set(AlarmManager.RTC_WAKEUP, at, reminderAlarm(reminder.launchId, reminder.launchName, lead))
+                wanted[lead] = at
+            } else if (alreadySet[lead] == at) {
+                // Alarms are not exact: this one may still be on its way.
+                wanted[lead] = at
+            }
         }
-        pending.edit().apply { if (wanted.isEmpty()) remove(launchId) else putStringSet(launchId, wanted) }.apply()
+        for (lead in alreadySet.keys - wanted.keys) alarms.cancel(reminderAlarm(launchId, "", lead))
+        val saved = wanted.map { (lead, at) -> "$lead@$at" }.toSet()
+        pending.edit().apply { if (saved.isEmpty()) remove(launchId) else putStringSet(launchId, saved) }.apply()
     }
 
     override fun post(alert: ChangeAlert) {
         when (alert) {
-            is StatusChanged ->
-                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: ${alert.to} (was ${alert.from})")
+            is StatusChanged -> {
+                // A scrub is Derived, and says so.
+                val to = if (alert.to == SCRUBBED) "$SCRUBBED, inferred by us" else alert.to
+                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: $to (was ${alert.from})")
+            }
             is TargetTimeChanged ->
                 show(
                     alert.launchId,
@@ -102,6 +116,8 @@ class NotificationAlertScheduler(
         0,
         Intent(context, MainActivity::class.java)
             .setAction("app.rocketjunkie.OPEN_LAUNCH/$launchId")
+            // Back to the app that is already open, rather than a second copy on top of it.
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(MainActivity.EXTRA_LAUNCH_ID, launchId),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

@@ -1,6 +1,8 @@
 package app.rocketjunkie.launchlist
 
 import android.os.SystemClock
+import app.rocketjunkie.alerts.LaunchAlerts
+import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.follow.visibilitiesAtHome
@@ -39,6 +41,8 @@ class LaunchListEnvironment(
     val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
     /** Home as the device has it, or null if the user has not set one. */
     val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
+    /** Reminders and change alerts for followed Launches, or null for a screen that raises none. */
+    val alerts: LaunchAlerts? = null,
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -71,6 +75,21 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
                 if (state is LaunchListState.Loaded) {
                     withContext(Dispatchers.IO) {
                         environment.follows.autoFollow(visibilitiesAtHome(state.launches, home))
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        // Each list, and each follow or unfollow, may change what the phone should announce. A list
+        // from before the backend's first poll says nothing about which Launches exist.
+        val alerts = environment.alerts
+        if (alerts != null) {
+            viewModelScope.launch {
+                combine(controller.state, environment.follows.followed, ::Pair).collect { (state, _) ->
+                    if (state is LaunchListState.Loaded && state.freshness.dataAsOf != null) {
+                        withContext(Dispatchers.IO) { alerts.sync(state.launches.map(LaunchUpdate::of)) }
                     }
                 }
             }

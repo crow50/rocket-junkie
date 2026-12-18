@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Drives the Android test phone over wireless adb. See docs/device-testing.md.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+pkg=app.rocketjunkie
+port=8787
+out="$repo/app/build/device"
+# Shared by every project that uses the phone: taken with mkdir, holder named in owner.
+lock="${PHONE_LOCK:-$HOME/claude-workspace/.phone-lock}"
+serial_file="${XDG_CONFIG_HOME:-$HOME/.config}/android-test-phone/serial"
+
+die() { echo "phone: $*" >&2; exit 1; }
+
+# As the launcher does, so an app that is already open comes forward instead of gaining a second screen.
+open_app() { a shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/.MainActivity"; }
+
+serial() {
+  local s="${PHONE_SERIAL:-}"
+  [ -n "$s" ] || { [ -r "$serial_file" ] && s="$(head -n1 "$serial_file")"; }
+  [ -n "$s" ] || die "no phone address. Ask the owner for 'IP address & Port' on the phone's Wireless debugging screen, then: $0 connect <ip:port>"
+  echo "$s"
+}
+
+a() { adb -s "$(serial)" "$@"; }
+
+holder() { [ -r "$lock/owner" ] && cat "$lock/owner" || true; }
+
+# Anything that changes the phone needs the lock, held under the caller's own name.
+mine() {
+  [ -n "${PHONE_OWNER:-}" ] || die "set PHONE_OWNER to your session's name"
+  [ "$(holder | head -n1)" = "$PHONE_OWNER" ] || die "you do not hold the phone. $0 claim \"<purpose>\" (held by: $(holder | tr '\n' ' '))"
+}
+
+# Text and content descriptions on screen, with the centre of each: "x y<TAB>label".
+screen() {
+  a shell uiautomator dump /sdcard/ui.xml >/dev/null
+  a exec-out cat /sdcard/ui.xml | python3 -I -c '
+import re, sys, xml.etree.ElementTree as ET
+for node in ET.fromstring(sys.stdin.buffer.read()).iter("node"):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    for label in dict.fromkeys((node.get("text"), node.get("content-desc"))):
+        if label:
+            print((x1 + x2) // 2, (y1 + y2) // 2, sep=" ", end="\t")
+            print(label.replace("\n", " "))
+'
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  status)
+    if [ -d "$lock" ]; then echo "held:"; holder; else echo "free"; fi
+    adb devices -l ;;
+  claim)
+    [ -n "${PHONE_OWNER:-}" ] || die "set PHONE_OWNER to your session's name"
+    mkdir -p "$(dirname "$lock")"
+    mkdir "$lock" 2>/dev/null || die "already held by: $(holder | tr '\n' ' ')"
+    printf '%s\n%s\nsince %s\n' "$PHONE_OWNER" "${1:-unstated purpose}" "$(date -Is)" > "$lock/owner" ;;
+  release) mine; rm -rf "$lock" ;;
+  connect)
+    if [ -n "${1:-}" ]; then
+      mkdir -p "$(dirname "$serial_file")"
+      echo "$1" > "$serial_file"
+    fi
+    adb connect "$(serial)"
+    [ "$(a get-state 2>/dev/null)" = device ] || die "not connected. The port changes after a reboot or toggle: ask the owner for the current 'IP address & Port'" ;;
+  install-ci)
+    mine
+    sha="$(git -C "$repo" rev-parse "${1:-HEAD}")"
+    id="$(cd "$repo" && gh run list --workflow Android --commit "$sha" --status success -L 1 --json databaseId --jq '.[0].databaseId // empty')"
+    [ -n "$id" ] || die "no successful Android run for $sha (push it, then wait for CI)"
+    dir="$(mktemp -d)"
+    (cd "$repo" && gh run download "$id" -n rocket-junkie-debug-apk -D "$dir")
+    a install -r "$dir/app-debug.apk"
+    a reverse --remove "tcp:$port" 2>/dev/null || true
+    echo "installed CI run $id of $sha" ;;
+  install-fake)
+    mine
+    gradle="$repo/gradlew"
+    # On the arm64 Pi the wrapper needs the local toolchain's environment.
+    [ -x "$HOME/Android/gw" ] && gradle="$HOME/Android/gw"
+    (cd "$repo" && "$gradle" assembleDebug "-Procketjunkie.apiBaseUrl=http://127.0.0.1:$port")
+    a install -r "$repo/app/build/outputs/apk/debug/app-debug.apk"
+    a reverse "tcp:$port" "tcp:$port" ;;
+  begin)
+    # Saves the app's data, then clears it, so every run starts as a fresh install does.
+    mine
+    mkdir -p "$out"
+    [ ! -e "$out/saved-data.tar" ] || die "$out/saved-data.tar exists: run '$0 end' first"
+    a shell am force-stop "$pkg"
+    a exec-out run-as "$pkg" tar -cf - shared_prefs > "$out/saved-data.tar"
+    # adb does not pass on every failure, and clearing cannot be undone without this.
+    tar -tf "$out/saved-data.tar" >/dev/null 2>&1 || { rm "$out/saved-data.tar"; die "could not save the app's data; nothing cleared (has the app been opened?)"; }
+    a shell dumpsys package "$pkg" | grep -q 'POST_NOTIFICATIONS: granted=true' && echo yes > "$out/had-permission" || echo no > "$out/had-permission"
+    a shell pm clear "$pkg" ;;
+  end)
+    mine
+    [ -e "$out/saved-data.tar" ] || die "nothing saved"
+    a shell pm clear "$pkg"
+    a exec-in run-as "$pkg" tar -xf - < "$out/saved-data.tar"
+    [ "$(cat "$out/had-permission")" = yes ] && a shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+    rm "$out/saved-data.tar" "$out/had-permission" ;;
+  start) mine; open_app ;;
+  home) mine; a shell input keyevent HOME ;;
+  # Leaving and coming back is what makes the app fetch again. Never force-stop for this: it drops alarms.
+  refresh) mine; a shell input keyevent HOME; sleep 2; open_app >/dev/null ;;
+  shade) mine; a shell cmd statusbar expand-notifications; sleep 1 ;;
+  ui) screen ;;
+  tap)
+    mine
+    at="$(screen | awk -F'\t' -v want="${1:?label}" '$2 == want { print $1; exit }')"
+    [ -n "$at" ] || die "no '$1' on screen"
+    # shellcheck disable=SC2086
+    a shell input tap $at ;;
+  shot)
+    mkdir -p "$out"
+    a exec-out screencap -p > "$out/${1:?name}.png"
+    echo "$out/$1.png" ;;
+  alarms) a shell dumpsys alarm | grep -A3 "Alarm{.*$pkg" || echo "no alarms" ;;
+  notifications)
+    a shell dumpsys notification --noredact | grep -A60 "NotificationRecord.*pkg=$pkg" \
+      | grep -E 'NotificationRecord|channel=|android\.(title|text)=' || echo "no notifications" ;;
+  log) a logcat -d -b crash | tail -n 40 ;;
+  adb) mine; a "$@" ;;
+  *) sed -n '2p' "$0"; grep -oE '^  [a-z-]+\)' "$0" | tr -d ' )' ;;
+esac

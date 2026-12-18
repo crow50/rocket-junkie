@@ -17,7 +17,7 @@ class FakeAlertScheduler : AlertScheduler {
 }
 
 class FakeFollows(vararg followed: String) : Follows {
-    private val ids = followed.toSet()
+    val ids = followed.toMutableSet()
     override fun isFollowed(launchId: String) = launchId in ids
 }
 
@@ -26,5 +26,9 @@ class InMemoryLaunchMemory : LaunchMemory {
     override fun lastKnown(launchId: String) = known[launchId]
     override fun remember(update: LaunchUpdate) {
         known[update.launchId] = update
+    }
+    override fun rememberedIds(): Set<String> = known.keys.toSet()
+    override fun forget(launchId: String) {
+        known.remove(launchId)
     }
 }

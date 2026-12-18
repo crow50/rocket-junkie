@@ -1,5 +1,8 @@
 package app.rocketjunkie
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -24,12 +28,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import app.rocketjunkie.alerts.NotificationPermissionPrompt
 import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.theme.RocketJunkieTheme
 import app.rocketjunkie.theme.ThemeStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -44,6 +53,37 @@ class MainActivity : ComponentActivity() {
         LaunchListViewModel.Factory((application as RocketJunkieApp).launchListEnvironment())
     }
 
+    /** The Launch a tapped alert asks for, until its page has been opened. */
+    private var alertedId by mutableStateOf<String?>(null)
+
+    /** Nothing to do with the answer: reminders are set either way, and show once allowed. */
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeAlert(intent)
+    }
+
+    private fun takeAlert(intent: Intent) {
+        // Reopening from Recents replays the intent; the alert was answered the first time.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        alertedId = intent.getStringExtra(EXTRA_LAUNCH_ID)?.takeIf { it.isNotBlank() } ?: return
+    }
+
+    /** Asks to show notifications once there is something to notify about: a followed Launch. */
+    @SuppressLint("InlinedApi") // only claimed from Android 13, where the permission exists
+    private fun askForNotificationsWhenFollowing() {
+        if (viewModel.environment.alerts == null) return
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.environment.follows.followed.first { it.isNotEmpty() }
+                if (NotificationPermissionPrompt(this@MainActivity).claim()) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Visible means refreshing: on coming to the foreground, then on the refresh interval.
@@ -56,6 +96,9 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+        // Once only: a recreated screen restores its pages, including any an alert opened.
+        if (savedInstanceState == null) takeAlert(intent)
+        askForNotificationsWhenFollowing()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         // Read before the first frame, so the app never flashes the wrong theme.
         val themes = ThemeStore(this)
@@ -102,6 +145,12 @@ class MainActivity : ComponentActivity() {
                         var settingHome by rememberSaveable { mutableStateOf(false) }
                         fun setHome() {
                             settingHome = true
+                        }
+                        LaunchedEffect(alertedId) {
+                            val alerted = alertedId ?: return@LaunchedEffect
+                            settingHome = false
+                            open(alerted)
+                            alertedId = null
                         }
                         val id = openPages.lastOrNull()
                         if (settingHome) {

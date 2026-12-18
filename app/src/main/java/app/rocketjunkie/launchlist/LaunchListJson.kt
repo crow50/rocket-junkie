@@ -60,6 +60,7 @@ object LaunchListJson {
             overdue = overdue,
             watchUrl = watchUrl(o),
             liveStreamId = liveStreamId(o),
+            previousLaunchId = text(o, "previousLaunchId"),
         )
     }
 

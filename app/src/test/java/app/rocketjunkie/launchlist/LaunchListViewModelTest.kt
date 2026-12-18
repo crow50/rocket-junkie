@@ -1,6 +1,9 @@
 package app.rocketjunkie.launchlist
 
 import android.os.Looper
+import app.rocketjunkie.alerts.FakeAlertScheduler
+import app.rocketjunkie.alerts.InMemoryLaunchMemory
+import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.visibility.GeoPoint
@@ -124,9 +127,33 @@ class LaunchListViewModelTest {
         assertTrue(follows.isFollowed("1"))
     }
 
-    private fun LaunchListEnvironment.withFollows(follows: FollowStore, home: StateFlow<GeoPoint?>) = LaunchListEnvironment(
-        source, cache, settings, wallClock, elapsedRealtime, follows, home,
-    )
+    @Test
+    fun aFollowedLaunchOfTheListGetsRemindersAndUnfollowingCancelsThem() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val scheduler = FakeAlertScheduler()
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory()) { listOf(Duration.ofMinutes(10)) }
+        // One refresh only, so it is the tap on the star that brings the change.
+        val vm = LaunchListViewModel(
+            environment.withInterval(Duration.ofMinutes(5)).withFollows(follows, MutableStateFlow(null), alerts),
+        )
+        vm.onVisible()
+        pump(600)
+
+        follows.follow("1")
+        pump(600)
+        assertEquals(listOf(Duration.ofMinutes(10)), scheduler.pendingReminders("1").map { it.lead })
+
+        follows.unfollow("1")
+        pump(600)
+        vm.onHidden()
+        assertTrue(scheduler.pendingReminders("1").isEmpty())
+    }
+
+    private fun LaunchListEnvironment.withFollows(
+        follows: FollowStore,
+        home: StateFlow<GeoPoint?>,
+        alerts: LaunchAlerts? = null,
+    ) = LaunchListEnvironment(source, cache, settings, wallClock, elapsedRealtime, follows, home, alerts)
 
     private fun LaunchListEnvironment.withInterval(interval: Duration) = LaunchListEnvironment(
         source, cache, { LaunchListSettings(refreshEvery = interval) }, wallClock, elapsedRealtime,
