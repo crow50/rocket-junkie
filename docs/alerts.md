@@ -11,21 +11,26 @@ refresh of the list and whenever a Launch is followed or unfollowed.
 
 | Permission to set exact alarms | Alarm | When it arrives |
 |---|---|---|
-| Given (Alarms and reminders, `SCHEDULE_EXACT_ALARM`) | `setExactAndAllowWhileIdle` | At its time, within Android's limit on alarms that go off in Doze (about one per 9 minutes per app, from Android's documentation), so two reminders due together can arrive minutes apart. Not yet measured on the phone. |
-| Not given | `setAndAllowWhileIdle` | Android chooses, within a window. Not yet measured for this call. |
+| Given (Alarms and reminders, `SCHEDULE_EXACT_ALARM`) | `setExactAndAllowWhileIdle` | **26 ms after its time** (`window=0`, `exactAllowReason=permission`). Android also limits alarms that go off in Doze (about one per 9 minutes per app, from its documentation), so two reminders due together can arrive minutes apart; not measured. |
+| Not given | `setAndAllowWhileIdle` | Android chooses, within a window: **`window=+1h`** for reminders 14 to 15 hours ahead. Delivery not measured; it is expected to be about as late as the plain `set` call used before #39 (2 min 8 s late for a reminder due in 3 min). |
 
-The plain `set` call used before #39 was measured: up to 2 min late for a reminder due in 3 min, 42 min
-for one due in an hour, and **1 h for one due a day ahead**. The fallback is expected to be no better.
-Read each alarm's `window=` with `scripts/device/phone alarms`.
+Measured on a Samsung SM-S928U1 running Android 17 (security patch 2026-11-05), screen on, charging. The
+plain `set` call used before #39 was measured on Android 14: `window=` was 2 min for a reminder due in
+3 min, 42 min for one due in an hour, and **1 h for one due a day ahead**. Read each alarm's `window=` with
+`scripts/device/phone alarms`.
 
-The app never assumes the permission. The user gives it on the system screen the list's "Reminders can be late"
-notice opens, and "Not now" hides the notice for good. The permission is read again each time the app is
-returned to. Each refresh sets every pending reminder again, and the system tells the app when the
-permission is given, which sets them again from the saved list at once, so reminders set before it
-became exact.
+The app never assumes the permission. The user gives it on the system screen the list's "Reminders can be
+late" notice opens, and "Not now" hides the notice for good. The permission is read again each time the app
+is returned to, and every refresh sets each pending reminder again.
 
-Taking the permission away is not announced to the app. Android removes its exact alarms, so reminders
-are lost until the app is next opened, which sets inexact ones. A user who turns it off should know.
+**Giving it** (seen on the phone above): Samsung applies the change when the user leaves the Alarms and
+reminders screen, not when the switch is flipped. At that moment the system starts the app if it is not
+running and tells it; `ExactAlarmPermissionReceiver` sets the reminders again from the saved list, and the
+alarms were exact within a second, with the app closed. Going back into the app does the same.
+
+**Taking it away** removes the app's exact alarms at that moment, and the app is not told. Reminders are lost
+until the app is next opened, which sets inexact ones and shows the notice again. A user who turns it off
+should know.
 
 The permission is a special one that Google Play expects an app to justify in its listing (#26, #27).
 
