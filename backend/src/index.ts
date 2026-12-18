@@ -3,6 +3,7 @@ import { launchById, upcomingLaunches } from "./api/launches";
 import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
 import { parseSettings, parseStreamRanking } from "./ll2/settings";
+import { pushPublisher } from "./push/settings";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
 // with method, matched route, status and (on failure) the error's class only. Never the IP,
@@ -102,6 +103,9 @@ export default {
     // Throws (and so logs) if settings are invalid, for example a missing CONTACT_URL or an lldev
     // base URL; nothing is polled until they are fixed.
     const settings = parseSettings(env as unknown as Record<string, unknown>);
-    ctx.waitUntil(runTick({ db: env.DB, settings, fetch: (input, init) => fetch(input, init), now: () => Date.now() }));
+    const send: typeof fetch = (input, init) => fetch(input, init);
+    // Push (issue #17) is off without the FCM_SERVICE_ACCOUNT secret, and a bad one never stops polling.
+    const publish = pushPublisher(env as unknown as Record<string, unknown>, send, () => Date.now());
+    ctx.waitUntil(runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish }));
   },
 } satisfies ExportedHandler<Cloudflare.Env>;

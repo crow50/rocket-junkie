@@ -4,6 +4,7 @@ import android.app.Application
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.NotificationAlertScheduler
+import app.rocketjunkie.alerts.PushMessages
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
@@ -37,6 +38,12 @@ open class RocketJunkieApp : Application() {
             settings.settings().reminderPoints
         }
     }
+
+    /**
+     * Where a push data message goes (docs/push.md). The Firebase messaging service, which needs the
+     * owner's Firebase project (#25), will hand each message to this.
+     */
+    val pushMessages by lazy { PushMessages(alerts) }
 
     /** The Launch list's network, cache, settings and clocks. */
     open fun launchListEnvironment() = LaunchListEnvironment(

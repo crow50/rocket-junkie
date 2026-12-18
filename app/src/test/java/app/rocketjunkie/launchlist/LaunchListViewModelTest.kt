@@ -127,6 +127,26 @@ class LaunchListViewModelTest {
         assertTrue(follows.isFollowed("1"))
     }
 
+    /** What was heard by push since may be newer than the saved list, which must not undo it. */
+    @Test
+    fun aListOnlyReadFromTheSavedCopyChangesNoAlerts() {
+        val follows = FollowStore(InMemoryFollowPersistence()).also { it.follow("1") }
+        val scheduler = FakeAlertScheduler()
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory()) { listOf(Duration.ofMinutes(10)) }
+        val cache = MemoryCache(CachedLaunches(fixture("launches-synthetic.json"), "\"v1\"", parsedFixture().let { DataFreshness(it.dataAsOf, it.serverTime, 0, NOW) }))
+        val offline = LaunchListEnvironment(
+            FakeSource(FetchResult.Unavailable(offline = true)), cache, { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
+            MutableClock(NOW), MutableElapsed(), follows, MutableStateFlow(null), alerts,
+        )
+        val vm = LaunchListViewModel(offline)
+        vm.onVisible()
+        pump(800)
+        vm.onHidden()
+
+        assertTrue(scheduler.pendingReminders("1").isEmpty())
+        assertTrue(scheduler.posted.isEmpty())
+    }
+
     @Test
     fun aFollowedLaunchOfTheListGetsRemindersAndUnfollowingCancelsThem() {
         val follows = FollowStore(InMemoryFollowPersistence())

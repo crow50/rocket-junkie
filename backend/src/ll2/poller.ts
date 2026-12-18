@@ -10,6 +10,8 @@ import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
 import { nextDueAt } from "./wake";
+import { mergeChanges, type Publish } from "../push/publisher";
+import type { PushChange } from "../push/message";
 import {
   acquireTickLease,
   countPendingLookups,
@@ -43,6 +45,8 @@ export interface PollerDeps {
   /** Injected clock, in milliseconds. */
   now: () => number;
   normalizers?: Normalizer[];
+  /** Sends the changes a tick found (issue #17). Without one, nothing is sent. */
+  publish?: Publish;
   log?: (event: string, data: Record<string, unknown>) => void;
 }
 
@@ -60,6 +64,8 @@ export interface TickReport {
   streamLookupsDone: number;
   absentFlagged: number;
   counts: PollCounts;
+  /** Changes found worth a push, and what became of them (#17). */
+  push: { detected: number; sent: number; failed: number };
   /** The D1 queries and rows the tick used (issue #59). */
   d1: D1Usage;
   /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
@@ -76,6 +82,8 @@ interface Run {
   budget: CallBudget;
   normalizers: Normalizer[];
   counts: PollCounts;
+  /** Changes found worth a push, in the order found. */
+  changes: PushChange[];
 }
 
 /** Hand each launch object in a response to every normalizer. Returns the LL2 ids seen. */
@@ -96,6 +104,7 @@ async function ingest(
     retrievedAt: iso(receivedAt),
     requestUrl,
     counts: run.counts,
+    changes: run.changes,
   };
   const valid: Ll2Launch[] = [];
   for (const item of items) {
@@ -246,6 +255,7 @@ function idleReport(skipped: string): TickReport {
     streamLookupsDone: 0,
     absentFlagged: 0,
     counts: emptyCounts(),
+    push: { detected: 0, sent: 0, failed: 0 },
     d1: noD1,
     nextDueStored: false,
   };
@@ -308,6 +318,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     budget,
     normalizers: deps.normalizers ?? DEFAULT_NORMALIZERS,
     counts: emptyCounts(),
+    changes: [],
   };
   const report: TickReport = {
     plan,
@@ -318,6 +329,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     streamLookupsDone: 0,
     absentFlagged: 0,
     counts: run.counts,
+    push: { detected: 0, sent: 0, failed: 0 },
     d1: noD1,
     nextDueStored: false,
   };
@@ -353,6 +365,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       throw e;
     }
   }
+  report.push = await publishChanges(run, log);
   // Only a saving: without it the next tick plans in full, as every tick once did. So it is left out
   // when the tick has used so many queries that it would take it past the Free plan's 50 per
   // invocation (the lease still has to be released), and its failure never fails a tick whose work is
@@ -366,6 +379,23 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     }
   }
   return report;
+}
+
+/**
+ * Tell the phones about what the tick changed, now that its writes are done. Never throws: a message
+ * that cannot be sent is counted, and the stored data is what it is.
+ */
+async function publishChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<TickReport["push"]> {
+  const changes = mergeChanges(run.changes);
+  const result = { detected: changes.length, sent: 0, failed: 0 };
+  if (changes.length === 0 || !run.deps.publish) return result;
+  try {
+    const { sent, failed } = await run.deps.publish(changes);
+    return { detected: changes.length, sent, failed };
+  } catch (e) {
+    log("push-failed", { error: e instanceof Error ? e.name : "unknown", changes: changes.length });
+    return { detected: changes.length, sent: 0, failed: changes.length };
+  }
 }
 
 /** Work out, from the state this tick leaves, when the next tick that can do anything is due. */

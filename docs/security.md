@@ -50,8 +50,12 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [ ] **Set the API key on the live account** with `npx wrangler secret put LL2_API_KEY`.
   Ticketed in [#24](https://github.com/crow50/rocket-junkie/issues/24) and
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
-- [ ] **FCM service credentials** go in as a Worker secret. Ticketed in
-  [#17](https://github.com/crow50/rocket-junkie/issues/17).
+- [x] **FCM service credentials are a Worker secret** (`FCM_SERVICE_ACCOUNT`), read only by the push
+  client, never logged, and sent only to `oauth2.googleapis.com` (a service account naming another token
+  endpoint is refused). Without it push is off. Enforced by tests (`test/fcm.test.ts`,
+  `test/push-settings.test.ts`); see [push.md](push.md).
+- [ ] **Set the FCM secret on the live account** (`npx wrangler secret put FCM_SERVICE_ACCOUNT < key.json`)
+  once the Firebase project exists ([#25](https://github.com/crow50/rocket-junkie/issues/25)).
 
 ### Personal data
 

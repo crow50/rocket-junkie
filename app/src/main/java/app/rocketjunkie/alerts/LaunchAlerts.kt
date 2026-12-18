@@ -33,12 +33,15 @@ data class LaunchUpdate(
         )
 
         /**
-         * Reads an FCM data message about a Launch. PROVISIONAL: the keys are a proposal until the
-         * backend's publisher (#17) settles the format. Returns null for a message that is not a
-         * readable Launch update, which is then ignored.
+         * Reads an FCM data message about a Launch, in the format the backend publishes (docs/push.md;
+         * backend/test/fixtures/push/launch-update.json, which a test here reads too). Every value is a
+         * string, and "" means not known. Returns null for a message that is not a readable Launch
+         * update, which is then ignored.
          */
         fun fromDataMessage(data: Map<String, String>): LaunchUpdate? {
-            val targetTime = data["targetTime"]?.let {
+            // Absent in older messages; a type we do not know is something else, so it is left alone.
+            if (data["type"]?.let { it != "launch-update" } == true) return null
+            val targetTime = data["targetTime"]?.takeIf { it.isNotEmpty() }?.let {
                 try {
                     Instant.parse(it)
                 } catch (e: DateTimeParseException) {
@@ -50,11 +53,18 @@ data class LaunchUpdate(
                 name = data["name"] ?: return null,
                 status = data["status"] ?: return null,
                 targetTime = targetTime,
-                targetTimePrecision = data["targetTimePrecision"],
+                targetTimePrecision = data["targetTimePrecision"]?.takeIf { it.isNotEmpty() },
                 overdue = data["overdue"] == "true",
                 previousLaunchId = data["previousLaunchId"],
             )
         }
+    }
+}
+
+/** What the phone does with a push data message: the Firebase service hands each one to [onMessage]. */
+class PushMessages(private val alerts: LaunchAlerts) {
+    fun onMessage(data: Map<String, String>) {
+        LaunchUpdate.fromDataMessage(data)?.let(alerts::onUpdate)
     }
 }
 
@@ -161,11 +171,29 @@ class LaunchAlerts(
         if (previous != null && previous.targetTime != target) {
             scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target))
         }
-        // Neither will lift off as planned, though only a scrub says the try was called off.
-        if (update.status == SCRUBBED || update.overdue) {
+        scheduleReminders(update)
+    }
+
+    /**
+     * Sets the reminders of every followed Launch again from what was last heard of it, from the list or
+     * from push, announcing nothing. For when alarms may have been lost or should change kind (the user
+     * allowing exact alarms), and the saved list may be older than a push.
+     */
+    @Synchronized
+    fun rescheduleFromMemory() {
+        for (id in memory.rememberedIds()) {
+            if (follows.isFollowed(id)) memory.lastKnown(id)?.let(::scheduleReminders)
+        }
+    }
+
+    private fun scheduleReminders(update: LaunchUpdate) {
+        // Nothing to remind of without a precise time, or for a try that will not lift off as planned
+        // (only a scrub says it was called off).
+        if (!update.hasPreciseTime() || update.status == SCRUBBED || update.overdue) {
             scheduler.replaceReminders(update.launchId, emptySet())
             return
         }
+        val target = update.targetTime!!
         scheduler.replaceReminders(
             update.launchId,
             reminderPoints().map { Reminder(update.launchId, update.name, it, target - it) }.toSet(),

@@ -33,6 +33,11 @@ sealed interface LaunchListState {
         val offline: Boolean = false,
         /** The last refresh failed, whatever the reason: the saved list stays and we say so. */
         val refreshFailed: Boolean = false,
+        /**
+         * The server has answered, with this list or that it is unchanged, since the app started. A list
+         * read only from the saved copy may be older than what push has told the phone since.
+         */
+        val confirmed: Boolean = false,
     ) : LaunchListState
 }
 
@@ -114,7 +119,7 @@ class LaunchListController(
                 val launches = if (previous == parsed.launches) previous else parsed.launches
                 etag = result.etag
                 withContext(Dispatchers.IO) { cache.save(CachedLaunches(result.body, result.etag, freshness)) }
-                _state.value = LaunchListState.Loaded(launches, freshness)
+                _state.value = LaunchListState.Loaded(launches, freshness, confirmed = true)
             }
             is FetchResult.NotModified -> {
                 if (current !is LaunchListState.Loaded) return failed(current, offline = false)
@@ -126,7 +131,7 @@ class LaunchListController(
                 )
                 // Only the body's own `dataAsOf` and the ETag identify the data we hold.
                 withContext(Dispatchers.IO) { cache.load()?.let { cache.save(it.copy(freshness = freshness)) } }
-                _state.value = current.copy(freshness = freshness, offline = false, refreshFailed = false)
+                _state.value = current.copy(freshness = freshness, offline = false, refreshFailed = false, confirmed = true)
             }
             // The list has no "not found": a 404 here means something is wrong with the server.
             FetchResult.NotFound -> failed(current, offline = false)

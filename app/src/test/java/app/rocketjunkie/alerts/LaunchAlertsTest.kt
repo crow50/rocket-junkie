@@ -231,4 +231,31 @@ class LaunchAlertsTest {
         assertEquals(1, scheduler.posted.size)
         assertEquals(3, scheduler.pendingReminders("falcon-1").size)
     }
+
+    @Test
+    fun rescheduleFromMemorySetsTheRemindersOfFollowedLaunchesFromWhatWasLastHeardWithoutAnnouncingAnything() {
+        alerts.onUpdate(update())
+        alerts.onUpdate(update(targetTime = "2027-03-06T15:30:00Z", status = "On Hold"))
+        val announced = scheduler.posted.size
+        scheduler.replaceReminders("falcon-1", emptySet()) // alarms lost, as when the permission is taken away
+
+        alerts.rescheduleFromMemory()
+
+        assertEquals(
+            setOf(Instant.parse("2027-03-06T15:20:00Z")),
+            scheduler.pendingReminders("falcon-1").filter { it.lead == Duration.ofMinutes(10) }.map { it.at }.toSet(),
+        )
+        assertEquals(announced, scheduler.posted.size)
+    }
+
+    @Test
+    fun rescheduleFromMemoryLeavesAnUnfollowedLaunchAlone() {
+        alerts.onUpdate(update())
+        follows.ids -= "falcon-1"
+        scheduler.replaceReminders("falcon-1", emptySet())
+
+        alerts.rescheduleFromMemory()
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
 }
