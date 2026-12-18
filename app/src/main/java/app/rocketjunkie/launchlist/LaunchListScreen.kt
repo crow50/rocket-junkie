@@ -40,11 +40,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import app.rocketjunkie.alerts.ExactAlarmSetup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,6 +125,7 @@ fun LaunchListRoute(
     val follows = viewModel.environment.follows
     val followed by follows.followed.collectAsState()
     val home by viewModel.environment.home.collectAsState()
+    val lateReminders = rememberLateReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -133,6 +140,36 @@ fun LaunchListRoute(
         onFollow = follows::set,
         home = home,
         onSetHome = onSetHome,
+        lateReminders = lateReminders,
+    )
+}
+
+/**
+ * The notice that reminders can be late: while something is followed, leave to set exact alarms is
+ * missing and "Not now" has not been chosen. Leave is read again on each return to the app, which
+ * is where the user comes back from the system switch.
+ */
+@Composable
+private fun rememberLateReminders(setup: ExactAlarmSetup?, following: Boolean): LateReminders? {
+    if (setup == null) return null
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(setup.canSetExactAlarms()) }
+    var dismissed by remember { mutableStateOf(setup.promptDismissed) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, setup) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = setup.canSetExactAlarms()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    if (!following || allowed || dismissed) return null
+    return LateReminders(
+        onAllow = { context.startActivity(setup.settingsIntent()) },
+        onDismiss = {
+            setup.promptDismissed = true
+            dismissed = true
+        },
     )
 }
 
@@ -156,6 +193,8 @@ fun LaunchListScreen(
     home: GeoPoint? = null,
     /** Opens the screen where Home is set. */
     onSetHome: () -> Unit = {},
+    /** The notice that reminders can be late, or null when there is none to show. */
+    lateReminders: LateReminders? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -185,7 +224,7 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome)
+                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders)
                 }
             }
         }
@@ -247,6 +286,7 @@ private fun LoadedList(
     onFollow: (String, Boolean) -> Unit,
     home: GeoPoint?,
     onSetHome: () -> Unit,
+    lateReminders: LateReminders?,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
@@ -267,6 +307,7 @@ private fun LoadedList(
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.
         if (LaunchVisibility.NeedsHome in visibilities.values) {
             item(key = "set-home") { SetHomePrompt(onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }

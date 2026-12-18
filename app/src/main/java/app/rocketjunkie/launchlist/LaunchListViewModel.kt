@@ -1,6 +1,7 @@
 package app.rocketjunkie.launchlist
 
 import android.os.SystemClock
+import app.rocketjunkie.alerts.ExactAlarmSetup
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
@@ -43,6 +44,8 @@ class LaunchListEnvironment(
     val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
     /** Reminders and change alerts for followed Launches, or null for a screen that raises none. */
     val alerts: LaunchAlerts? = null,
+    /** Leave to set exact alarms, which the list asks for once something is followed; null if it raises no alerts. */
+    val exactAlarms: ExactAlarmSetup? = null,
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }

@@ -19,13 +19,13 @@ import java.util.Locale
 
 /**
  * Shows alerts as Android notifications, one channel per alert type. Reminders are alarms that go
- * off at their time and are shown by [ReminderReceiver]. Quiet hours and surviving reboot and Doze
- * are #39.
+ * off at their time and are shown by [ReminderReceiver]. Quiet hours and surviving a reboot are #39.
  */
 class NotificationAlertScheduler(
     private val context: Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val clock: Clock = Clock.systemUTC(),
+    private val exactAlarms: ExactAlarmSetup = AndroidExactAlarmSetup(context),
 ) : AlertScheduler {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -37,12 +37,13 @@ class NotificationAlertScheduler(
         val alreadySet = pending.getStringSet(launchId, emptySet()).orEmpty()
             .associate { it.substringBefore('@').toLong() to it.substringAfter('@').toLong() }
         val now = clock.instant()
+        val exact = exactAlarms.canSetExactAlarms()
         val wanted = mutableMapOf<Long, Long>()
         for (reminder in reminders) {
             val lead = reminder.lead.seconds
             val at = reminder.at.toEpochMilli()
             if (reminder.at.isAfter(now)) {
-                alarms.set(AlarmManager.RTC_WAKEUP, at, reminderAlarm(reminder.launchId, reminder.launchName, lead))
+                setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead), exact)
                 wanted[lead] = at
             } else if (alreadySet[lead] == at) {
                 // Alarms are not exact: this one may still be on its way.
@@ -52,6 +53,23 @@ class NotificationAlertScheduler(
         for (lead in alreadySet.keys - wanted.keys) alarms.cancel(reminderAlarm(launchId, "", lead))
         val saved = wanted.map { (lead, at) -> "$lead@$at" }.toSet()
         pending.edit().apply { if (saved.isEmpty()) remove(launchId) else putStringSet(launchId, saved) }.apply()
+    }
+
+    /**
+     * Exact when the user has allowed it. Otherwise the reminder still goes off, in Doze too, but the
+     * system may hold it back by up to an hour. Setting it again replaces it, so a reminder set before
+     * leave was given becomes exact at the next sync.
+     */
+    private fun setAlarm(at: Long, alarm: PendingIntent, exact: Boolean) {
+        if (exact) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
+                return
+            } catch (e: SecurityException) {
+                // Leave was taken back since it was checked.
+            }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
     }
 
     override fun post(alert: ChangeAlert) {

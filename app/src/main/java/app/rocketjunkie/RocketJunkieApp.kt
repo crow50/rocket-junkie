@@ -1,6 +1,7 @@
 package app.rocketjunkie
 
 import android.app.Application
+import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.NotificationAlertScheduler
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
@@ -30,6 +31,7 @@ open class RocketJunkieApp : Application() {
         HttpLaunchSource(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
     }
 
+    private val exactAlarms by lazy { AndroidExactAlarmSetup(this) }
     private val alerts by lazy {
         LaunchAlerts(follows, NotificationAlertScheduler(this), SharedPreferencesLaunchMemory(this)) {
             settings.settings().reminderPoints
@@ -44,6 +46,7 @@ open class RocketJunkieApp : Application() {
         follows = follows,
         home = homeStore.updates,
         alerts = alerts,
+        exactAlarms = exactAlarms,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */

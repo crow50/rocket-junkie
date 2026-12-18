@@ -3,6 +3,7 @@ package app.rocketjunkie.alerts
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.os.Looper
+import android.provider.Settings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.MainActivity
@@ -11,10 +12,13 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlarmManager
 
 /**
  * Seam: what [NotificationAlertScheduler] puts on the phone. Observed through Robolectric's
@@ -145,5 +149,51 @@ class NotificationAlertSchedulerTest {
         scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofHours(1), "2027-02-28T23:30:00Z")))
 
         assertEquals(emptyList<String>(), alarmTimes())
+    }
+
+    private fun theAlarm() = shadowOf(alarms).scheduledAlarms.single()
+
+    @Test
+    fun withLeaveToSetExactAlarmsAReminderIsExactAndGoesOffInDoze() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z")))
+
+        assertEquals(ShadowAlarmManager.WINDOW_EXACT, theAlarm().windowLengthMs)
+        assertTrue(theAlarm().isAllowWhileIdle)
+    }
+
+    @Test
+    fun withoutLeaveAReminderIsStillSetAndStillGoesOffInDozeThoughNotExactly() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z")))
+
+        assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, theAlarm().windowLengthMs)
+        assertTrue(theAlarm().isAllowWhileIdle)
+    }
+
+    @Test
+    fun aReminderSetBeforeLeaveWasGivenBecomesExactAtTheNextSync() {
+        val reminders = setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z"))
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        scheduler.replaceReminders("l-42", reminders)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        scheduler.replaceReminders("l-42", reminders)
+
+        assertEquals(ShadowAlarmManager.WINDOW_EXACT, theAlarm().windowLengthMs)
+    }
+
+    @Test
+    fun theSettingsScreenAsksForLeaveForThisApp() {
+        val intent = AndroidExactAlarmSetup(context).settingsIntent()
+
+        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, intent.action)
+        assertEquals("package:app.rocketjunkie", intent.dataString)
+    }
+
+    @Test
+    fun theNoticeIsRememberedAsDismissedAcrossRestarts() {
+        assertFalse(AndroidExactAlarmSetup(context).promptDismissed)
+        AndroidExactAlarmSetup(context).promptDismissed = true
+        assertTrue(AndroidExactAlarmSetup(context).promptDismissed)
     }
 }

@@ -32,3 +32,11 @@ class InMemoryLaunchMemory : LaunchMemory {
         known.remove(launchId)
     }
 }
+
+/** Leave to set exact alarms that a test gives or takes away. */
+class FakeExactAlarmSetup(var allowed: Boolean = false) : ExactAlarmSetup {
+    override var promptDismissed = false
+    override fun canSetExactAlarms() = allowed
+    override fun settingsIntent(): android.content.Intent =
+        android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+}
