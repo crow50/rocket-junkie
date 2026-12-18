@@ -35,6 +35,16 @@ class LaunchListSettingsTest {
     }
 
     @Test
+    fun theListAsksDidYouSeeItHalfAnHourAfterLiftoffUnlessChanged() {
+        val store = LaunchListSettingsStore(context)
+        assertEquals(Duration.ofMinutes(30), store.settings().askAfter)
+
+        store.save(LaunchListSettings(askAfter = Duration.ofHours(2)))
+
+        assertEquals(Duration.ofHours(2), LaunchListSettingsStore(context).settings().askAfter)
+    }
+
+    @Test
     fun theStripShowsNoNextUpLaunchesUnlessChanged() {
         assertEquals(0, LaunchListSettingsStore(context).settings().stripNextUp)
         LaunchListSettingsStore(context).save(LaunchListSettings(stripNextUp = 5))

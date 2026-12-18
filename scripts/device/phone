@@ -101,6 +101,8 @@ case "$cmd" in
     a exec-in run-as "$pkg" tar -xf - < "$out/saved-data.tar"
     [ "$(cat "$out/had-permission")" = yes ] && a shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
     rm "$out/saved-data.tar" "$out/had-permission" ;;
+  # Wakes the screen and swipes past a plain lock screen (the phone relocks after 30 s; its settings are left alone).
+  wake) mine; a shell 'input keyevent WAKEUP; sleep 1; input swipe 540 1900 540 500 300' ;;
   start) mine; open_app ;;
   home) mine; a shell input keyevent HOME ;;
   # Leaving and coming back is what makes the app fetch again. Never force-stop for this: it drops alarms.

@@ -1,8 +1,8 @@
 package app.rocketjunkie.visibility
 
 /**
- * Every threshold the Visibility estimate uses, in one place. These are starting guesses, to be
- * tuned from "Did you see it?" feedback (issue #20).
+ * Every threshold the Visibility estimate uses, in one place. These are starting guesses; the two
+ * distances are tuned on the phone from the user's "Did you see it?" answers (see [VisibilityTuning]).
  */
 data class VisibilityConfig(
     /** Likely needs the Pad at most this far from Home. */
@@ -15,6 +15,8 @@ data class VisibilityConfig(
     val dayAboveSunElevationDegrees: Double = -0.833,
     /** Below this elevation it is night; between this and day it is twilight (astronomical). */
     val nightBelowSunElevationDegrees: Double = -18.0,
+    /** How far the two distances have been moved from their starting values by the user's answers, in percent. */
+    val tunedPercent: Int = 0,
 ) {
     companion object {
         val Default = VisibilityConfig()

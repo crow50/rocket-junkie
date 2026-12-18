@@ -28,6 +28,8 @@ project without this script can use it too. Never remove another session's lock:
 
 ## Rules
 
+- The phone locks itself after 30 seconds: run `scripts/device/phone wake` before a step that needs the screen.
+  Do not change its screen timeout or any other setting; if a step needs one, note the old value first and put it back.
 - Keep to the app under test. Add no accounts to the phone.
 - Location stays off unless the owner agrees; do not accept Google's location accuracy for them.
 - Do not force-stop the app while testing alarms: Android drops them.
@@ -73,6 +75,7 @@ scripts/device/phone start
 | Exact | tap the notice, turn on the switch, **leave the screen** (Back or Home) | `appops get app.rocketjunkie SCHEDULE_EXACT_ALARM` says `allow`; with the app closed, `alarms` shows `window=0` within a second and `adb logcat -s ExactAlarmReceiver` two lines |
 | Revoked | turn it off and leave the screen | `alarms` shows none until the app is opened; then `window=+1h` and the notice returns |
 | Exact delivery | `go --in 13`, follow, wait | the reminder is posted within a second of its time (`dumpsys notification --noredact`, `mCreationTimeMs`) |
+| Did you see it | with Home set near the pad (28.56, -80.58), `fake_backend.py flown`, follow "Device Test 1" | "Did you see Device Test 1?" with Saw it, Didn't, Skip; Saw it removes it, and the chip on "Device Test 2" explains "Distances tuned from what you saw: 5% wider." with a reset |
 | App closed | `go --in 12`, follow, swipe the app from Recents, wait | the reminder still arrives |
 | Unfollow | follow the next try, unfollow it, `alarms` | no alarms |
 

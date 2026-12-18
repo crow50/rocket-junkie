@@ -33,6 +33,14 @@
     <string name="visibility_rule_farther_daylight">More than %1$s away, in daylight.</string>
     <string name="visibility_rule_too_far">More than %1$s away.</string>
     <string name="visibility_change_home">Change location</string>
+    <string name="visibility_tuned_wider">Distances tuned from what you saw: %1$d%% wider.</string>
+    <string name="visibility_tuned_narrower">Distances tuned from what you saw: %1$d%% narrower.</string>
+    <string name="visibility_reset_tuning">Reset the distances to their starting values</string>
+    <!-- "Did you see it?" (issue #20): asked in the list about a followed Launch that has flown. -->
+    <string name="sighting_question">Did you see %1$s?</string>
+    <string name="sighting_saw">Saw it</string>
+    <string name="sighting_did_not">Didn\'t</string>
+    <string name="sighting_skip">Skip</string>
     <!-- The location button at the top of the list reads as this to a screen reader. -->
     <string name="home_button">Your location</string>
 
