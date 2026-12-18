@@ -91,9 +91,11 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         if (alerts != null) {
             viewModelScope.launch {
                 combine(controller.state, environment.follows.followed, ::Pair).collect { (state, _) ->
-                    // Only a list the server has answered with: the saved copy may be older than a push.
-                    if (state is LaunchListState.Loaded && state.confirmed && state.freshness.dataAsOf != null) {
-                        withContext(Dispatchers.IO) { alerts.sync(state.launches.map(LaunchUpdate::of)) }
+                    if (state is LaunchListState.Loaded && state.freshness.dataAsOf != null) {
+                        // The saved copy may be older than a push, so it is not authoritative until the server answers.
+                        withContext(Dispatchers.IO) {
+                            alerts.sync(state.launches.map(LaunchUpdate::of), state.freshness.fetchedWall, state.confirmed)
+                        }
                     }
                 }
             }

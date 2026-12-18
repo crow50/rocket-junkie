@@ -15,7 +15,7 @@ A message is sent when a poll finds that a Launch we already hold has changed:
 | `target-time` | the Target time or its precision changed |
 | `status` | the status, as Launch Library 2 gives it, changed |
 | `scrub` | the try was inferred Scrubbed ([#6](https://github.com/crow50/rocket-junkie/issues/6)); the message says `Scrubbed` |
-| `stream-live` | the webcast went on (`webcast_live` turned true) |
+| `stream-live` | a Stream went live (Launch Library 2's `webcast_live` turned true) |
 
 Nothing is sent for a Launch seen for the first time (including the next try that a scrub creates), for a
 replay of data we already hold, or for a change between two states that get no alerts (Date TBD or Time
@@ -61,10 +61,23 @@ Android test `PushMessageContractTest` reads it, so neither side can change with
 
 ## Best effort
 
-A message that cannot be sent is counted (`push.failed` in the tick's log line) and not retried, and never
-fails a tick or changes what is stored. A phone that missed one catches up when it next reads the list
+A message that cannot be sent is counted (`push.failed` in the tick's log line, and `push-send-failed` with
+FCM's HTTP status) and not retried, and never fails a tick or changes what is stored. A tick sends at most
+20 messages (each is a subrequest, which polling needs too); a burst past that, such as the first poll after
+a long gap, sends the first 20 and counts the rest as failed (`push-capped`). A tick that fails part-way
+still publishes what it had already stored, because the next poll would find those Launches unchanged. A phone that missed one catches up when it next reads the list
 (`LaunchAlerts.sync` announces what changed since it last looked). An outbox table would make delivery
 at-least-once; it costs D1 rows we are short of (ADR-0007), so it waits for a reason.
+
+## On the phone
+
+`PushMessages.onMessage` reads a message and hands it to `LaunchAlerts.onPush`, which records that a push
+told of this Launch just now. A list the app read **before** that is older than what the phone knows, so
+`LaunchAlerts.sync` leaves that Launch as the push made it. The list saved from the last run is not
+authoritative until the server answers: it fills in Launches the phone has never heard of and cancels
+nothing for being missing, so a follow made offline still gets its reminders and a push is never undone.
+A `stream-live` message changes no status or time, so it raises no alert yet; that is
+[#19](https://github.com/crow50/rocket-junkie/issues/19).
 
 ## Secrets and logs
 

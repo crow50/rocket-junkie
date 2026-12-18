@@ -2,6 +2,7 @@ package app.rocketjunkie.alerts
 
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.LaunchState
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -64,7 +65,7 @@ data class LaunchUpdate(
 /** What the phone does with a push data message: the Firebase service hands each one to [onMessage]. */
 class PushMessages(private val alerts: LaunchAlerts) {
     fun onMessage(data: Map<String, String>) {
-        LaunchUpdate.fromDataMessage(data)?.let(alerts::onUpdate)
+        LaunchUpdate.fromDataMessage(data)?.let(alerts::onPush)
     }
 }
 
@@ -124,27 +125,45 @@ class LaunchAlerts(
     private val follows: Follows,
     private val scheduler: AlertScheduler,
     private val memory: LaunchMemory,
+    private val clock: Clock = Clock.systemUTC(),
     private val reminderPoints: () -> List<Duration>,
 ) {
+    /** When a push last told of each Launch, in this run. A list read before that is older than what is known. */
+    private val pushedAt = HashMap<String, Instant>()
+
     /**
-     * Brings alerts up to date with [listed], the whole list the app has just read, and with what is
-     * followed now. A remembered Launch that is no longer followed, or no longer listed, loses its
-     * reminders; one still followed is remembered, so its new Target time is news if it returns.
-     * One replaced by its next try was scrubbed, which is announced. Its Follow does not carry over.
+     * Brings alerts up to date with [listed], a list the app has read, and with what is followed now. A
+     * remembered Launch that is no longer followed loses its reminders. One replaced by its next try was
+     * scrubbed, which is announced; its Follow does not carry over.
+     *
+     * [asOf] is when the list was read: a Launch a push told of after that is newer than the list and is
+     * left as the push made it. When the list is not [authoritative] (only the saved copy, which may be
+     * older than a push) it fills in only Launches never heard of, and cancels nothing for being missing.
      */
     @Synchronized
-    fun sync(listed: List<LaunchUpdate>) {
-        listed.forEach(::onUpdate)
+    fun sync(listed: List<LaunchUpdate>, asOf: Instant = Instant.MAX, authoritative: Boolean = true) {
+        for (update in listed) {
+            if (pushedAt[update.launchId]?.isAfter(asOf) == true) continue
+            if (!authoritative && memory.lastKnown(update.launchId) != null) continue
+            onUpdate(update)
+        }
         val listedIds = listed.mapTo(HashSet()) { it.launchId }
         val replacedIds = listed.mapNotNullTo(HashSet()) { it.previousLaunchId }
         for (id in memory.rememberedIds()) {
             val followed = follows.isFollowed(id)
-            if (followed && id in listedIds) continue
+            if (followed && (id in listedIds || !authoritative)) continue
             scheduler.replaceReminders(id, emptySet())
             val replaced = id in replacedIds
             if (followed && replaced) announceScrub(id)
             if (!followed || replaced) memory.forget(id)
         }
+    }
+
+    /** What a push data message says about a Launch: as [onUpdate], and newer than any list read before now. */
+    @Synchronized
+    fun onPush(update: LaunchUpdate) {
+        pushedAt[update.launchId] = clock.instant()
+        onUpdate(update)
     }
 
     private fun announceScrub(launchId: String) {

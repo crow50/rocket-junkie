@@ -85,10 +85,6 @@ export class FcmClient {
     this.#account = parseServiceAccount(deps.serviceAccount);
   }
 
-  get projectId(): string {
-    return this.#account.projectId;
-  }
-
   async #accessToken(forceNew: boolean): Promise<string | null> {
     const now = this.#deps.now();
     if (!forceNew && this.#token && now < this.#token.expiresAt - TOKEN_MARGIN_MS) return this.#token.value;

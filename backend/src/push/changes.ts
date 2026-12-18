@@ -16,9 +16,10 @@ export interface PushView {
 
 /**
  * `target-time`: the time or its precision changed. `status`: the status, as given, changed. `scrub`: the
- * try was inferred Scrubbed (#6). `stream-live`: the webcast went on.
+ * try was inferred Scrubbed (#6). `stream-live`: the Stream went live (LL2's `webcast_live` turned on).
  */
-export type ChangeKind = "target-time" | "status" | "scrub" | "stream-live";
+export const CHANGE_KINDS = ["target-time", "status", "scrub", "stream-live"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** The changes from [before] to [after], in a fixed order. Nothing for an unchanged Launch. */
 export function detectChanges(before: PushView, after: PushView): ChangeKind[] {

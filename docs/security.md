@@ -115,6 +115,11 @@ planned and did, how many records it counted and its `d1` usage. They come from 
 client, so they hold no client data. On a failure they include the error's message, which
 comes from LL2 or D1, not from a request.
 
+Push (#17, [push.md](push.md)) adds four lines, none with a key, token, topic or device: `push-disabled`
+(why push is off: a fixed sentence about the secret or prefix, never its value), `push-failed` (the error's
+class and a count), `push-send-failed` (the HTTP status of a message FCM refused) and `push-capped` (how many
+messages a tick dropped). The tick's `ll2-poll` line also carries `push: { detected, sent, failed }`, as numbers.
+
 It never logs the client IP, user agent or other headers, the query string, the raw path,
 a request body, or anything else that could locate or identify a person or device.
 

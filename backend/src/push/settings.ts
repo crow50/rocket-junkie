@@ -2,6 +2,7 @@
 // and the PUSH_TOPIC_PREFIX var. Without the secret there is no push and nothing to configure.
 
 import { FcmClient, PushConfigError } from "./fcm";
+import { isTopicSafe } from "./message";
 import { fcmPublisher, type Publish } from "./publisher";
 
 type Env = Record<string, unknown>;
@@ -22,7 +23,7 @@ export function pushPublisher(
   try {
     const prefix = typeof env.PUSH_TOPIC_PREFIX === "string" ? env.PUSH_TOPIC_PREFIX.trim() : "";
     // A topic name allows letters, digits and - _ . ~ %
-    if (!/^[a-zA-Z0-9\-_.~%]*$/.test(prefix)) throw new PushConfigError("PUSH_TOPIC_PREFIX has characters a topic name cannot");
+    if (!isTopicSafe(prefix)) throw new PushConfigError("PUSH_TOPIC_PREFIX has characters a topic name cannot");
     return fcmPublisher(new FcmClient({ serviceAccount: secret, fetch: fetchFn, now }), prefix);
   } catch (e) {
     if (!(e instanceof PushConfigError)) throw e;

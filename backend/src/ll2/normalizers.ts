@@ -21,7 +21,7 @@ import {
   type Launch,
   type LaunchPatch,
 } from "../domain";
-import { detectChanges, isPushWorthy, type PushView } from "../push/changes";
+import { detectChanges, isPushWorthy, type ChangeKind, type PushView } from "../push/changes";
 import type { PushChange } from "../push/message";
 import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
@@ -187,7 +187,7 @@ function afterUpdate(current: Launch, fields: LaunchPatch): PushView {
 }
 
 /** Record a change for the phones, unless it is between two states that get no alerts. */
-function noteChange(ctx: NormalizeContext, current: Launch, l: Ll2Launch, after: PushView, kinds: ReturnType<typeof detectChanges>) {
+function noteChange(ctx: NormalizeContext, current: Launch, l: Ll2Launch, after: PushView, kinds: ChangeKind[]) {
   if (kinds.length === 0 || !isPushWorthy(current, after)) return;
   ctx.changes.push({
     launch: {

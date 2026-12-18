@@ -31,6 +31,17 @@ class PushMessagesTest {
     }
 
     @Test
+    fun aMessageIsRememberedAsNewerThanAListReadBeforeIt() {
+        alerts.sync(listOf(LaunchUpdate("7", "Falcon 9", "Go for Launch", Instant.parse("2027-03-05T12:00:00Z"), "Minute")), asOf = Instant.EPOCH)
+        push.onMessage(message(time = "2027-03-06T12:00:00Z"))
+        val announced = scheduler.posted.size
+
+        alerts.sync(listOf(LaunchUpdate("7", "Falcon 9", "Go for Launch", Instant.parse("2027-03-05T12:00:00Z"), "Minute")), asOf = Instant.EPOCH)
+
+        assertEquals(announced, scheduler.posted.size)
+    }
+
+    @Test
     fun aMessageAboutALaunchNotFollowedDoesNothing() {
         PushMessages(LaunchAlerts(FakeFollows(), scheduler, InMemoryLaunchMemory()) { listOf(Duration.ofMinutes(10)) }).onMessage(message())
 

@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { liveLaunchForSource } from "../src/domain";
+import { DEFAULT_NORMALIZERS, type Normalizer } from "../src/ll2/normalizers";
 import { runTick, type TickReport } from "../src/ll2/poller";
 import { parseSettings } from "../src/ll2/settings";
 import { launchUpdateMessage, topicsFor, type PushChange } from "../src/push/message";
@@ -40,7 +41,7 @@ function ll2(net: string, opts: { status?: keyof typeof STATUS; precision?: stri
 
 type Publish = (changes: PushChange[]) => Promise<{ sent: number; failed: number }>;
 
-function harness(publish?: Publish) {
+function harness(publish?: Publish, normalizers?: Normalizer[]) {
   let clock = 0;
   let feed: unknown[] = [];
   const published: PushChange[][] = [];
@@ -65,7 +66,7 @@ function harness(publish?: Publish) {
     async observe(at: string, ...launches: unknown[]): Promise<TickReport> {
       clock = Date.parse(at);
       feed = launches;
-      const report = await runTick({ db, settings, fetch: fetchFake, now: () => clock, log: () => {}, publish: deps });
+      const report = await runTick({ db, settings, fetch: fetchFake, now: () => clock, log: () => {}, publish: deps, normalizers });
       expect(report.error, report.error).toBeUndefined();
       return report;
     },
@@ -190,6 +191,26 @@ describe("a publisher that does not deliver", () => {
 
     expect(report.push).toEqual({ detected: 1, sent: 0, failed: 1 });
     expect(report.error).toBeUndefined();
+  });
+});
+
+describe("a tick that fails part-way", () => {
+  it("still tells phones about the changes it had already stored, which would otherwise never be sent", async () => {
+    let explode = false;
+    const boom: Normalizer = {
+      name: "boom",
+      async normalizePage() {
+        if (explode) throw new Error("a later step failed");
+      },
+    };
+    const h = harness(ok, [...DEFAULT_NORMALIZERS, boom]);
+    await h.observe(FIRST, ll2(TARGET));
+
+    explode = true;
+    await expect(h.observe("2026-12-01T12:00:00Z", ll2("2026-12-05T14:00:00Z"))).rejects.toThrow("a later step failed");
+
+    expect(h.sent.map((c) => c.kinds)).toEqual([["target-time"]]);
+    expect((await liveLaunchForSource(db, SOURCE))!.item.targetTime).toBe("2026-12-05T14:00:00Z");
   });
 });
 

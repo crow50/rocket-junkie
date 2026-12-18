@@ -361,6 +361,8 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       const wait = retryAfter ?? Math.min(MAX_BACKOFF, MINUTE * 2 ** (failures - 1));
       await setPollState(db, { consecutiveFailures: failures, backoffUntil: iso(deps.now() + wait) });
     } else {
+      // Writes already made stay, and the next poll will find them unchanged, so the phones are told now or never.
+      report.push = await publishChanges(run, log);
       log("ll2-poll-error", { report: { ...report } });
       throw e;
     }

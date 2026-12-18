@@ -23,6 +23,9 @@ export interface PushChange {
 /** FCM allows letters, digits and - _ . ~ % in a topic name. Anything else becomes _. */
 const topicPart = (v: string) => v.replace(/[^a-zA-Z0-9\-_.~%]/g, "_");
 
+/** Whether [v] needs no change to be part of a topic name (an empty one does not need any). */
+export const isTopicSafe = (v: string) => topicPart(v) === v;
+
 /**
  * The topics a Launch is published to: `all`, `pad-<LL2 Pad id>` and `agency-<LL2 agency id>`. A phone
  * subscribes to `all` for now; the others are for choosing a Pad or an agency later. [prefix] keeps a
