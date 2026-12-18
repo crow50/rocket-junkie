@@ -22,6 +22,7 @@ class SightingPromptTest {
     private val farFromThePad = GeoPoint(40.7, -74.0) // New York, about 1,500 km away
     private val launches = parsedFixture().launches
     private val askAfter = Duration.ofMinutes(30)
+    private val recentFor = Duration.ofHours(24)
 
     private fun ask(
         followed: Set<String> = setOf("9", "10"),
@@ -29,7 +30,7 @@ class SightingPromptTest {
         sightings: List<Sighting> = emptyList(),
         now: Instant = NOW,
         from: List<ApiLaunch> = launches,
-    ): String? = launchToAskAbout(from, followed, home, sightings, now, askAfter, VisibilityConfig.Default)?.id
+    ): String? = launchToAskAbout(from, followed, home, sightings, now, askAfter, recentFor, VisibilityConfig.Default)?.id
 
     @Test
     fun asksAboutAFollowedLaunchThatHasFlownAndWasLikelyOrPossibleToBeSeen() {
@@ -47,6 +48,17 @@ class SightingPromptTest {
 
         assertNull(ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(29))))
         assertEquals("9", ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(30))))
+    }
+
+    /** The list drops a flown Launch after its recent period, so the question goes with it. */
+    @Test
+    fun stopsAskingOnceTheLaunchIsNoLongerRecent() {
+        val target = launches.first { it.id == "9" }.targetTime!!
+
+        assertEquals("9", ask(followed = setOf("9"), now = target.plus(Duration.ofHours(23))))
+        assertNull(ask(followed = setOf("9"), now = target.plus(Duration.ofHours(25))))
+        // 17 flew on the 10th, and is followed.
+        assertNull(ask(followed = setOf("17")))
     }
 
     @Test
@@ -92,6 +104,6 @@ class SightingPromptTest {
         // 1,500 km away is far outside range, however far the distances have been widened (at most 30%).
         val widest = VisibilityTuning.config(List(50) { Sighting("x$it", SightingAnswer.Saw) })
 
-        assertNull(launchToAskAbout(launches, setOf("9"), farFromThePad, emptyList(), NOW, askAfter, widest))
+        assertNull(launchToAskAbout(launches, setOf("9"), farFromThePad, emptyList(), NOW, askAfter, recentFor, widest))
     }
 }

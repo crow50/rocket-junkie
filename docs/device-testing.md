@@ -73,6 +73,7 @@ scripts/device/phone start
 | Exact | tap the notice, turn on the switch, **leave the screen** (Back or Home) | `appops get app.rocketjunkie SCHEDULE_EXACT_ALARM` says `allow`; with the app closed, `alarms` shows `window=0` within a second and `adb logcat -s ExactAlarmReceiver` two lines |
 | Revoked | turn it off and leave the screen | `alarms` shows none until the app is opened; then `window=+1h` and the notice returns |
 | Exact delivery | `go --in 13`, follow, wait | the reminder is posted within a second of its time (`dumpsys notification --noredact`, `mCreationTimeMs`) |
+| Did you see it | with Home set near the pad (28.56, -80.58), `fake_backend.py flown`, follow "Device Test 1" | "Did you see Device Test 1?" with Saw it, Didn't, Skip; Saw it removes it, and the chip on "Device Test 2" explains "Distances tuned from what you saw: 5% wider." with a reset |
 | App closed | `go --in 12`, follow, swipe the app from Recents, wait | the reminder still arrives |
 | Unfollow | follow the next try, unfollow it, `alarms` | no alarms |
 

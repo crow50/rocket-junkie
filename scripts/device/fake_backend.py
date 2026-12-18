@@ -6,6 +6,7 @@
     fake_backend.py hold                  the same Launch, now On Hold
     fake_backend.py move --by 60          its Target time 60 minutes later
     fake_backend.py scrub --in 1440       replaced by its next try, as the real list shows a scrub
+    fake_backend.py flown --ago 90        a Launch that lifted off 90 minutes ago, and one 3 hours ahead
 
 The server reads the state file on every request, so changes need no restart.
 """
@@ -66,8 +67,8 @@ class Handler(BaseHTTPRequestHandler):
         launches = load()
         data_as_of = stamp(now())
         if self.path == "/launches":
-            # Only the latest try is listed; earlier ones stay readable by id.
-            body = {"dataAsOf": data_as_of, "launches": launches[:1]}
+            # Only the latest try is listed; a scrubbed one, replaced by its next try, stays readable by id.
+            body = {"dataAsOf": data_as_of, "launches": [l for l in launches if not l["nextLaunchId"]]}
         else:
             found = [l for l in launches if self.path == f"/launches/{l['id']}"]
             if not found:
@@ -84,15 +85,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["serve", "go", "hold", "move", "scrub"])
+    parser.add_argument("command", choices=["serve", "go", "hold", "move", "scrub", "flown"])
     parser.add_argument("--in", dest="minutes", type=int, default=13)
     parser.add_argument("--by", type=int, default=60)
+    parser.add_argument("--ago", type=int, default=90)
     parser.add_argument("--port", type=int, default=8787)
     args = parser.parse_args()
 
     if args.command == "serve":
         ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
     later = now() + dt.timedelta(minutes=args.minutes)
+    if args.command == "flown":
+        done = launch(1, now() - dt.timedelta(minutes=args.ago))
+        done.update(status="Launch Successful", statusAbbrev="Success")
+        save([launch(2, now() + dt.timedelta(minutes=180)), done])
+        return
     if args.command == "go":
         save([launch(1, later)])
         return

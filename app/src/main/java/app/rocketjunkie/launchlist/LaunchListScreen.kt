@@ -138,9 +138,9 @@ fun LaunchListRoute(
     val tuned by sightings.config.collectAsState()
     val loaded = state as? LaunchListState.Loaded
     // Looked at again each minute, which is as fine as the delay it waits for.
-    val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, moment.wall.epochSecond / 60) {
+    val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
         loaded?.let {
-            launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, tuned)
+            launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned)
         }?.let { launch -> SightingQuestion(launch) { sightings.answer(launch.id, it) } }
     }
     LaunchListScreen(

@@ -22,7 +22,8 @@ object VisibilityTuning {
     const val LIMIT_PERCENT = 30
 
     /** The thresholds after [sightings], applied in order, so an answer at a limit is a step back off it. */
-    fun config(sightings: List<Sighting>, start: VisibilityConfig = VisibilityConfig.Default): VisibilityConfig {
+    fun config(sightings: List<Sighting>): VisibilityConfig {
+        val start = VisibilityConfig.Default
         var percent = 0
         for (sighting in sightings) {
             val step = when (sighting.answer) {
@@ -44,9 +45,10 @@ object VisibilityTuning {
 
 /**
  * The Launch to ask "Did you see it?" about, or null. Only a Launch the user follows that has flown
- * (not a scrub, not Date TBD or Time TBD), once its Target time plus [askAfter] has passed, that was
- * Likely or Possible to be seen from Home by the thresholds in [config], and that has not been
- * answered before. When there are several, the most recent.
+ * (not a scrub, not Date TBD or Time TBD), once its Target time plus [askAfter] has passed and until
+ * it is no longer recent ([recentFor], when the list drops it), that was Likely or Possible to be seen
+ * from Home by the thresholds in [config], and that has not been answered before. When there are
+ * several, the most recent.
  */
 fun launchToAskAbout(
     launches: List<ApiLaunch>,
@@ -55,6 +57,7 @@ fun launchToAskAbout(
     sightings: List<Sighting>,
     now: Instant,
     askAfter: Duration,
+    recentFor: Duration,
     config: VisibilityConfig,
 ): ApiLaunch? {
     if (home == null) return null
@@ -64,7 +67,7 @@ fun launchToAskAbout(
         .filter { launch ->
             val target = launch.targetTime ?: return@filter false
             val pad = launch.padPosition ?: return@filter false
-            if (now.isBefore(target.plus(askAfter))) return@filter false
+            if (now.isBefore(target.plus(askAfter)) || target.isBefore(now.minus(recentFor))) return@filter false
             // The estimate it had: sky cover was never known, as for the chip.
             val estimate = estimateVisibility(home, pad, target, launch.targetTimePrecision, skyCoverPercent = null, config = config)
             estimate?.visibility == Visibility.Likely || estimate?.visibility == Visibility.Possible
