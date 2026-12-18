@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * Shows alerts as Android notifications, one channel per alert type. Reminders are alarms that go
- * off at their time and are shown by [ReminderReceiver]. Quiet hours and surviving a reboot are #39.
+ * off near their time, exactly only with the user's permission, and are shown by [ReminderReceiver]. Quiet hours and surviving a reboot are #39.
  */
 class NotificationAlertScheduler(
     private val context: Context,
@@ -46,7 +46,7 @@ class NotificationAlertScheduler(
                 setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead), exact)
                 wanted[lead] = at
             } else if (alreadySet[lead] == at) {
-                // Alarms are not exact: this one may still be on its way.
+                // Without exact alarms this one may still be on its way.
                 wanted[lead] = at
             }
         }
@@ -58,7 +58,7 @@ class NotificationAlertScheduler(
     /**
      * Exact when the user has allowed it. Otherwise the reminder still goes off, in Doze too, but the
      * system may hold it back by up to an hour. Setting it again replaces it, so a reminder set before
-     * leave was given becomes exact at the next sync.
+     * permission was given becomes exact at the next sync.
      */
     private fun setAlarm(at: Long, alarm: PendingIntent, exact: Boolean) {
         if (exact) {
@@ -66,7 +66,7 @@ class NotificationAlertScheduler(
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
                 return
             } catch (e: SecurityException) {
-                // Leave was taken back since it was checked.
+                // The permission was taken back since it was checked.
             }
         }
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)

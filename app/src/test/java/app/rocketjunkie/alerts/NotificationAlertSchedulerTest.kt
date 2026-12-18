@@ -1,6 +1,7 @@
 package app.rocketjunkie.alerts
 
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.os.Looper
 import android.provider.Settings
@@ -18,6 +19,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlarmManager
 
 /**
@@ -154,7 +158,7 @@ class NotificationAlertSchedulerTest {
     private fun theAlarm() = shadowOf(alarms).scheduledAlarms.single()
 
     @Test
-    fun withLeaveToSetExactAlarmsAReminderIsExactAndGoesOffInDoze() {
+    fun withPermissionToSetExactAlarmsAReminderIsExactAndGoesOffInDoze() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z")))
 
@@ -163,7 +167,7 @@ class NotificationAlertSchedulerTest {
     }
 
     @Test
-    fun withoutLeaveAReminderIsStillSetAndStillGoesOffInDozeThoughNotExactly() {
+    fun withoutPermissionAReminderIsStillSetAndStillGoesOffInDozeThoughNotExactly() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         scheduler.replaceReminders("l-42", setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z")))
 
@@ -172,7 +176,7 @@ class NotificationAlertSchedulerTest {
     }
 
     @Test
-    fun aReminderSetBeforeLeaveWasGivenBecomesExactAtTheNextSync() {
+    fun aReminderSetBeforePermissionWasGivenBecomesExactAtTheNextSync() {
         val reminders = setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z"))
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         scheduler.replaceReminders("l-42", reminders)
@@ -182,8 +186,19 @@ class NotificationAlertSchedulerTest {
         assertEquals(ShadowAlarmManager.WINDOW_EXACT, theAlarm().windowLengthMs)
     }
 
+    /** Permission can be taken away between asking and setting; the system then refuses the exact alarm. */
     @Test
-    fun theSettingsScreenAsksForLeaveForThisApp() {
+    @Config(shadows = [RefusingAlarmManager::class])
+    fun aReminderIsStillSetWhenPermissionWasTakenAwayJustAfterItWasChecked() {
+        val staleCheck = NotificationAlertScheduler(context, ZoneId.of("America/New_York"), clock, FakeExactAlarmSetup(allowed = true))
+
+        staleCheck.replaceReminders("l-42", setOf(reminder(Duration.ofMinutes(10), "2027-03-05T11:50:00Z")))
+
+        assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, theAlarm().windowLengthMs)
+    }
+
+    @Test
+    fun theSettingsScreenAsksForPermissionForThisApp() {
         val intent = AndroidExactAlarmSetup(context).settingsIntent()
 
         assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, intent.action)
@@ -195,5 +210,14 @@ class NotificationAlertSchedulerTest {
         assertFalse(AndroidExactAlarmSetup(context).promptDismissed)
         AndroidExactAlarmSetup(context).promptDismissed = true
         assertTrue(AndroidExactAlarmSetup(context).promptDismissed)
+    }
+}
+
+/** An alarm manager that refuses exact alarms, as the system does once the permission has gone. */
+@Implements(AlarmManager::class)
+class RefusingAlarmManager : ShadowAlarmManager() {
+    @Implementation
+    override fun setExactAndAllowWhileIdle(type: Int, triggerAtMillis: Long, operation: PendingIntent) {
+        throw SecurityException("Exact alarms are not allowed")
     }
 }

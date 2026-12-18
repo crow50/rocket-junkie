@@ -33,7 +33,7 @@ class InMemoryLaunchMemory : LaunchMemory {
     }
 }
 
-/** Leave to set exact alarms that a test gives or takes away. */
+/** Permission to set exact alarms that a test gives or takes away. */
 class FakeExactAlarmSetup(var allowed: Boolean = false) : ExactAlarmSetup {
     override var promptDismissed = false
     override fun canSetExactAlarms() = allowed

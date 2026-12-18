@@ -33,7 +33,7 @@ open class RocketJunkieApp : Application() {
 
     private val exactAlarms by lazy { AndroidExactAlarmSetup(this) }
     private val alerts by lazy {
-        LaunchAlerts(follows, NotificationAlertScheduler(this), SharedPreferencesLaunchMemory(this)) {
+        LaunchAlerts(follows, NotificationAlertScheduler(this, exactAlarms = exactAlarms), SharedPreferencesLaunchMemory(this)) {
             settings.settings().reminderPoints
         }
     }

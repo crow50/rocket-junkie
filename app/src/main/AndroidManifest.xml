@@ -31,6 +31,15 @@
         <receiver
             android:name=".alerts.ReminderReceiver"
             android:exported="false" />
+
+        <!-- Sent by the system when the user allows exact alarms, so reminders can be made exact at once (issue #39). -->
+        <receiver
+            android:name=".alerts.ExactAlarmPermissionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

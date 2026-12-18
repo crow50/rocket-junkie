@@ -40,6 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,8 +149,8 @@ fun LaunchListRoute(
 }
 
 /**
- * The notice that reminders can be late: while something is followed, leave to set exact alarms is
- * missing and "Not now" has not been chosen. Leave is read again on each return to the app, which
+ * The notice that reminders can be late: while something is followed, permission to set exact alarms is
+ * missing and "Not now" has not been chosen. The permission is read again on each return to the app, which
  * is where the user comes back from the system switch.
  */
 @Composable
@@ -165,7 +169,18 @@ private fun rememberLateReminders(setup: ExactAlarmSetup?, following: Boolean): 
     }
     if (!following || allowed || dismissed) return null
     return LateReminders(
-        onAllow = { context.startActivity(setup.settingsIntent()) },
+        onAllow = {
+            try {
+                context.startActivity(setup.settingsIntent())
+            } catch (e: ActivityNotFoundException) {
+                // A phone without that screen: the app's own settings page has the same switch on most.
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                    )
+                }
+            }
+        },
         onDismiss = {
             setup.promptDismissed = true
             dismissed = true

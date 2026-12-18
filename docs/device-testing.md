@@ -69,7 +69,8 @@ scripts/device/phone start
 | Tap | `shade`, then `tap "<the alert's text>"` | that Launch's page opens |
 | Cold tap | swipe the app from Recents, tap an alert, go home, open the app by its icon | still one copy of the app |
 | Late notice | follow a Launch with exact alarms off | "Reminders can be late" on the list; `alarms` shows `window=` up to 1 h |
-| Exact | tap the notice, turn on Alarms and reminders, return | the notice goes; after the next refresh `alarms` shows `window=+0s` |
+| Exact | tap the notice, turn on Alarms and reminders | the notice goes, and `alarms` is expected to show `window=+0s` at once, without opening the app |
+| Revoked | with a reminder pending, turn it off again | `alarms` shows none (Android removes them) until the app is opened |
 | App closed | `go --in 12`, follow, swipe the app from Recents, wait | the reminder still arrives |
 | Unfollow | follow the next try, unfollow it, `alarms` | no alarms |
 
@@ -78,3 +79,6 @@ Then `adb reverse --remove tcp:8787`, `scripts/device/phone end`, `install-ci` t
 
 `dumpsys alarm` shows each alarm's `window=`, the most Android may delay it (see [alerts.md](alerts.md)). Seen with the plain `set` call on Android 14: about 2
 minutes for a reminder due in 3, 42 minutes for one due in an hour, and a full hour for one due a day later.
+
+Before Android 12 (API 26 to 30) exact alarms need no permission, and the notice never appears. The phone in use
+runs Android 14, so those versions are covered by unit tests only.

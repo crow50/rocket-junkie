@@ -8,8 +8,8 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * Leave to set exact alarms, which only the user can give. Without it a reminder can arrive up to an
- * hour after its time, so the app asks once, and keeps working if the answer is no.
+ * Permission to set exact alarms, which only the user can give. Without it a reminder can arrive up to
+ * an hour after its time, so the app asks, and keeps working if the answer is no.
  */
 interface ExactAlarmSetup {
     fun canSetExactAlarms(): Boolean
@@ -24,7 +24,7 @@ interface ExactAlarmSetup {
 class AndroidExactAlarmSetup(private val context: Context) : ExactAlarmSetup {
     private val prefs = context.getSharedPreferences("exact_alarm_setup", Context.MODE_PRIVATE)
 
-    // Before Android 12 exact alarms need no leave.
+    // Before Android 12 exact alarms need no permission.
     override fun canSetExactAlarms(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 

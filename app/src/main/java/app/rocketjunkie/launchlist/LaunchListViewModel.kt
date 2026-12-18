@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import java.time.Clock
 import java.time.Instant
 
@@ -44,7 +45,7 @@ class LaunchListEnvironment(
     val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
     /** Reminders and change alerts for followed Launches, or null for a screen that raises none. */
     val alerts: LaunchAlerts? = null,
-    /** Leave to set exact alarms, which the list asks for once something is followed; null if it raises no alerts. */
+    /** Permission to set exact alarms, which the list asks for once something is followed; null if it raises no alerts. */
     val exactAlarms: ExactAlarmSetup? = null,
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
@@ -132,4 +133,21 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LaunchListViewModel(environment) as T
     }
+}
+
+/**
+ * Brings alerts in step with the list saved on the phone, for when something outside the app (the user
+ * allowing exact alarms) means reminders should be set again and the app is not open to do it.
+ */
+fun LaunchListEnvironment.resyncAlertsFromSavedList() {
+    val alerts = alerts ?: return
+    val saved = cache.load() ?: return
+    // As for a list just read: one from before the backend's first poll says nothing about which Launches exist.
+    if (saved.freshness.dataAsOf == null) return
+    val parsed = try {
+        LaunchListJson.parse(saved.body, saved.freshness.serverTime)
+    } catch (e: JSONException) {
+        return
+    }
+    alerts.sync(parsed.launches.map(LaunchUpdate::of))
 }

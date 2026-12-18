@@ -99,7 +99,7 @@ class AlertsInTheAppTest {
     }
 
     @Test
-    fun theNoticeGoesOnceLeaveIsGivenAndTheAppIsReturnedTo() {
+    fun theNoticeGoesOncePermissionIsGivenAndTheAppIsReturnedTo() {
         follow()
         waitFor("Reminders can be late")
 
@@ -137,7 +137,7 @@ class AlertingApp : FixtureApp() {
     private val follows = FollowStore(InMemoryFollowPersistence())
 
     companion object {
-        /** Without leave to set exact alarms, until a test gives it. */
+        /** Without permission to set exact alarms, until a test gives it. */
         val alarmSetup = FakeExactAlarmSetup()
     }
 
