@@ -25,7 +25,7 @@ class SightingQuestion(val launch: ApiLaunch, val onAnswer: (SightingAnswer) -> 
 @Composable
 fun SightingQuestionCard(question: SightingQuestion, modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
+        color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
