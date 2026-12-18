@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,11 +41,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import app.rocketjunkie.alerts.ExactAlarmSetup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,6 +130,7 @@ fun LaunchListRoute(
     val follows = viewModel.environment.follows
     val followed by follows.followed.collectAsState()
     val home by viewModel.environment.home.collectAsState()
+    val exactReminders = rememberExactReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -133,7 +145,59 @@ fun LaunchListRoute(
         onFollow = follows::set,
         home = home,
         onSetHome = onSetHome,
+        lateReminders = exactReminders?.notice,
+        onAllowExactReminders = exactReminders?.openSettings,
     )
+}
+
+/**
+ * What the list offers while exact alarms are off: [openSettings] for the bell at the top, always, and
+ * the [notice] that reminders can be late too, while something is followed and "Not now" has not been
+ * chosen. The permission is read again on each return to the app, which is where the user comes back
+ * from the system switch.
+ */
+private class ExactReminders(val openSettings: () -> Unit, val notice: LateReminders?)
+
+@Composable
+private fun rememberExactReminders(setup: ExactAlarmSetup?, following: Boolean): ExactReminders? {
+    if (setup == null) return null
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(setup.canSetExactAlarms()) }
+    var dismissed by remember { mutableStateOf(setup.promptDismissed) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, setup) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = setup.canSetExactAlarms()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    if (allowed) return null
+    val openSettings = {
+        try {
+            context.startActivity(setup.settingsIntent())
+        } catch (e: ActivityNotFoundException) {
+            // A phone without that screen: the app's own settings page has the same switch on most.
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                )
+            }
+        }
+        Unit
+    }
+    val notice = if (following && !dismissed) {
+        LateReminders(
+            onAllow = openSettings,
+            onDismiss = {
+                setup.promptDismissed = true
+                dismissed = true
+            },
+        )
+    } else {
+        null
+    }
+    return ExactReminders(openSettings, notice)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,6 +220,10 @@ fun LaunchListScreen(
     home: GeoPoint? = null,
     /** Opens the screen where Home is set. */
     onSetHome: () -> Unit = {},
+    /** The notice that reminders can be late, or null when there is none to show. */
+    lateReminders: LateReminders? = null,
+    /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
+    onAllowExactReminders: (() -> Unit)? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -169,6 +237,7 @@ fun LaunchListScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f),
                 )
+                onAllowExactReminders?.let { ExactRemindersButton(it) }
                 HomeButton(onSetHome)
                 ThemeButton(theme, onTheme)
             }
@@ -185,7 +254,7 @@ fun LaunchListScreen(
                         Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
-                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome)
+                    is LaunchListState.Loaded -> LoadedList(state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders)
                 }
             }
         }
@@ -197,6 +266,14 @@ internal fun Centered(content: @Composable () -> Unit) {
     // Scrollable so pull-to-refresh still works on a full-screen message.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    }
+}
+
+@Composable
+private fun ExactRemindersButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.exact_reminders_button)
+    IconButton(onClick = onClick) {
+        Icon(Icons.Outlined.Notifications, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -247,6 +324,7 @@ private fun LoadedList(
     onFollow: (String, Boolean) -> Unit,
     home: GeoPoint?,
     onSetHome: () -> Unit,
+    lateReminders: LateReminders?,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
@@ -267,6 +345,7 @@ private fun LoadedList(
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.
         if (LaunchVisibility.NeedsHome in visibilities.values) {
             item(key = "set-home") { SetHomePrompt(onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }

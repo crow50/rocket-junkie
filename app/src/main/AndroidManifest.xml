@@ -6,6 +6,8 @@
     <!-- Home can be set from the device location; coarse is enough for Visibility (issue #15). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets the user switch reminders from "up to an hour late" to on time (issue #39). They turn it on; it is never assumed. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".RocketJunkieApp"
@@ -29,6 +31,15 @@
         <receiver
             android:name=".alerts.ReminderReceiver"
             android:exported="false" />
+
+        <!-- Sent by the system when the user allows exact alarms, so reminders can be made exact at once (issue #39). -->
+        <receiver
+            android:name=".alerts.ExactAlarmPermissionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

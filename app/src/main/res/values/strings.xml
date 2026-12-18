@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">Rocket Junkie</string>
+    <!-- Reminders without leave to set exact alarms (issue #39). -->
+    <string name="late_reminders_title">Reminders can be late</string>
+    <string name="late_reminders_body">Allow alarms and reminders for exact times. Without it they can arrive up to an hour late.</string>
+    <string name="late_reminders_not_now">Not now</string>
+    <!-- The bell at the top of the list, there for as long as exact reminders are off. -->
+    <string name="exact_reminders_button">Allow exact reminders</string>
     <!-- Visibility chip (issue #15): always labeled as an estimate, never a promise. -->
     <string name="visibility_likely">Likely visible · estimate</string>
     <string name="visibility_possible">Possibly visible · estimate</string>

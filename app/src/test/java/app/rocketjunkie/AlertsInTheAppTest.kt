@@ -3,12 +3,19 @@ package app.rocketjunkie
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import app.rocketjunkie.alerts.FakeAlertScheduler
+import app.rocketjunkie.alerts.FakeExactAlarmSetup
 import app.rocketjunkie.alerts.InMemoryLaunchMemory
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.follow.FollowStore
@@ -18,6 +25,7 @@ import java.time.Duration
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +73,83 @@ class AlertsInTheAppTest {
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
     }
 
+    private fun follow() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithContentDescription("Follow Hour precision, Go").performClick()
+    }
+
+    @Test
+    fun remindersAreOnlyCalledLateOnceSomethingIsFollowed() {
+        waitFor("Hour precision, Go")
+        composeRule.onAllNodesWithText("Reminders can be late").assertCountEquals(0)
+
+        follow()
+
+        waitFor("Reminders can be late")
+    }
+
+    @Test
+    fun theNoticeOpensTheSettingsScreenForThisApp() {
+        follow()
+        waitFor("Reminders can be late")
+
+        composeRule.onNodeWithText("Reminders can be late").performClick()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, started.action)
+    }
+
+    @Test
+    fun afterNotNowExactRemindersCanStillBeTurnedOnFromTheHeader() {
+        follow()
+        waitFor("Reminders can be late")
+        composeRule.onNodeWithText("Not now").performClick()
+        composeRule.onAllNodesWithText("Reminders can be late").assertCountEquals(0)
+
+        composeRule.onNodeWithContentDescription("Allow exact reminders").performClick()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, started.action)
+    }
+
+    @Test
+    fun theHeaderButtonIsThereBeforeAnythingIsFollowedAndGoneOncePermissionIsGiven() {
+        waitFor("Hour precision, Go")
+        composeRule.onNodeWithContentDescription("Allow exact reminders").assertExists()
+
+        AlertingApp.alarmSetup.allowed = true
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("Allow exact reminders").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun theNoticeGoesOncePermissionIsGivenAndTheAppIsReturnedTo() {
+        follow()
+        waitFor("Reminders can be late")
+
+        AlertingApp.alarmSetup.allowed = true
+        // Away to the system's switch and back.
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Reminders can be late")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun notNowIsRemembered() {
+        follow()
+        waitFor("Reminders can be late")
+
+        composeRule.onNodeWithText("Not now").performClick()
+
+        composeRule.onAllNodesWithText("Reminders can be late").assertCountEquals(0)
+        assertTrue(AlertingApp.alarmSetup.promptDismissed)
+    }
+
     @Test
     fun tappingAnAlertOpensThatLaunchsPage() {
         waitFor("Hour precision, Go")
@@ -79,11 +164,22 @@ class AlertsInTheAppTest {
 class AlertingApp : FixtureApp() {
     private val follows = FollowStore(InMemoryFollowPersistence())
 
+    companion object {
+        /** Without permission to set exact alarms, until a test gives it. */
+        val alarmSetup = FakeExactAlarmSetup()
+    }
+
+    override fun onCreate() {
+        alarmSetup.allowed = false
+        alarmSetup.promptDismissed = false
+        super.onCreate()
+    }
+
     override fun launchListEnvironment(): LaunchListEnvironment {
         val base = super.launchListEnvironment()
         val alerts = LaunchAlerts(follows, FakeAlertScheduler(), InMemoryLaunchMemory()) { listOf(Duration.ofHours(1)) }
         return LaunchListEnvironment(
-            base.source, base.cache, base.settings, base.wallClock, base.elapsedRealtime, follows, base.home, alerts,
+            base.source, base.cache, base.settings, base.wallClock, base.elapsedRealtime, follows, base.home, alerts, alarmSetup,
         )
     }
 }
