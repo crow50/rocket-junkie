@@ -11,6 +11,8 @@ import android.content.Intent
 import android.net.Uri
 import app.rocketjunkie.MainActivity
 import app.rocketjunkie.R
+import app.rocketjunkie.RocketJunkieApp
+import app.rocketjunkie.telemetry.UsageEvent
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
@@ -43,7 +45,7 @@ class NotificationAlertScheduler(
             val lead = reminder.lead.seconds
             val at = reminder.at.toEpochMilli()
             if (reminder.at.isAfter(now)) {
-                setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead), exact)
+                setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead, at), exact)
                 wanted[lead] = at
             } else if (alreadySet[lead] == at) {
                 // Without exact alarms this one may still be on its way.
@@ -126,7 +128,7 @@ class NotificationAlertScheduler(
         )
     }
 
-    private fun reminderAlarm(launchId: String, launchName: String, leadSeconds: Long): PendingIntent =
+    private fun reminderAlarm(launchId: String, launchName: String, leadSeconds: Long, at: Long = 0): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             0,
@@ -135,7 +137,9 @@ class NotificationAlertScheduler(
                 .setData(Uri.parse("rocketjunkie://reminder/${Uri.encode(launchId)}/$leadSeconds"))
                 .putExtra(EXTRA_LAUNCH_ID, launchId)
                 .putExtra(EXTRA_LAUNCH_NAME, launchName)
-                .putExtra(EXTRA_LEAD_SECONDS, leadSeconds),
+                .putExtra(EXTRA_LEAD_SECONDS, leadSeconds)
+                // When it was due, so the receiver can tell how late the system delivered it.
+                .putExtra(EXTRA_DUE_AT, at),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -161,14 +165,21 @@ class NotificationAlertScheduler(
         internal const val EXTRA_LAUNCH_ID = "app.rocketjunkie.alerts.LAUNCH_ID"
         internal const val EXTRA_LAUNCH_NAME = "app.rocketjunkie.alerts.LAUNCH_NAME"
         internal const val EXTRA_LEAD_SECONDS = "app.rocketjunkie.alerts.LEAD_SECONDS"
+        internal const val EXTRA_DUE_AT = "app.rocketjunkie.alerts.DUE_AT"
 
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
     }
 }
 
-/** Shows a reminder when its alarm goes off. */
+/** Shows a reminder when its alarm goes off, and counts how late it was, if the user opted in to usage reports. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Alarms set before this extra existed do not carry it: they are not counted.
+        val dueAt = intent.getLongExtra(NotificationAlertScheduler.EXTRA_DUE_AT, 0)
+        if (dueAt > 0) {
+            val lateness = Duration.ofMillis(System.currentTimeMillis() - dueAt)
+            (context.applicationContext as? RocketJunkieApp)?.errorReporting?.record(UsageEvent.forReminder(lateness))
+        }
         NotificationAlertScheduler(context).showReminder(
             launchId = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_ID) ?: return,
             launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return,

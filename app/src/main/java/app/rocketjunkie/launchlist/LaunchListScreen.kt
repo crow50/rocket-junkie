@@ -79,6 +79,8 @@ import app.rocketjunkie.theme.SectionLabel
 import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
+import app.rocketjunkie.telemetry.ErrorReportsButton
+import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.theme.ThemeChoice
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
 import app.rocketjunkie.visibility.VisibilityConfig
@@ -124,6 +126,7 @@ fun LaunchListRoute(
     onSetHome: () -> Unit,
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
+    errorReports: ErrorReportsOption? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
@@ -153,6 +156,7 @@ fun LaunchListRoute(
         onWatch = onWatch,
         theme = theme,
         onTheme = onTheme,
+        errorReports = errorReports,
         followed = followed,
         onFollow = follows::set,
         home = home,
@@ -226,6 +230,8 @@ fun LaunchListScreen(
     onOpen: (String) -> Unit,
     theme: ThemeChoice = ThemeChoice.SYSTEM,
     onTheme: (ThemeChoice) -> Unit = {},
+    /** The opt-in for crash reports; null in a build that cannot send them, which shows no control. */
+    errorReports: ErrorReportsOption? = null,
     /** A live item of the strip: the Launch's page, with this Stream chosen to watch. */
     onWatch: (launchId: String, streamId: String) -> Unit = { launchId, _ -> onOpen(launchId) },
     /** The ids of the followed Launches. */
@@ -260,6 +266,7 @@ fun LaunchListScreen(
                 )
                 onAllowExactReminders?.let { ExactRemindersButton(it) }
                 HomeButton(onSetHome)
+                errorReports?.let { ErrorReportsButton(it) }
                 ThemeButton(theme, onTheme)
             }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {

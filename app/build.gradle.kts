@@ -27,6 +27,12 @@ android {
         // Put on every push topic, like the backend's PUSH_TOPIC_PREFIX, so a test build only hears a test deploy.
         val pushTopicPrefix = providers.gradleProperty("rocketjunkie.pushTopicPrefix").getOrElse("")
         buildConfigField("String", "PUSH_TOPIC_PREFIX", "\"$pushTopicPrefix\"")
+
+        // Where opt-in crash reports go (docs/error-reporting.md). A DSN is not committed: set
+        // rocketjunkie.sentryDsn in ~/.gradle/gradle.properties or with -P. Without one the build has no
+        // crash reporting at all, and the app does not show the control for it.
+        val sentryDsn = providers.gradleProperty("rocketjunkie.sentryDsn").getOrElse("")
+        buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
     }
 
     signingConfigs {
@@ -101,6 +107,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    // Crash reports, only when the user turns them on (docs/error-reporting.md). The core artifact, not the
+    // sentry-android bundle: no NDK crash handler and no session replay, which this app has no use for.
+    implementation("io.sentry:sentry-android-core:8.69.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
