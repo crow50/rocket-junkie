@@ -1,9 +1,9 @@
 package app.rocketjunkie.telemetry
 
-import com.sun.net.httpserver.HttpServer
+import java.io.BufferedInputStream
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -13,16 +13,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.concurrent.thread
 
 /**
- * Seam: what the app sends to Umami, on a real HTTP server on this machine. No Android is needed for it, and
+ * Seam: what the app sends to Umami, to a real (tiny) HTTP server on this machine. No Android is needed for it, and
  * the whole request is pinned, so a field cannot be added to it without a test saying so.
  */
 class UmamiReporterTest {
     private class Received(val method: String, val path: String, val contentType: String?, val userAgent: String?, val body: String)
 
     private val received = LinkedBlockingQueue<Received>()
-    private lateinit var server: HttpServer
+    private lateinit var server: ServerSocket
 
     private val phone = UmamiClient(
         appVersion = "0.1.0", debug = true, androidRelease = "14", sdkInt = 34,
@@ -31,28 +32,61 @@ class UmamiReporterTest {
 
     @Before
     fun startServer() {
-        server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        server.createContext("/") { exchange ->
-            received += Received(
-                exchange.requestMethod,
-                exchange.requestURI.path,
-                exchange.requestHeaders.getFirst("Content-Type"),
-                exchange.requestHeaders.getFirst("User-Agent"),
-                exchange.requestBody.readBytes().toString(Charsets.UTF_8),
-            )
-            exchange.sendResponseHeaders(200, -1)
-            exchange.close()
+        server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                try {
+                    server.accept().use { serve(it) }
+                } catch (e: Exception) {
+                    // The server was closed, or a client went away: either way the next accept decides.
+                }
+            }
         }
-        server.start()
     }
 
     @After
     fun stopServer() {
-        server.stop(0)
+        server.close()
+    }
+
+    /** Reads one request, answers 200 and files what was in it. Enough HTTP for one POST. */
+    private fun serve(client: Socket) {
+        val input = BufferedInputStream(client.getInputStream())
+
+        fun line(): String {
+            val text = StringBuilder()
+            while (true) {
+                val next = input.read()
+                if (next < 0 || next == '\n'.code) break
+                if (next != '\r'.code) text.append(next.toChar())
+            }
+            return text.toString()
+        }
+
+        val (method, path) = line().split(" ")
+        val headers = mutableMapOf<String, String>()
+        while (true) {
+            val header = line()
+            if (header.isEmpty()) break
+            val colon = header.indexOf(':')
+            headers[header.substring(0, colon).trim().lowercase()] = header.substring(colon + 1).trim()
+        }
+        val body = ByteArray(headers["content-length"]?.toInt() ?: 0)
+        var read = 0
+        while (read < body.size) {
+            val count = input.read(body, read, body.size - read)
+            if (count < 0) break
+            read += count
+        }
+        client.getOutputStream().apply {
+            write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            flush()
+        }
+        received += Received(method, path, headers["content-type"], headers["user-agent"], String(body, Charsets.UTF_8))
     }
 
     private fun reporter(client: UmamiClient = phone): UmamiReporter {
-        val config = UmamiConfig.of("http://127.0.0.1:${server.address.port}", "site-id")
+        val config = UmamiConfig.of("http://127.0.0.1:${server.localPort}", "site-id")
         assertNotNull(config)
         return UmamiReporter(config!!, client)
     }
