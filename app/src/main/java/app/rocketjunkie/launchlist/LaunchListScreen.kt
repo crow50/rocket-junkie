@@ -197,10 +197,12 @@ private fun rememberExactReminders(setup: ExactAlarmSetup?, following: Boolean):
             context.startActivity(setup.settingsIntent())
         } catch (e: ActivityNotFoundException) {
             // A phone without that screen: the app's own settings page has the same switch on most.
-            runCatching {
+            try {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
                 )
+            } catch (ignored: Throwable) {
+                // Nothing left to try: the button then does nothing, as it did when this was a runCatching.
             }
         }
         Unit
