@@ -3,6 +3,9 @@
   "name": "rocket-junkie",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
+  // @sentry/cloudflare (src/telemetry.ts) imports node:async_hooks and other node: modules. Without this
+  // flag the bundle builds with only a warning, but Cloudflare refuses the upload (error 10021).
+  "compatibility_flags": ["nodejs_compat"],
   // Workers Logs keeps only the lines our code writes (docs/security.md). Invocation logs are
   // off because Cloudflare's own per-request record includes the URL and request metadata.
   "observability": {
