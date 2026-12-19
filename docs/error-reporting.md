@@ -73,7 +73,7 @@ Only these, for a crash in the app or an error in the Worker:
 ## What a report never holds
 
 (The same goes for a usage event.) Location (exact; see above for the country Umami works out) or Home, what the user follows, any ID for the user or the device (the SDK's install id, device id,
-serial, device name), an IP address, the error's **message** (code can put what it was given into one, and for
+serial, device name), a full IP address (GlitchTip keeps a masked network prefix, below), the error's **message** (code can put what it was given into one, and for
 Home that is a place the user lives), breadcrumbs, request URLs, headers, cookies, query strings, bodies, local
 variables, screenshots, view hierarchies, sessions and performance traces.
 
@@ -87,7 +87,15 @@ This is enforced twice, and tested, so a later SDK default cannot quietly widen 
 2. **Scrubbed before sending.** `beforeSend` removes the rest and rebuilds `contexts` from an allow-list
    (`scrubEvent` in the app, `scrubEvent` in `backend/src/telemetry.ts`).
 
-The receiving project also has IP scrubbing on, for events that arrive through a tunnel.
+The receiving project has IP scrubbing on, and that is **not** the same as no address. The SDK sends none, but
+GlitchTip fills in the connection's address itself, and through the tunnel that is the sender's real address (from
+Cloudflare's `CF-Connecting-IP`), not Cloudflare's. With scrubbing on it keeps a masked form: seen on 2026-12-19
+for a crash from the test phone, `user.ip_address` was `2603:9001:9840:a27::`, the IPv6 network prefix with the
+rest zeroed. That is not the phone's address, but it is the home network's, so the sheet says it. Umami keeps no
+address at all (its `session` table has no such column), only a country. To keep none in GlitchTip the address
+would have to be removed at the edge, before it arrives; Cloudflare's "remove visitor IP headers" transform does
+that for the whole zone, which would also take away the Worker's rate-limit key (`CF-Connecting-IP`), so it is
+not set.
 
 Tests: `app/src/test/.../telemetry/` runs the real Android SDK with the app's options and searches the envelope
 it would send for a Home, an IP address, a device name and a device id. `backend/test/telemetry.test.ts` does the

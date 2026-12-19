@@ -66,7 +66,8 @@ class ErrorReportsScreenTest {
         composeRule.onNodeWithText("your phone's model and Android version", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("sends usage events while you use the app", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("never holds your exact location", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("works out your country from your connection", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("usage events keep only a country", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("never the whole address", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNode(isToggleable()).assertIsOff()
         assertEquals(emptyList<Boolean>(), changes)
     }
