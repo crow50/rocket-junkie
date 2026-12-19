@@ -2,6 +2,7 @@ package app.rocketjunkie.telemetry
 
 import android.content.Context
 import io.sentry.ITransportFactory
+import io.sentry.KeyValueCollectionBehavior
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
@@ -144,8 +145,21 @@ fun configureReporting(
     options.dsn = dsn
     options.release = release
     options.environment = environment
-    // No user, IP address, device name or device id from the SDK.
-    options.isSendDefaultPii = false
+    // No user, IP address, device name or device id from the SDK. The old `isSendDefaultPii = false` is
+    // deprecated (removed in SDK 9) and `dataCollection` replaces it, but it is not a drop-in: as soon as any
+    // one option is set, every category left unset falls back to collecting. So each one is set off by name.
+    options.dataCollection.apply {
+        userInfo = false
+        cookies = KeyValueCollectionBehavior.off()
+        urlQueryParams = KeyValueCollectionBehavior.off()
+        httpHeaders.request = KeyValueCollectionBehavior.off()
+        httpHeaders.response = KeyValueCollectionBehavior.off()
+        httpBodies = emptySet()
+        databaseQueryData = false
+        filePaths = false
+        graphql.document = false
+        graphql.variables = false
+    }
     options.isEnableAutoSessionTracking = false // sessions carry a device id
     options.isSendClientReports = false
     options.isSendModules = false

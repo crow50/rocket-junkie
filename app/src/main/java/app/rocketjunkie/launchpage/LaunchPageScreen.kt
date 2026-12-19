@@ -234,7 +234,7 @@ private fun LoadedPage(
             launch = launch,
             entry = selected,
             mode = when {
-                !watching || embedded == null -> WatchMode.Idle
+                !watching -> WatchMode.Idle // `watching` includes embedded != null, so embedded is set below
                 failure != null -> WatchMode.Failed(failure, embedded.videoId)
                 else -> WatchMode.Playing(embedded.videoId)
             },

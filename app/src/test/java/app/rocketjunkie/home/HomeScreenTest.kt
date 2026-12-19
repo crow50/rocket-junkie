@@ -229,6 +229,9 @@ class HomeScreenTest {
         val asked = shadowOf(composeRule.activity).lastRequestedPermission
         assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION), asked.requestedPermissions.toList())
         composeRule.runOnUiThread {
+            // The app asks through the Activity Result API. Robolectric has no permission dialog, so the test hands
+            // the refusal to the framework callback that feeds that API's registry; the callback is deprecated.
+            @Suppress("DEPRECATION")
             composeRule.activity.onRequestPermissionsResult(
                 asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
             )
