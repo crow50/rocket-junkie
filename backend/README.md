@@ -83,6 +83,14 @@ When the Worker is connected to this repository in the Cloudflare dashboard, set
 Without the root directory, Wrangler runs at the repository root, finds no Worker and fails with
 "Could not detect a directory containing static files".
 
+For branches (Non-production branch deploy command) use `npx wrangler preview`. A Preview is its own
+Worker, so `npx wrangler versions upload` fails there ("The name in your wrangler.jsonc file must match
+the name of your Worker"). `npx wrangler preview` reads the `previews` block in `wrangler.jsonc`: the
+same non-secret vars, a separate empty D1 database (`rocket-junkie-preview`, migrations applied by hand
+with a config that binds only that database) and its own rate-limiter namespace, so a preview never
+touches production data. Previews run no cron triggers and hold no secrets. When a var changes, change
+it in both places.
+
 CI only runs tests. It does not deploy and needs no secrets.
 
 ## Pinned versions

@@ -73,5 +73,54 @@
       "database_id": "3bab019b-5393-4fc8-b3d4-74e6469cbab8",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+
+  // Worker Previews (`npx wrangler preview`, the Cloudflare branch-preview build). A Preview is its own
+  // Worker, so nothing here is inherited: it repeats the non-secret vars above (keep them in step) and
+  // swaps the two things that hold state for stand-ins, so a preview never touches production data.
+  // Cron triggers do not run in a Preview, so a preview never polls Launch Library, and it has no secrets.
+  "previews": {
+    "vars": {
+      "VERSION": "preview",
+      "APP_NAME": "RocketJunkie",
+      "CONTACT_URL": "https://github.com/crow50",
+      "LL2_BASE_URL": "https://ll.thespacedevs.com",
+      "LL2_API_VERSION": "2.3.0",
+      "LL2_DETAIL_LEVEL": "normal",
+      "LL2_WINDOW_DAYS": "90",
+      "LL2_CALLS_PER_HOUR": "15",
+      "LL2_HOT_INTERVAL_MINUTES": "5",
+      "LL2_IDLE_INTERVAL_MINUTES": "20",
+      "LL2_SWEEP_INTERVAL_MINUTES": "360",
+      "LL2_HOT_LEAD_MINUTES": "120",
+      "LL2_CURSOR_OVERLAP_MINUTES": "5",
+      "LL2_SCRUB_LEAD_MINUTES": "360",
+      "LL2_SCRUB_MARGIN_MINUTES": "360",
+      "LL2_STREAM_EARLY_LOOKUP_MINUTES": "1440",
+      "LL2_STREAM_LATE_LOOKUP_MINUTES": "60",
+      "LL2_STREAM_TYPE_ORDER": "Official Webcast,Official Re-stream,Unofficial Webcast,Unofficial Re-stream,Technical Webcast,24/7 Live Feed,Web Conference,Video",
+      "LL2_STREAM_LAST_TYPES": "Recap",
+      "LL2_STREAM_LAST_PUBLISHERS": "The Space Devs",
+      "LL2_STREAM_PRIORITY": "higher-first",
+      "LL2_REFERENCE_LINK_TYPES": "Official Page",
+      "REFERENCE_SOCIAL_HOSTS": "x.com,twitter.com,facebook.com,instagram.com,threads.net,tiktok.com,linkedin.com,reddit.com,bsky.app,mastodon.social,t.me,youtube.com,youtu.be"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        // `wrangler d1 create rocket-junkie-preview`: empty and separate from the owner's production database.
+        // Apply the migrations to it with a config that points at it, never with `DB --remote` from here.
+        "database_id": "4387eb4b-7cf0-432f-b838-205b8d03e077",
+        "migrations_dir": "migrations"
+      }
+    ],
+    "ratelimits": [
+      {
+        "name": "CLIENT_LIMITER",
+        // Its own counters, apart from production's namespace 1001.
+        "namespace_id": "1002",
+        "simple": { "limit": 60, "period": 60 }
+      }
+    ]
+  }
 }
