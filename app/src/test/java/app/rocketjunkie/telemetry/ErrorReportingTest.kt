@@ -138,6 +138,32 @@ class ErrorReportingTest {
     }
 
     @Test
+    fun theCompositeStartsStopsAndCountsInEveryReporter() {
+        val a = FakeReporter()
+        val b = FakeReporter()
+        val both = CompositeReporter(listOf(a, b))
+
+        both.start()
+        both.record(UsageEvent.Followed)
+        both.stop()
+
+        val expected = listOf("start", "record followed", "stop")
+        assertEquals(expected, a.calls)
+        assertEquals(expected, b.calls)
+    }
+
+    @Test
+    fun onlyTheReminderCountsGoToGlitchTipAndEveryEventHasItsOwnName() {
+        assertEquals(
+            listOf("reminder_on_time", "reminder_late_1_to_5_min", "reminder_late_5_to_30_min", "reminder_late_over_30_min"),
+            UsageEvent.entries.filter { it.toGlitchTip }.map { it.eventName },
+        )
+        assertEquals(UsageEvent.entries.size, UsageEvent.entries.map { it.eventName }.toSet().size)
+        assertTrue(UsageEvent.entries.all { it.eventName.matches(Regex("[a-z0-9_]+")) })
+        assertTrue(UsageEvent.entries.mapNotNull { it.page }.all { it.startsWith("/") })
+    }
+
+    @Test
     fun theSdkIsToldByNameToCollectNothingAboutTheUser() {
         val options = SentryAndroidOptions()
 

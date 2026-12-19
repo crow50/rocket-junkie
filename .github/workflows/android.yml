@@ -63,8 +63,18 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
 
+      # The addresses opt-in reports go to (docs/error-reporting.md). They come from the repository's Actions
+      # secret and variables, not from the code; with none set the APK has no switch, as before.
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          UMAMI_URL: ${{ vars.UMAMI_URL }}
+          UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
+        run: |
+          ./gradlew --no-daemon assembleDebug \
+            "-Procketjunkie.sentryDsn=$SENTRY_DSN" \
+            "-Procketjunkie.umamiUrl=$UMAMI_URL" \
+            "-Procketjunkie.umamiWebsiteId=$UMAMI_WEBSITE_ID"
 
       # Prints the signing certificate digest so two runs can be compared by eye.
       - name: Show APK signing certificate

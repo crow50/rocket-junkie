@@ -36,6 +36,7 @@ import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.telemetry.ErrorReportsOption
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.theme.RocketJunkieTheme
 import app.rocketjunkie.theme.ThemeStore
 import kotlinx.coroutines.flow.first
@@ -76,6 +77,10 @@ class MainActivity : ComponentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         alertedStreamId = intent.getStringExtra(EXTRA_STREAM_ID)?.takeIf { it.isNotBlank() }
         alertedId = intent.getStringExtra(EXTRA_LAUNCH_ID)?.takeIf { it.isNotBlank() } ?: return
+        // Counted only if the user opted in; never which Launch.
+        (application as RocketJunkieApp).errorReporting.record(
+            if (alertedStreamId != null) UsageEvent.StreamAlertOpened else UsageEvent.AlertOpened,
+        )
     }
 
     /** Asks to show notifications once there is something to notify about: a followed Launch. */
@@ -105,7 +110,10 @@ class MainActivity : ComponentActivity() {
             },
         )
         // Once only: a recreated screen restores its pages, including any an alert opened.
-        if (savedInstanceState == null) takeAlert(intent)
+        if (savedInstanceState == null) {
+            (application as RocketJunkieApp).errorReporting.record(UsageEvent.AppOpened)
+            takeAlert(intent)
+        }
         askForNotificationsWhenFollowing()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         // Read before the first frame, so the app never flashes the wrong theme.
@@ -164,6 +172,14 @@ class MainActivity : ComponentActivity() {
                             alertedStreamId = null
                         }
                         val id = openPages.lastOrNull()
+                        // Which kind of screen is showing, for the usage events: never which Launch.
+                        val screen = when {
+                            settingHome -> UsageEvent.ScreenHomeSetup
+                            id == null -> UsageEvent.ScreenList
+                            watchStream?.first == id -> UsageEvent.ScreenWatch
+                            else -> UsageEvent.ScreenLaunchPage
+                        }
+                        LaunchedEffect(screen, id) { reporting.record(screen) }
                         if (settingHome) {
                             BackHandler { settingHome = false }
                             HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
@@ -174,12 +190,14 @@ class MainActivity : ComponentActivity() {
                                     onTheme = {
                                         theme = it
                                         themes.save(it)
+                                        reporting.record(UsageEvent.ThemeChanged)
                                     },
                                     // No control in a build without a DSN: there would be nothing for it to do.
                                     errorReports = if (reporting.available) {
                                         ErrorReportsOption(enabled = reportsOn, onChange = {
                                             reportsOn = it
                                             reporting.setEnabled(it)
+                                            if (it) reporting.record(UsageEvent.ReportingTurnedOn)
                                         })
                                     } else {
                                         null

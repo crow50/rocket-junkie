@@ -1,8 +1,8 @@
-# Crash and error reporting, and usage counts
+# Crash and error reporting, and usage events
 
 Where errors from the app and the Worker go, and what they may and may not hold. Both send to the owner's own
-GlitchTip (a Sentry-compatible receiver), never to a third party. The app also counts a few anonymous events
-(see below), through the same switch and to the same place. See
+GlitchTip (a Sentry-compatible receiver), never to a third party. The app also sends anonymous usage events
+(see below), through the same switch, to the owner's own Umami as well. See
 [ADR-0010](adr/0010-opt-in-error-reporting-to-our-own-glitchtip.md) for why.
 
 |  | Android app | Worker |
@@ -11,27 +11,53 @@ GlitchTip (a Sentry-compatible receiver), never to a third party. The app also c
 | GlitchTip project | `rocket-junkie-android` | `rocket-junkie-worker` |
 | Who turns it on | the user, with the switch under the **Crash reports and usage** button at the top of the list. Off by default. | the owner, by setting the `SENTRY_DSN` Worker secret |
 | Where the DSN is kept | a Gradle property, `rocketjunkie.sentryDsn`, outside the repository | a Worker secret |
-| Without a DSN | nothing is sent, and the app shows no switch | nothing is sent |
+| Without a DSN | no crash reports (the app still has a switch if it has an Umami address, below) | nothing is sent |
 
 No DSN is committed. A Sentry DSN is an ingest key, not a login: it only lets someone send events to that
 project. It still ships inside every APK that has one, so treat it as public, and keep it out of the repository
 so it is not harvested from here and can be rotated without a code change.
 
-## Usage counts (app only)
+## Usage events (app only)
 
-Besides a crash, the app counts a closed list of events (`UsageEvent` in `ErrorReporting.kt`). Each is a fixed
-name and nothing else. They go only when the same switch is on, and one that is off or has no DSN sends and
-queues nothing.
+Besides a crash, the app sends a closed list of events (`UsageEvent` in `ErrorReporting.kt`). Each is a fixed
+name and nothing else varies. They go only when the same switch is on, and a switch that is off, or a build with
+nothing to send to, sends and queues nothing.
 
-| Event | Meant to answer |
+**Broadened on 2026-12-19, on purpose, while the app is being built.** Until then there were four reminder counts
+and no phone model. The owner asked for as much as is useful for building and debugging, to be scoped back
+afterwards. What is still never collected is below, and did not change. Scoping back is deleting entries from the
+enum, and the fields from `UmamiClient`, with the notice (`error_reports_*` strings) following.
+
+Where each goes:
+
+| Receiver | Gets | Why |
+|---|---|---|
+| GlitchTip | crashes, and the four reminder events | an error tracker keeps every event it is sent, so it gets only the few that answer a question |
+| Umami (the owner's, `UmamiReporter`) | every event below | a usage counter: screens as page views, the rest as named events |
+
+| Event | When |
 |---|---|
-| `reminder_on_time` | A reminder went off within a minute of its time. The count that makes the next three mean something. |
-| `reminder_late_1_to_5_min`, `reminder_late_5_to_30_min`, `reminder_late_over_30_min` | How late the system delivered one. Without the exact-alarm permission Android may hold a reminder back by up to an hour ([alerts.md](alerts.md)), and this is how the owner learns how often that happens on real phones. |
+| `reminder_on_time`, `reminder_late_1_to_5_min`, `reminder_late_5_to_30_min`, `reminder_late_over_30_min` | A reminder went off, and how late. Without the exact-alarm permission Android may hold one back by up to an hour ([alerts.md](alerts.md)); this is how the owner learns how often that happens on real phones. |
+| `app_opened` | The user opened the app (not a background start for an alert or a push). |
+| `reporting_turned_on` | The user has just turned the switch on. |
+| `screen_list`, `screen_launch_page`, `screen_watch`, `screen_home_setup` | Which kind of screen shows. Page views in Umami (`/list`, `/launch`, `/watch`, `/home`). Never which Launch. |
+| `alert_opened`, `stream_alert_opened` | A tap on an alert, or on a "Stream is live" alert, opened the app. |
+| `followed`, `auto_followed`, `unfollowed` | A Launch was followed by hand, by the Visibility rule (one event per round), or unfollowed. Only when something changed. |
+| `home_set`, `home_cleared` | Home was set or cleared. Never where. |
+| `sighting_saw`, `sighting_did_not_see`, `sighting_skipped` | The answer to "Did you see it?". Never which Launch. |
+| `theme_changed` | The theme was changed. Never to which. |
 
-An event holds its name, the release and environment, the app version and the Android version. It does **not**
-hold the phone model (a crash does), the Launch, its name or time, how far ahead the reminder was, or whether the
-permission was given. The name is the only thing that varies, so a reader of the receiver sees counts of
-four things and cannot tell phones apart. Alarms set by an older build carry no due time and are not counted.
+Every Umami event also carries, so a bug can be matched to a phone: the **app version and build type**, **Android
+version and SDK level**, the phone's **make and model**, its **language** and **screen size**. They are
+the same for every phone of one model, version and language, so they are no ID. A named event carries the screen
+it happened on (`/list`, ...). GlitchTip's reminder events keep their old shape: the name, release,
+environment, app version and Android version, and no model.
+
+Umami works two things out itself: the operating system and device kind (from the user agent the app sends,
+`Mozilla/5.0 (Linux; Android <version>; <model>) RocketJunkie/<version>`, which has to start like a browser's or
+Umami drops the event) and a **country**, from the connection. It keeps **no IP address** (its `session` table has
+none) and the notice says so. Region and city are kept if Umami can work them out; it did not for the one
+connection tried.
 
 A message that is not on the list is dropped by `scrubEvent`, and a crash never keeps one, so the list cannot
 grow by accident: adding an event is a change to the enum, to this table and to the text in the switch's sheet.
@@ -46,8 +72,8 @@ Only these, for a crash in the app or an error in the Worker:
 
 ## What a report never holds
 
-(The same goes for a usage count.) Location or Home, what the user follows, any ID for the user or the device (the SDK's install id, device id,
-serial, device name), an IP address, the error's **message** (code can put what it was given into one, and for
+(The same goes for a usage event.) Location (exact; see above for the country Umami works out) or Home, what the user follows, any ID for the user or the device (the SDK's install id, device id,
+serial, device name), a full IP address (GlitchTip keeps a masked network prefix, below), the error's **message** (code can put what it was given into one, and for
 Home that is a place the user lives), breadcrumbs, request URLs, headers, cookies, query strings, bodies, local
 variables, screenshots, view hierarchies, sessions and performance traces.
 
@@ -63,21 +89,37 @@ This is enforced twice, and tested, so a later SDK default cannot quietly widen 
 2. **Scrubbed before sending.** `beforeSend` removes the rest and rebuilds `contexts` from an allow-list
    (`scrubEvent` in the app, `scrubEvent` in `backend/src/telemetry.ts`).
 
-The receiving project also has IP scrubbing on, for events that arrive through a tunnel.
+The receiving project has IP scrubbing on, and that is **not** the same as no address. The SDK sends none, but
+GlitchTip fills in the connection's address itself, and through the tunnel that is the sender's real address (from
+Cloudflare's `CF-Connecting-IP`), not Cloudflare's. With scrubbing on it keeps a masked form: seen on 2026-12-19
+for a crash from the test phone, `user.ip_address` was `2603:9001:9840:a27::`, the IPv6 network prefix with the
+rest zeroed. That is not the phone's address, but it is the home network's, so the sheet says it. Umami keeps no
+address at all (its `session` table has no such column), only a country. To keep none in GlitchTip the address
+would have to be removed at the edge, before it arrives; Cloudflare's "remove visitor IP headers" transform does
+that for the whole zone, which would also take away the Worker's rate-limit key (`CF-Connecting-IP`), so it is
+not set.
 
 Tests: `app/src/test/.../telemetry/` runs the real Android SDK with the app's options and searches the envelope
 it would send for a Home, an IP address, a device name and a device id. `backend/test/telemetry.test.ts` does the
 same for the Worker, with a request that carries an IP, a user agent, a location and Cloudflare's `cf` data.
 
-## Android: building with a DSN
+## Android: building with the addresses
 
-Reports are available only in a build that has a DSN. CI builds have none, so they show no switch. To build one
-that can report, give Gradle the DSN of the `rocket-junkie-android` project, outside the repository:
+Nothing here is in the repository. A build has a switch only if it has a GlitchTip DSN, an Umami address and site,
+or both; each unlocks its own part. Give Gradle the values, outside the repository:
 
 ```
-# ~/.gradle/gradle.properties (or the GRADLE_USER_HOME you build with), or -Procketjunkie.sentryDsn=...
-rocketjunkie.sentryDsn=https://<key>@<public GlitchTip host>/<project id>
+# ~/.gradle/gradle.properties (or the GRADLE_USER_HOME you build with), or -P on the command line
+rocketjunkie.sentryDsn=https://<key>@<public GlitchTip host>/<project id>       # the rocket-junkie-android project
+rocketjunkie.umamiUrl=https://<public host>                                      # https; the app adds /api/send
+rocketjunkie.umamiWebsiteId=<the Umami site's id>
 ```
+
+An Umami address that is not `https` is refused, except a loopback one (`UmamiConfig`).
+
+**CI builds** get them from the repository's Actions settings, which the workflow passes to Gradle for the APK
+build only: the secret `SENTRY_DSN` and the variables `UMAMI_URL` and `UMAMI_WEBSITE_ID`. Without them the APK has
+no switch, as before.
 
 The SDK's own start-up is off in the manifest (`io.sentry.auto-init`), so it never runs on its own. The app
 starts it at launch only if the user has turned the switch on, and `Sentry.close()` stops it as soon as they
@@ -100,19 +142,18 @@ The receiver and its two projects (`rocket-junkie-android`, `rocket-junkie-worke
 run on the owner's home server and are documented for operators in `claude-workspace/sentry/README.md` on that
 machine, not here.
 
-**Reach, as of 2026-12-19: the home network only.** The receiver listens on the server's LAN address and its
-Tailscale address. A phone away from home Wi-Fi cannot reach either (a private address is not routable, and the
-test phone has no Tailscale), so a report or count from a phone on mobile data or other Wi-Fi is not delivered.
-The SDK is meant to keep an envelope it could not send and try again later, so it should arrive the next time
-the phone is at home; that has not been tested here. The
-Worker's `SENTRY_DSN` has to be `https`, so it cannot use this address at all.
+**Reach, as of 2026-12-19: public, for ingest only.** A Cloudflare Tunnel (outbound only, no port open)
+forwards exactly three paths on the owner's public host: `POST /api/2/envelope/` and `/api/3/envelope/`
+(GlitchTip, the app's and the Worker's projects) and `POST /api/send` (Umami's event endpoint). Everything else on
+that host, including both web interfaces, is a 404 at the edge. So a phone on mobile data or any Wi-Fi reaches
+them, and so does the Worker, which needs `https`. The operator's notes (the tunnel, how to add a path, how to
+stop it) are in `claude-workspace/sentry/README.md` on the owner's machine.
 
-Reports from everywhere need a public `https` address that forwards only the two projects' ingest paths
-(`/api/<id>/envelope/`), for example a Cloudflare Tunnel, and a DSN that names it. That is not set up. It
-exposes the receiver to the internet, which is the owner's decision, and the unauthenticated ingest then needs a
-rate limit at the edge (ADR-0010).
+Anyone who has a project's key or Umami's site id can post events to it, and both are in every APK. The answer is
+what the notes already say: rotate a key, stop the tunnel, or put a rate limit on the host at the edge (ADR-0010),
+which is not set up. Umami's `default` site is what the events go to until the owner makes a site for this app;
+the id is a build setting, so changing it needs no code.
 
-A debug build blocks unencrypted HTTP except to the phone's own `127.0.0.1`, so a DSN naming the home server's
-`http://` LAN address does nothing in one. To try reporting from a phone at home, use a DSN with host
-`127.0.0.1:9000` and `adb reverse tcp:9000 tcp:9000` (the receiver's port), and remove it afterwards with
-`adb reverse --remove tcp:9000`.
+A debug build blocks unencrypted HTTP except to the phone's own `127.0.0.1`. To try reporting from a phone at
+home against a receiver that is not public, use an address with host `127.0.0.1` and
+`adb reverse tcp:<port> tcp:<port>`, and remove it afterwards with `adb reverse --remove tcp:<port>`.

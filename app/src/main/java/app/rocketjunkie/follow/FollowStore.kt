@@ -2,6 +2,7 @@ package app.rocketjunkie.follow
 
 import android.content.Context
 import app.rocketjunkie.alerts.Follows
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.Visibility
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +30,11 @@ class InMemoryFollowPersistence : FollowPersistence {
  * The Launches the user follows, kept only on this device (a Follow is an opt-in to alerts, and
  * nothing about it goes to our server). Also what the alerts ask whether a Launch is followed.
  */
-class FollowStore(private val persistence: FollowPersistence) : Follows {
+class FollowStore(
+    private val persistence: FollowPersistence,
+    /** Told that a Follow changed, never which Launch ([UsageEvent]); a no-op unless the app wires it. */
+    private val onEvent: (UsageEvent) -> Unit = {},
+) : Follows {
     private val lock = Any()
     private var records: Map<String, FollowRecord> = persistence.load()
     private val _followed = MutableStateFlow(followedIn(records))
@@ -40,13 +45,13 @@ class FollowStore(private val persistence: FollowPersistence) : Follows {
     override fun isFollowed(launchId: String): Boolean = synchronized(lock) { records[launchId]?.following == true }
 
     /** Follows by hand. A Launch the user had unfollowed is followed again. */
-    fun follow(launchId: String) = change { it + (launchId to FollowRecord(FollowSource.Manual)) }
+    fun follow(launchId: String) = change(UsageEvent.Followed) { it + (launchId to FollowRecord(FollowSource.Manual)) }
 
     /** Follows by hand when [following] is true, otherwise unfollows. */
     fun set(launchId: String, following: Boolean) = if (following) follow(launchId) else unfollow(launchId)
 
     /** Unfollows, and remembers it, so the Launch is not followed again by itself. */
-    fun unfollow(launchId: String) = change { current ->
+    fun unfollow(launchId: String) = change(UsageEvent.Unfollowed) { current ->
         val record = current[launchId] ?: return@change current
         current + (launchId to record.copy(dismissed = true))
     }
@@ -62,15 +67,17 @@ class FollowStore(private val persistence: FollowPersistence) : Follows {
             newlyFollowed = chosen
             current + chosen.associateWith { FollowRecord(FollowSource.Auto) }
         }
+        if (newlyFollowed.isNotEmpty()) onEvent(UsageEvent.AutoFollowed)
         return newlyFollowed
     }
 
-    private fun change(edit: (Map<String, FollowRecord>) -> Map<String, FollowRecord>) = synchronized(lock) {
+    private fun change(event: UsageEvent? = null, edit: (Map<String, FollowRecord>) -> Map<String, FollowRecord>) = synchronized(lock) {
         val updated = edit(records)
         if (updated == records) return
         persistence.save(updated)
         records = updated
         _followed.value = followedIn(updated)
+        if (event != null) onEvent(event)
     }
 
     private fun followedIn(records: Map<String, FollowRecord>): Set<String> =

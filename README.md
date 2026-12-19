@@ -24,7 +24,7 @@ Repeat steps 1 to 3 with the newer run, then tap the new `app-debug.apk` and cho
 - Run unit tests (Robolectric, no emulator needed): `./gradlew testDebugUnitTest`
 - Build the debug APK: `./gradlew assembleDebug` (output: `app/build/outputs/apk/debug/app-debug.apk`)
 - Checks that need a real phone (notifications, alarms, looks) are run with `scripts/device/phone`: see [docs/device-testing.md](docs/device-testing.md).
-- Crash reports and a few anonymous usage counts are opt-in and only in a build that has a DSN, which is not in the repository: see [docs/error-reporting.md](docs/error-reporting.md).
+- Crash reports and anonymous usage events are opt-in, and only in a build that has the addresses to send them to, which are not in the repository: see [docs/error-reporting.md](docs/error-reporting.md).
 - The app reads from the deployed Worker named by `rocketjunkie.apiBaseUrl` in `gradle.properties` (`https://rocketjunkie.earthtoorbit.space`; the old `workers.dev` address still answers, see [docs/cloudflare.md](docs/cloudflare.md)). Point a build somewhere else with `-Procketjunkie.apiBaseUrl=https://<your-worker>.workers.dev` (or set it in `~/.gradle/gradle.properties`).
 
 ### Debug signing key

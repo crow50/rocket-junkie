@@ -156,14 +156,14 @@
     <string name="stream_never">No stream was listed</string>
     <string name="stream_listed">▶ Stream</string>
     <string name="tile_tbd">TBD</string>
-    <!-- Crash reports and usage counts: off until the user turns them on (docs/error-reporting.md). -->
+    <!-- Crash reports and usage events: off until the user turns them on (docs/error-reporting.md). -->
     <string name="error_reports_button">Crash reports and usage</string>
     <string name="error_reports_title">Crash reports and usage</string>
     <string name="error_reports_switch">Send crash reports and usage</string>
     <string name="error_reports_body">Off unless you turn it on. If the app crashes, it sends the developer one report, so the crash can be fixed.</string>
     <string name="error_reports_includes">A report holds the kind of error and where in the app\'s code it happened, the app version, and your phone\'s model and Android version.</string>
-    <string name="error_reports_usage">It also counts a few things that happen, with no detail: for example, whether a reminder came on time or late. Each count is a fixed name, the app version and your Android version, never your phone\'s model.</string>
-    <string name="error_reports_excludes">It never holds your location, what you follow, an ID for you or your phone, or the error\'s message text. Your IP address is not kept with it. Turn this off at any time.</string>
+    <string name="error_reports_usage">It also sends usage events while you use the app: which screen you are on, and when you follow or unfollow a Launch, set or clear Home, answer \"Did you see it?\", change the theme or open an alert, and whether a reminder came on time or late. Each event is a fixed name with the app version, your phone\'s make and model, Android version, language and screen size.</string>
+    <string name="error_reports_excludes">It never holds your exact location, where Home is, which Launches you follow, an ID for you or your phone, or the error\'s message text. Of your connection, usage events keep only a country, and crash reports keep only the network part of your IP address with the rest masked, never the whole address. Turn this off at any time.</string>
     <string name="theme">Theme</string>
     <string name="theme_system">Match system</string>
     <string name="theme_light">Light</string>

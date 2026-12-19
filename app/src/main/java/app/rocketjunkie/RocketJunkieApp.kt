@@ -21,8 +21,14 @@ import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
 import app.rocketjunkie.telemetry.ErrorReportsStore
+import app.rocketjunkie.telemetry.CompositeReporter
 import app.rocketjunkie.telemetry.ErrorReporting
+import app.rocketjunkie.telemetry.Reporter
 import app.rocketjunkie.telemetry.SentryReporter
+import app.rocketjunkie.telemetry.UmamiClient
+import app.rocketjunkie.telemetry.UmamiConfig
+import app.rocketjunkie.telemetry.UmamiReporter
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
 import app.rocketjunkie.visibility.SightingStore
 
@@ -39,22 +45,36 @@ open class RocketJunkieApp : Application() {
         PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX).start()
     }
 
-    /** Opt-in crash reports. Off until the user turns them on; unavailable in a build without a DSN. */
+    /**
+     * Opt-in crash reports and usage events. Off until the user turns them on. Crashes and the reminder counts go
+     * to GlitchTip (needs a DSN), every usage event to Umami (needs its address and site); a build with neither
+     * has nothing to send and no control for it.
+     */
     open val errorReporting: ErrorReporting by lazy {
         val dsn = BuildConfig.SENTRY_DSN
         val release = "app.rocketjunkie@${BuildConfig.VERSION_NAME}"
         val environment = if (BuildConfig.DEBUG) "debug" else "release"
-        ErrorReporting(ErrorReportsStore(this), SentryReporter(this, dsn, release, environment), available = dsn.isNotBlank())
+        val umami = UmamiConfig.of(BuildConfig.UMAMI_URL, BuildConfig.UMAMI_WEBSITE_ID)
+        val reporters = buildList<Reporter> {
+            if (dsn.isNotBlank()) add(SentryReporter(this@RocketJunkieApp, dsn, release, environment))
+            if (umami != null) {
+                add(UmamiReporter(umami, UmamiClient.of(this@RocketJunkieApp, BuildConfig.VERSION_NAME, BuildConfig.DEBUG)))
+            }
+        }
+        ErrorReporting(ErrorReportsStore(this), CompositeReporter(reporters), available = reporters.isNotEmpty())
     }
+
+    /** What the stores below tell the reporting about, if the user opted in. Never which Launch or where. */
+    private fun recordUsage(event: UsageEvent) = errorReporting.record(event)
 
     private val settings by lazy { LaunchListSettingsStore(this) }
 
     /** What the user follows, and Home, both kept only on this device. */
-    private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this)) }
-    val homeStore by lazy { HomeStore(this) }
+    private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this), onEvent = ::recordUsage) }
+    val homeStore by lazy { HomeStore(this, onEvent = ::recordUsage) }
 
     /** Answers to "Did you see it?" and the thresholds they tune: on this phone only. */
-    private val sightings by lazy { SightingStore(SharedPreferencesSightingPersistence(this)) }
+    private val sightings by lazy { SightingStore(SharedPreferencesSightingPersistence(this), onEvent = ::recordUsage) }
 
     /** The base URL is the `rocketjunkie.apiBaseUrl` build setting, so a build can point at a fixture server. */
     private val source by lazy {

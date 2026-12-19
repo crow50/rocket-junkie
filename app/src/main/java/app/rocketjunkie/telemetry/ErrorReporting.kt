@@ -39,16 +39,53 @@ class ErrorReportsStore(context: Context) {
 }
 
 /**
- * The few things the app counts besides crashes. A closed list: an event is one of these names and nothing else,
- * with no value, ID, time or place attached, so it can say that something happened but never to whom or where.
+ * What the app counts besides crashes. A closed list: an event is one of these names and nothing else, with no
+ * Launch, ID, place or time attached, so it can say that something happened but never to whom or where.
  * [scrubEvent] drops any message that is not one of these.
+ *
+ * Every event goes to Umami ([UmamiReporter]). Only the ones with [toGlitchTip] also go to GlitchTip, which is an
+ * error tracker and keeps each one: the reminder counts, which are few and answer a question about delivery.
+ * An event with a [page] is a page view in Umami (a screen), not a named event.
  */
-enum class UsageEvent(val eventName: String) {
+enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, val page: String? = null) {
     /** A reminder went off within a minute of its time. The count that makes the late ones mean something. */
-    ReminderOnTime("reminder_on_time"),
-    ReminderLate1To5Min("reminder_late_1_to_5_min"),
-    ReminderLate5To30Min("reminder_late_5_to_30_min"),
-    ReminderLateOver30Min("reminder_late_over_30_min"),
+    ReminderOnTime("reminder_on_time", toGlitchTip = true),
+    ReminderLate1To5Min("reminder_late_1_to_5_min", toGlitchTip = true),
+    ReminderLate5To30Min("reminder_late_5_to_30_min", toGlitchTip = true),
+    ReminderLateOver30Min("reminder_late_over_30_min", toGlitchTip = true),
+
+    /** The app was opened by the user (not started by an alert or a push in the background). */
+    AppOpened("app_opened"),
+
+    /** The user has just turned the switch on, so this is the first event of a run of them. */
+    ReportingTurnedOn("reporting_turned_on"),
+
+    // The screens. Which Launch is never said, only which kind of screen.
+    ScreenList("screen_list", page = "/list"),
+    ScreenLaunchPage("screen_launch_page", page = "/launch"),
+    ScreenWatch("screen_watch", page = "/watch"),
+    ScreenHomeSetup("screen_home_setup", page = "/home"),
+
+    /** A tap on an alert opened a Launch's page. */
+    AlertOpened("alert_opened"),
+
+    /** A tap on a "Stream is live" alert opened the Stream. */
+    StreamAlertOpened("stream_alert_opened"),
+    ThemeChanged("theme_changed"),
+
+    /** A Launch was followed by hand, followed by itself (Likely or Possible), or unfollowed. Never which Launch. */
+    Followed("followed"),
+    AutoFollowed("auto_followed"),
+    Unfollowed("unfollowed"),
+
+    /** Home was set or cleared. Never where. */
+    HomeSet("home_set"),
+    HomeCleared("home_cleared"),
+
+    /** The answers to "Did you see it?". */
+    SightingSaw("sighting_saw"),
+    SightingDidNotSee("sighting_did_not_see"),
+    SightingSkipped("sighting_skipped"),
     ;
 
     companion object {
@@ -74,8 +111,17 @@ interface Reporter {
     fun record(event: UsageEvent)
 }
 
+/** Sends to each of [reporters]: GlitchTip for crashes and the reminder counts, Umami for the rest. */
+class CompositeReporter(private val reporters: List<Reporter>) : Reporter {
+    override fun start() = reporters.forEach { it.start() }
+
+    override fun stop() = reporters.forEach { it.stop() }
+
+    override fun record(event: UsageEvent) = reporters.forEach { it.record(event) }
+}
+
 /**
- * The user's choice, and what it does. [available] is false in a build with no DSN (the CI build, for one):
+ * The user's choice, and what it does. [available] is false in a build with no DSN and no Umami address:
  * nothing is ever started and the app shows no control.
  */
 class ErrorReporting(
@@ -120,7 +166,7 @@ class SentryReporter(
     }
 
     override fun record(event: UsageEvent) {
-        if (!Sentry.isEnabled()) return
+        if (!event.toGlitchTip || !Sentry.isEnabled()) return
         Sentry.captureEvent(
             SentryEvent().apply {
                 level = SentryLevel.INFO
