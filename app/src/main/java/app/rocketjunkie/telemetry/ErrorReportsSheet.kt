@@ -41,7 +41,7 @@ fun ErrorReportsButton(option: ErrorReportsOption) {
     if (open) ErrorReportsSheet(option, onDismiss = { open = false })
 }
 
-/** What a report holds and does not, said before the switch, and the switch. Off until the user flips it. */
+/** What a report and a usage count hold and do not, said before the switch, and the switch. Off until the user flips it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ErrorReportsSheet(option: ErrorReportsOption, onDismiss: () -> Unit) {
@@ -50,6 +50,7 @@ fun ErrorReportsSheet(option: ErrorReportsOption, onDismiss: () -> Unit) {
             Text(stringResource(R.string.error_reports_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.error_reports_body))
             Text(stringResource(R.string.error_reports_includes))
+            Text(stringResource(R.string.error_reports_usage))
             Text(stringResource(R.string.error_reports_excludes))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.error_reports_switch), style = MaterialTheme.typography.titleMedium)

@@ -52,17 +52,18 @@ class ErrorReportsScreenTest {
         show(null)
 
         composeRule.onNodeWithText("Hour precision, Go").assertIsDisplayed()
-        composeRule.onAllNodesWithContentDescription("Crash reports").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Crash reports and usage").assertCountEquals(0)
     }
 
     @Test
     fun sayingWhatAReportHoldsAndDoesNotBeforeAnythingIsSwitchedOn() {
         show(ErrorReportsOption(enabled = false) { changes += it })
 
-        composeRule.onNodeWithContentDescription("Crash reports").performClick()
+        composeRule.onNodeWithContentDescription("Crash reports and usage").performClick()
 
         composeRule.onNodeWithText("Off unless you turn it on", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("your phone's model and Android version", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("counts a few things that happen", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("never holds your location", substring = true).assertIsDisplayed()
         composeRule.onNode(isToggleable()).assertIsOff()
         assertEquals(emptyList<Boolean>(), changes)
@@ -71,7 +72,7 @@ class ErrorReportsScreenTest {
     @Test
     fun theSwitchIsTheOnlyWayItGetsTurnedOn() {
         show(ErrorReportsOption(enabled = false) { changes += it })
-        composeRule.onNodeWithContentDescription("Crash reports").performClick()
+        composeRule.onNodeWithContentDescription("Crash reports and usage").performClick()
 
         // As elsewhere in these tests, a click inside a sheet goes through its semantics.
         composeRule.onNode(isToggleable()).performSemanticsAction(SemanticsActions.OnClick)

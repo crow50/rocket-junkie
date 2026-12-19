@@ -4,19 +4,23 @@ import android.content.Context
 import io.sentry.ITransportFactory
 import io.sentry.Sentry
 import io.sentry.SentryEvent
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.protocol.App
 import io.sentry.protocol.Device
+import io.sentry.protocol.Message
 import io.sentry.protocol.OperatingSystem
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryRuntime
 import io.sentry.protocol.SentryStackFrame
+import java.time.Duration
 
 /**
- * Crash reports (docs/error-reporting.md): off until the user turns them on, kept only on this phone, and
- * sent only to the owner's own GlitchTip. What a report holds is fixed by [scrubEvent] and [configureReporting].
+ * Crash reports and a few usage events (docs/error-reporting.md): off until the user turns them on, kept only
+ * on this phone, and sent only to the owner's own GlitchTip. What a report holds is fixed by [scrubEvent] and
+ * [configureReporting].
  */
 class ErrorReportsStore(context: Context) {
     private val prefs = context.getSharedPreferences("error_reports", Context.MODE_PRIVATE)
@@ -33,11 +37,40 @@ class ErrorReportsStore(context: Context) {
     }
 }
 
+/**
+ * The few things the app counts besides crashes. A closed list: an event is one of these names and nothing else,
+ * with no value, ID, time or place attached, so it can say that something happened but never to whom or where.
+ * [scrubEvent] drops any message that is not one of these.
+ */
+enum class UsageEvent(val eventName: String) {
+    /** A reminder went off within a minute of its time. The count that makes the late ones mean something. */
+    ReminderOnTime("reminder_on_time"),
+    ReminderLate1To5Min("reminder_late_1_to_5_min"),
+    ReminderLate5To30Min("reminder_late_5_to_30_min"),
+    ReminderLateOver30Min("reminder_late_over_30_min"),
+    ;
+
+    companion object {
+        fun named(name: String?): UsageEvent? = entries.firstOrNull { it.eventName == name }
+
+        /** How a reminder that arrived [lateness] after its time is counted. Early (a clock change) counts as on time. */
+        fun forReminder(lateness: Duration): UsageEvent = when {
+            lateness < Duration.ofMinutes(1) -> ReminderOnTime
+            lateness < Duration.ofMinutes(5) -> ReminderLate1To5Min
+            lateness < Duration.ofMinutes(30) -> ReminderLate5To30Min
+            else -> ReminderLateOver30Min
+        }
+    }
+}
+
 /** Starts and stops the thing that sends reports. A fake in tests, [SentryReporter] in the app. */
 interface Reporter {
     fun start()
 
     fun stop()
+
+    /** Counts one [UsageEvent]. Only called while reporting is on. */
+    fun record(event: UsageEvent)
 }
 
 /**
@@ -55,6 +88,11 @@ class ErrorReporting(
     /** Called as the app starts: reports run only for someone who already opted in. */
     fun start() {
         if (enabled) reporter.start()
+    }
+
+    /** Counts a usage event, if the user opted in. Otherwise nothing happens: nothing is queued for later. */
+    fun record(event: UsageEvent) {
+        if (enabled) reporter.record(event)
     }
 
     /** The user's choice from the control. Turning off stops the SDK at once; nothing queued is sent later. */
@@ -78,6 +116,16 @@ class SentryReporter(
 
     override fun stop() {
         Sentry.close()
+    }
+
+    override fun record(event: UsageEvent) {
+        if (!Sentry.isEnabled()) return
+        Sentry.captureEvent(
+            SentryEvent().apply {
+                level = SentryLevel.INFO
+                message = Message().apply { formatted = event.eventName }
+            },
+        )
     }
 }
 
@@ -132,8 +180,9 @@ fun configureReporting(
 
 /**
  * What may leave the phone about a crash: the exception's class and where in the code it happened, the app's
- * version, and the phone's model and Android version. The rest is removed after the SDK has added its own, so
- * an SDK update that collects more cannot widen what is sent.
+ * version, and the phone's model and Android version. A usage event keeps its fixed name, the app version and
+ * the Android version, and no phone model. The rest is removed after the SDK has added its own, so an SDK
+ * update that collects more cannot widen what is sent.
  *
  * Exception messages go too: the code can put what it was given into one (a number that would not parse
  * quotes the text typed, which for Home is where the user lives).
@@ -146,7 +195,9 @@ fun scrubEvent(event: SentryEvent): SentryEvent {
     event.setExtras(null)
     event.serverName = null
     event.transaction = null
-    event.message = null
+    // Only a usage event keeps a message, and only one of ours; a crash never does.
+    val usage = if (event.exceptions.isNullOrEmpty()) UsageEvent.named(event.message?.formatted) else null
+    event.message = usage?.let { Message().apply { formatted = it.eventName } }
     event.threads = null
     event.logger = null
     event.setModules(null)
@@ -189,7 +240,8 @@ fun scrubEvent(event: SentryEvent): SentryEvent {
             },
         )
     }
-    device?.let {
+    // A usage event is about the app, not the phone: the model is kept for crashes only.
+    device?.takeIf { usage == null }?.let {
         contexts.setDevice(
             Device().apply {
                 manufacturer = it.manufacturer

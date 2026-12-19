@@ -24,6 +24,10 @@ class ErrorReportingTest {
         override fun stop() {
             calls += "stop"
         }
+
+        override fun record(event: UsageEvent) {
+            calls += "record ${event.eventName}"
+        }
     }
 
     private fun reporting(reporter: Reporter, available: Boolean = true) =
@@ -90,5 +94,44 @@ class ErrorReportingTest {
         reporting(reporter, available = false).start()
 
         assertEquals(emptyList<String>(), reporter.calls)
+    }
+
+    @Test
+    fun usageIsCountedOnlyWhileTheUserHasItOn() {
+        val reporter = FakeReporter()
+        val reporting = reporting(reporter)
+
+        reporting.record(UsageEvent.ReminderOnTime)
+        reporting.setEnabled(true)
+        reporting.record(UsageEvent.ReminderLate5To30Min)
+        reporting.setEnabled(false)
+        reporting.record(UsageEvent.ReminderOnTime)
+
+        assertEquals(listOf("start", "record reminder_late_5_to_30_min", "stop"), reporter.calls)
+    }
+
+    @Test
+    fun aBuildWithoutADsnCountsNothing() {
+        val reporter = FakeReporter()
+        ErrorReportsStore(context).save(true)
+
+        reporting(reporter, available = false).record(UsageEvent.ReminderOnTime)
+
+        assertEquals(emptyList<String>(), reporter.calls)
+    }
+
+    @Test
+    fun aReminderIsCountedByHowLateItCame() {
+        fun counted(seconds: Long) = UsageEvent.forReminder(java.time.Duration.ofSeconds(seconds))
+
+        assertEquals(UsageEvent.ReminderOnTime, counted(-30))
+        assertEquals(UsageEvent.ReminderOnTime, counted(0))
+        assertEquals(UsageEvent.ReminderOnTime, counted(59))
+        assertEquals(UsageEvent.ReminderLate1To5Min, counted(60))
+        assertEquals(UsageEvent.ReminderLate1To5Min, counted(299))
+        assertEquals(UsageEvent.ReminderLate5To30Min, counted(300))
+        assertEquals(UsageEvent.ReminderLate5To30Min, counted(1799))
+        assertEquals(UsageEvent.ReminderLateOver30Min, counted(1800))
+        assertEquals(UsageEvent.ReminderLateOver30Min, counted(3 * 3600))
     }
 }

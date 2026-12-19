@@ -78,7 +78,9 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   GlitchTip by class and stack only: no message, request, URL, header, IP, user agent, location or `cf` data,
   with every `dataCollection` category off. Enforced by test (`test/telemetry.test.ts`); see
   [error-reporting.md](error-reporting.md).
-- [ ] **Describe this in the privacy policy and Play data-safety form.** Ticketed in
+- [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
+  the anonymous usage counts ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
+  reports and usage" button is the privacy notice until then. Ticketed in
   [#26](https://github.com/crow50/rocket-junkie/issues/26).
 
 ### Supply chain

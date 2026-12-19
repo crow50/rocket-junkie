@@ -36,6 +36,11 @@ should know.
 
 The permission is a special one that Google Play expects an app to justify in its listing (#26, #27).
 
+## Counting how late reminders come
+
+With the user's opt-in, each reminder that goes off is counted as on time or by how late it was (under 1 min,
+1 to 5, 5 to 30, over 30 min), with nothing about which Launch. See [error-reporting.md](error-reporting.md).
+
 ## What can still hold a reminder back
 
 From Android's documentation, not measured here: force-stopping the app removes its alarms until it is

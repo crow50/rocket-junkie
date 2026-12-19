@@ -121,6 +121,47 @@ class ErrorReportsOnTheWireTest {
     }
 
     @Test
+    fun aUsageEventHoldsItsFixedNameAndTheAppAndAndroidVersionOnly() {
+        val capture = Capture()
+        startReporting(capture)
+        Sentry.setUser(User().apply { id = "pixel-serial-0042"; ipAddress = "198.51.100.77"; username = "Alex" })
+        Sentry.setTag("home", "51.50735,-0.12776")
+        Sentry.setExtra("name", "Alex's Pixel")
+
+        SentryReporter(context, "unused", "unused", "unused").record(UsageEvent.ReminderLate5To30Min)
+
+        val body = synchronized(capture.sent) { capture.sent.joinToString("\n") }
+        assertTrue(body, body.contains("reminder_late_5_to_30_min"))
+        assertTrue(body, body.contains("\"release\":\"app.rocketjunkie@test\""))
+        assertTrue(body, body.contains("\"os\""))
+        for (value in private) assertFalse("$value in $body", body.contains(value))
+        for (key in listOf("\"user\"", "\"ip_address\"", "\"tags\"", "\"extra\"", "\"breadcrumbs\"", "\"model\"", "\"manufacturer\"", "\"timezone\"", "\"locale\"", "\"sid\"", "\"exception\"")) {
+            assertFalse("$key in $body", body.contains(key))
+        }
+    }
+
+    @Test
+    fun aMessageThatIsNotOneOfOursNeverLeaves() {
+        val capture = Capture()
+        startReporting(capture)
+
+        Sentry.captureMessage("home is 51.50735,-0.12776")
+
+        val body = synchronized(capture.sent) { capture.sent.joinToString("\n") }
+        assertFalse(body, body.contains("51.50735"))
+        assertFalse(body, body.contains("\"message\""))
+    }
+
+    @Test
+    fun aCrashNeverKeepsAMessageEvenIfItIsOneOfOurNames() {
+        val event = SentryEvent(IllegalStateException("boom")).apply {
+            message = Message().apply { formatted = UsageEvent.ReminderOnTime.eventName }
+        }
+
+        assertNull(scrubEvent(event).message)
+    }
+
+    @Test
     fun theSdkStartsNothingOnItsOwn() {
         // Only ErrorReporting starts it, and only for someone who opted in.
         assertFalse(Sentry.isEnabled())

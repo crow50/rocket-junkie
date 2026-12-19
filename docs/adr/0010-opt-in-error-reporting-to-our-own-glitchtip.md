@@ -8,10 +8,15 @@ Home and Follows still never leave the phone.
   the switch says what a report holds before it is flipped. The Worker has no users to ask; it reports when
   the owner sets its secret.
 - **Our own receiver, not a vendor's.** Reports go to a GlitchTip the owner runs, so no third party receives
-  them. The cost is that the owner operates it; it is exposed to the internet only for ingest.
+  them. The cost is that the owner operates it. For phones away from home it would have to be exposed to the
+  internet for ingest only, which is not done yet: today it is reachable from the home network only.
 - **Class and stack only.** No messages, IDs, location, breadcrumbs or request data. Messages are dropped
   because code can put what it was given into one, and for Home that is where the user lives.
-- **Crashes, not behaviour.** No analytics, sessions, performance traces, screenshots or ANR reports.
+- **Crashes, and a few counts, not behaviour.** Besides crashes the app counts a closed list of events, each a
+  fixed name with no value, ID, time or place (so far: whether a reminder came on time or how late it was). They
+  answer a question the owner cannot answer from the server, namely how late Android delivers alerts on real
+  phones. They ride the same switch, which says so. No sessions, performance traces, screenshots or ANR reports,
+  and no screen views or taps.
 - **DSNs outside the repository.** The app's is a build property and the Worker's a secret.
 
 ## Considered Options
@@ -26,7 +31,9 @@ Home and Follows still never leave the phone.
 ## Consequences
 
 - Fewer reports than opt-out would give, and none from CI builds, which carry no DSN.
-- The ingest endpoint is public. Anyone holding the key can send events to that project, which can be rotated
-  in GlitchTip; a rate limit at the edge limits abuse.
+- Once the ingest endpoint is public, anyone holding the key can send events to that project, which can be
+  rotated in GlitchTip; a rate limit at the edge limits abuse.
+- Until then, a phone away from home cannot report. The SDK is meant to keep them and send when the phone is next at home (not tested).
+- The counts are not a user count: with no ID, two events cannot be told to be from one phone, on purpose.
 - The Android SDK is the first non-Google SDK in the app that talks to a network; the data-safety form for
   Play ([#26](https://github.com/crow50/rocket-junkie/issues/26)) must describe this opt-in.
