@@ -63,6 +63,42 @@ class NotificationAlertSchedulerTest {
     }
 
     @Test
+    fun aStreamGoingLiveHasItsOwnChannelAndOpensWatchWithThatStream() {
+        scheduler.post(StreamWentLive("l-42", "Falcon 9 | Starlink 12-3", streamId = "s-9", label = "SpaceX webcast", matchedByUs = false))
+
+        val shown = shadowOf(notifications).allNotifications.single()
+        assertEquals("stream_live", shown.channelId)
+        assertEquals("Stream is live: SpaceX webcast", shown.extras.getString("android.text"))
+        val tap = shadowOf(shown.contentIntent).savedIntent
+        assertEquals("l-42", tap.getStringExtra(MainActivity.EXTRA_LAUNCH_ID))
+        assertEquals("s-9", tap.getStringExtra(MainActivity.EXTRA_STREAM_ID))
+        // Muting the channel mutes only these alerts.
+        val channels = notifications.notificationChannels.map { it.id }
+        assertTrue("stream_live" in channels && channels.size > 1)
+    }
+
+    @Test
+    fun aStreamWeMatchedIsSaidToBeThirdPartyAndOurs() {
+        scheduler.post(StreamWentLive("l-42", "Falcon 9 | Starlink 12-3", "s-9", "Some channel", matchedByUs = true))
+
+        val shown = shadowOf(notifications).allNotifications.single()
+        assertEquals("Stream is live: Some channel (third-party, matched by us)", shown.extras.getString("android.text"))
+    }
+
+    @Test
+    fun aStreamEndingReplacesTheLiveAlertAndOpensTheLaunchPage() {
+        scheduler.post(StreamWentLive("l-42", "Falcon 9 | Starlink 12-3", "s-9", null, matchedByUs = false))
+        scheduler.post(StreamEnded("l-42", "Falcon 9 | Starlink 12-3", "s-9", null))
+
+        val shown = shadowOf(notifications).allNotifications.single()
+        assertEquals("stream_live", shown.channelId)
+        assertEquals("Stream ended", shown.extras.getString("android.text"))
+        val tap = shadowOf(shown.contentIntent).savedIntent
+        assertEquals("l-42", tap.getStringExtra(MainActivity.EXTRA_LAUNCH_ID))
+        assertEquals(null, tap.getStringExtra(MainActivity.EXTRA_STREAM_ID))
+    }
+
+    @Test
     fun targetTimeChangeIsShownOnTheTimeChannelInTheUsersZoneAndOpensTheLaunch() {
         scheduler.post(
             TargetTimeChanged(

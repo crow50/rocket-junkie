@@ -79,6 +79,13 @@ class NotificationAlertScheduler(
                 val to = if (alert.to == SCRUBBED) "$SCRUBBED, inferred by us" else alert.to
                 show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: $to (was ${alert.from})")
             }
+            is StreamWentLive -> {
+                val named = alert.label?.let { ": $it" }.orEmpty()
+                // A Stream we matched ourselves is third-party, and never presented as official.
+                val by = if (alert.matchedByUs) " (third-party, matched by us)" else ""
+                show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream is live$named$by", alert.streamId)
+            }
+            is StreamEnded -> show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream ended")
             is TargetTimeChanged ->
                 show(
                     alert.launchId,
@@ -94,13 +101,14 @@ class NotificationAlertScheduler(
         show(launchId, launchName, REMINDER_CHANNEL, text)
     }
 
-    private fun show(launchId: String, launchName: String, channel: String, text: String) {
+    /** [streamId] is the Stream a tap opens Watch on; without one a tap opens the Launch page. */
+    private fun show(launchId: String, launchName: String, channel: String, text: String, streamId: String? = null) {
         ensureChannels()
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(launchName)
             .setContentText(text)
-            .setContentIntent(openLaunch(launchId))
+            .setContentIntent(openLaunch(launchId, streamId))
             .setAutoCancel(true)
             .build()
         notifications.notify(launchId, channel.hashCode(), notification)
@@ -112,6 +120,8 @@ class NotificationAlertScheduler(
                 NotificationChannel(REMINDER_CHANNEL, "Launch reminders", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(STATUS_CHANNEL, "Status changes", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(TIME_CHANNEL, "Target time changes", NotificationManager.IMPORTANCE_DEFAULT),
+                // Its own channel, so a user can mute going-live alerts apart from the others (#19).
+                NotificationChannel(STREAM_CHANNEL, "Stream live", NotificationManager.IMPORTANCE_HIGH),
             ),
         )
     }
@@ -129,14 +139,16 @@ class NotificationAlertScheduler(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun openLaunch(launchId: String): PendingIntent = PendingIntent.getActivity(
+    private fun openLaunch(launchId: String, streamId: String? = null): PendingIntent = PendingIntent.getActivity(
         context,
         0,
         Intent(context, MainActivity::class.java)
-            .setAction("app.rocketjunkie.OPEN_LAUNCH/$launchId")
+            // A different action for a Stream, so it is a different pending intent than the Launch's own.
+            .setAction("app.rocketjunkie.OPEN_LAUNCH/$launchId" + streamId?.let { "/watch/$it" }.orEmpty())
             // Back to the app that is already open, rather than a second copy on top of it.
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(MainActivity.EXTRA_LAUNCH_ID, launchId),
+            .putExtra(MainActivity.EXTRA_LAUNCH_ID, launchId)
+            .apply { if (streamId != null) putExtra(MainActivity.EXTRA_STREAM_ID, streamId) },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -144,6 +156,7 @@ class NotificationAlertScheduler(
         const val REMINDER_CHANNEL = "reminders"
         const val STATUS_CHANNEL = "status_changes"
         const val TIME_CHANNEL = "time_changes"
+        const val STREAM_CHANNEL = "stream_live"
 
         internal const val EXTRA_LAUNCH_ID = "app.rocketjunkie.alerts.LAUNCH_ID"
         internal const val EXTRA_LAUNCH_NAME = "app.rocketjunkie.alerts.LAUNCH_NAME"

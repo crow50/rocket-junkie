@@ -40,3 +40,47 @@ class FakeExactAlarmSetup(var allowed: Boolean = false) : ExactAlarmSetup {
     override fun settingsIntent(): android.content.Intent =
         android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
 }
+
+/** Which Streams were told of, in memory. */
+class InMemoryStreamLedger : StreamLedger {
+    private val told = mutableMapOf<String, Set<String>>()
+    private val open = mutableMapOf<String, Set<String>>()
+    override fun told(launchId: String) = told[launchId].orEmpty()
+    override fun open(launchId: String) = open[launchId].orEmpty()
+    override fun save(launchId: String, told: Set<String>, open: Set<String>) {
+        this.told[launchId] = told
+        this.open[launchId] = open
+    }
+}
+
+/** The Streams the read API would give for each Launch; null for one that cannot be read. */
+class FakeStreams : StreamsOfLaunch {
+    val byLaunch = mutableMapOf<String, List<app.rocketjunkie.launchpage.ApiStream>?>()
+    var reads = 0
+    override fun streamsOf(launchId: String): List<app.rocketjunkie.launchpage.ApiStream>? {
+        reads++
+        return byLaunch[launchId]
+    }
+}
+
+fun apiStream(
+    id: String,
+    live: Boolean = false,
+    hidden: Boolean = false,
+    playbackKind: String? = "youtube",
+    title: String? = "SpaceX webcast",
+    derived: Boolean = false,
+) = app.rocketjunkie.launchpage.ApiStream(
+    id = id,
+    url = "https://www.youtube.com/watch?v=abcdefghijk",
+    title = title,
+    publisher = "SpaceX",
+    language = "English",
+    playbackKind = playbackKind,
+    hidden = hidden,
+    live = live,
+    provenance = app.rocketjunkie.launchpage.Provenance(
+        if (derived) app.rocketjunkie.launchpage.ProvenanceClass.DERIVED else app.rocketjunkie.launchpage.ProvenanceClass.ASSERTED,
+        "Launch Library 2", null, null, null, null, emptyList(),
+    ),
+)

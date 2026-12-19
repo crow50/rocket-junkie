@@ -134,6 +134,18 @@ describe("what a poll sends", () => {
     expect(h.sent.map((c) => c.kinds)).toEqual([["stream-live"]]);
   });
 
+  it("sends one message when the webcast ends, and a second go-live after a drop sends a new live message", async () => {
+    const h = harness(ok);
+    await h.observe(FIRST, ll2(TARGET));
+    await h.observe("2026-12-05T09:00:00Z", ll2(TARGET, { live: true }));
+    await h.observe("2026-12-05T09:05:00Z", ll2(TARGET, { live: false }));
+    await h.observe("2026-12-05T09:10:00Z", ll2(TARGET, { live: false }));
+    await h.observe("2026-12-05T09:15:00Z", ll2(TARGET, { live: true }));
+
+    // The backend reports LL2's flag as it flips; the phone decides a repeat is not news (#19).
+    expect(h.sent.map((c) => c.kinds)).toEqual([["stream-live"], ["stream-ended"], ["stream-live"]]);
+  });
+
   it("sends one message about a scrubbed try, and none for the next try that its scrub creates", async () => {
     const h = harness(ok);
     await h.observe(FIRST, ll2(TARGET));

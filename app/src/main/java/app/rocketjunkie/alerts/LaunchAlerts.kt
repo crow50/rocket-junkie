@@ -62,10 +62,17 @@ data class LaunchUpdate(
     }
 }
 
-/** What the phone does with a push data message: the Firebase service hands each one to [onMessage]. */
-class PushMessages(private val alerts: LaunchAlerts) {
+/**
+ * What the phone does with a push data message: the Firebase service hands each one to [onMessage]. A
+ * message that says a webcast went live or ended (docs/push.md) also goes to [streamAlerts], which reads
+ * the Launch's Streams, since the message does not name one.
+ */
+class PushMessages(private val alerts: LaunchAlerts, private val streamAlerts: StreamAlerts? = null) {
     fun onMessage(data: Map<String, String>) {
-        LaunchUpdate.fromDataMessage(data)?.let(alerts::onPush)
+        val update = LaunchUpdate.fromDataMessage(data) ?: return
+        alerts.onPush(update)
+        val kinds = data["change"].orEmpty().split(',')
+        if ("stream-live" in kinds || "stream-ended" in kinds) streamAlerts?.onStreamChange(update.launchId, update.name)
     }
 }
 
@@ -90,6 +97,27 @@ data class StatusChanged(
     override val launchName: String,
     val from: String,
     val to: String,
+) : ChangeAlert
+
+/**
+ * A followed Launch's Stream went live (#19). [streamId] is our own Stream id, the read API's `id`, so a
+ * tap can open Watch with that Stream selected. [label] names the Stream for the text. A Stream that
+ * is [matchedByUs] is third-party and was attached by our own rule (Derived), and the alert says so.
+ */
+data class StreamWentLive(
+    override val launchId: String,
+    override val launchName: String,
+    val streamId: String,
+    val label: String?,
+    val matchedByUs: Boolean,
+) : ChangeAlert
+
+/** The Stream that [StreamWentLive] told of is no longer live, as Launch Library 2 now says. */
+data class StreamEnded(
+    override val launchId: String,
+    override val launchName: String,
+    val streamId: String,
+    val label: String?,
 ) : ChangeAlert
 
 /** The last update seen for each Launch, kept across process restarts so changes can be told apart from repeats. */

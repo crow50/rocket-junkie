@@ -17,8 +17,10 @@ export interface PushView {
 /**
  * `target-time`: the time or its precision changed. `status`: the status, as given, changed. `scrub`: the
  * try was inferred Scrubbed (#6). `stream-live`: the Stream went live (LL2's `webcast_live` turned on).
+ * `stream-ended`: LL2 turned `webcast_live` off after it was on. Both are LL2's claim about the Launch's
+ * webcast; which Stream it is, is for the phone to read from the Launch (#19).
  */
-export const CHANGE_KINDS = ["target-time", "status", "scrub", "stream-live"] as const;
+export const CHANGE_KINDS = ["target-time", "status", "scrub", "stream-live", "stream-ended"] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** The changes from [before] to [after], in a fixed order. Nothing for an unchanged Launch. */
@@ -27,6 +29,8 @@ export function detectChanges(before: PushView, after: PushView): ChangeKind[] {
   if (before.targetTime !== after.targetTime || before.targetTimePrecision !== after.targetTimePrecision) kinds.push("target-time");
   if (before.status !== after.status) kinds.push("status");
   if (before.webcastLive !== 1 && after.webcastLive === 1) kinds.push("stream-live");
+  // Only an explicit off after an on: a flag never stated (null) was never a Stream going live.
+  if (before.webcastLive === 1 && after.webcastLive === 0) kinds.push("stream-ended");
   return kinds;
 }
 
