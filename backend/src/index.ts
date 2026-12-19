@@ -3,6 +3,7 @@ import { D1Meter, meterD1 } from "./d1-meter";
 import { launchById, upcomingLaunches } from "./api/launches";
 import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
+import { ACTIVITY, errorClass, metricsFor } from "./metrics";
 import { parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
@@ -96,6 +97,8 @@ export const createHandler = () => ({
     } catch (err) {
       const error = err instanceof Error ? err.name : "unknown";
       console.error(JSON.stringify({ method, route, status: 500, error }));
+      // Counted by route pattern and class only (src/metrics.ts), like the log line above.
+      metricsFor(env).record({ activity: ACTIVITY.error, used: route, outcome: errorClass(err) });
       // To the owner's GlitchTip, if SENTRY_DSN is set, scrubbed to the class and stack (src/telemetry.ts).
       reportError(err);
       return new Response("Internal error", { status: 500 });
@@ -107,12 +110,20 @@ export const createHandler = () => ({
   async scheduled(_controller: ScheduledController, env: Cloudflare.Env, ctx: ExecutionContext): Promise<void> {
     // Throws (and so logs) if settings are invalid, for example a missing CONTACT_URL or an lldev
     // base URL; nothing is polled until they are fixed.
-    const settings = parseSettings(env as unknown as Record<string, unknown>);
+    const metrics = metricsFor(env);
+    let settings: ReturnType<typeof parseSettings>;
+    try {
+      settings = parseSettings(env as unknown as Record<string, unknown>);
+    } catch (err) {
+      metrics.record({ activity: ACTIVITY.error, used: "scheduled", outcome: errorClass(err) });
+      throw err;
+    }
     const send: typeof fetch = (input, init) => fetch(input, init);
     // Push (issue #17) is off without the FCM_SERVICE_ACCOUNT secret, and a bad one never stops polling.
     const publish = pushPublisher(env as unknown as Record<string, unknown>, send, () => Date.now());
     ctx.waitUntil(
-      runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish }).catch(async (err) => {
+      runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish, metrics }).catch(async (err) => {
+        metrics.record({ activity: ACTIVITY.error, used: "scheduled", outcome: errorClass(err) });
         // The tick outlives this handler, so what is reported here is sent before the failure is passed on.
         reportError(err);
         await flushReports();

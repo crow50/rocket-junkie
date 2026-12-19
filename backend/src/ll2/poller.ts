@@ -3,6 +3,7 @@
 // due, and runs it in priority order: the incremental poll, then lookups by id, then the sweep.
 
 import { D1Meter, meterD1, type D1Usage } from "../d1-meter";
+import { ACTIVITY, noMetrics, type Metrics } from "../metrics";
 import { BudgetExhaustedError, Ll2Client, Ll2RequestError, Ll2UnavailableError } from "./client";
 import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalizer, type PollCounts, type PollOrigin } from "./normalizers";
 import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
@@ -47,6 +48,8 @@ export interface PollerDeps {
   normalizers?: Normalizer[];
   /** Sends the changes a tick found (issue #17). Without one, nothing is sent. */
   publish?: Publish;
+  /** Counts LL2 calls and push results (src/metrics.ts). Without one, nothing is counted. */
+  metrics?: Metrics;
   log?: (event: string, data: Record<string, unknown>) => void;
 }
 
@@ -270,6 +273,10 @@ export async function runTick(input: PollerDeps): Promise<TickReport> {
   const now = deps.now();
   const finish = (report: TickReport) => {
     report.d1 = meter.snapshot();
+    // What the tick sent to phones, counted once it is known. An idle tick has nothing to count.
+    const metrics = deps.metrics ?? noMetrics;
+    metrics.record({ activity: ACTIVITY.pushSend, used: "launch-change", outcome: "sent", count: report.push.sent });
+    metrics.record({ activity: ACTIVITY.pushSend, used: "launch-change", outcome: "failed", count: report.push.failed });
     log("ll2-poll", { ...report });
     return report;
   };
@@ -314,7 +321,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
   const budget = budgetFor({ settings, hot, calls });
   const run: Run = {
     deps,
-    client: new Ll2Client({ db, settings, fetch: deps.fetch, now: deps.now, budget }),
+    client: new Ll2Client({ db, settings, fetch: deps.fetch, now: deps.now, budget, metrics: deps.metrics }),
     budget,
     normalizers: deps.normalizers ?? DEFAULT_NORMALIZERS,
     counts: emptyCounts(),

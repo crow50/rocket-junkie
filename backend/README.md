@@ -65,7 +65,8 @@ the account.
    ```
 
    Without `--var VERSION:...`, `/health` reports `dev`.
-7. Check it: `curl https://<your-worker>.workers.dev/health`.
+7. Check it: `curl https://<your-worker>.workers.dev/health`. The owner's Worker also has its own name,
+   `https://rocketjunkie.earthtoorbit.space/health` (the `routes` entry in `wrangler.jsonc`; see [docs/cloudflare.md](../docs/cloudflare.md)).
 8. In the dashboard, confirm Workers Logs matches `wrangler.jsonc` (invocation logs are on for now, traces off)
    and that no Logpush job exists (see the [security baseline](../docs/security.md)).
 
