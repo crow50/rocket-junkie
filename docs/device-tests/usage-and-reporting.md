@@ -102,6 +102,23 @@ Events can arrive a few seconds late: wait about 4 seconds after an action befor
 | G5 | The empty and the loading states |
 | G6 | The notification permission prompt: when it appears and whether the screen explains it first |
 
+## H. Crash path
+
+| ID | Actions | Expect on screen | Expect events |
+|---|---|---|---|
+| H1 | After `begin`, switch the reporting on. `adb shell am crash app.rocketjunkie` (a deliberate crash; never force-stop). Reopen the app | the app dies, then opens normally | GlitchTip gets **one** event for the crash **after the reopen**, not before (the SDK keeps the report on the phone, in `cache/sentry/*/outbox`, and sends it at the next start). The event has the exception class and stack, release, environment, and only the `os`, `app` and `device` contexts. **No** message, breadcrumbs, tags, request, modules or extras. The IP is masked by the project |
+| H2 | Crash with reporting off | | none, now or after the reopen |
+
+To read an event without printing the IP, take `IssueEvent.data` in the GlitchTip shell and redact any key containing `ip`.
+
+## K. Coordinates form (keyboard)
+
+| ID | Actions | Expect |
+|---|---|---|
+| K1 | Location, "Enter coordinates instead", tap Latitude | Latitude and Longitude and Save all stay visible above the keyboard |
+| K2 | Type 28.56, press the keyboard's action key | focus moves to Longitude, which is fully visible |
+| K3 | Type -80.58, press the action key on Longitude | it says "Done" and saves (or focuses Save) |
+
 ## Not run by an agent
 
 Reminder and "Stream is live" alerts (need the fake backend, see device-testing.md), device location, offline

@@ -321,3 +321,35 @@
 - umami (test phone) since 2026-12-19 17:35:19: 17:35:20 | reporting_turned_on;
 - glitchtip p2 since 2026-12-19 17:35:19: 
 
+
+
+## Second pass (crash path and coordinates form)
+
+The keyboard steps (focusing Latitude, typing, the action key) and the `am crash` were run as plain adb commands, not through the recorder; their results are in the table in results-2026-12-19.md.
+
+### H0  17:54:16Z  Fresh data, open app
+- cmd output: 954 1859	☆ 554 2170	Starship | Starlink Group 31-3 (Starship Flight 16) 0 0	Follow Starship | Starlink Group 31-3 (Starship Flight 16) 
+- screen: Rocket Junkie|Your location|Crash reports and usage|Theme|◐|Updated 14 min ago|Set your location|to check which launches may be visible|Followed|Next up|Go for Launch|Ariane 62 | Metop-SG B1|Ariane 62 · Ariane Launch Area 4|T-06:41:42|Dec 19, 2026, 7:36 PM EST|Watch|Follow Ariane 62 | Metop-SG B1|☆|Follow|DEC|20|Falcon 9 Block 5 | Starlink Group 15-21|
+- umami (test phone) since 2026-12-19 17:54:10: 
+- glitchtip p2 since 2026-12-19 17:54:10: 
+
+### K1  17:54:27Z  Open the location screen
+- screen: Back|Your location|Used to estimate which launches may be visible to you. It stays on this phone and is never sent to us.|Use this phone's location|Enter coordinates instead|
+- umami (test phone) since 2026-12-19 17:54:21: 
+- glitchtip p2 since 2026-12-19 17:54:21: 
+
+### K2  17:54:38Z  Enter coordinates instead
+- screen: Back|Your location|Used to estimate which launches may be visible to you. It stays on this phone and is never sent to us.|Use this phone's location|In a maps app, press and hold your spot, copy the two numbers, and paste them into Latitude.|Latitude|Longitude|Save|
+- umami (test phone) since 2026-12-19 17:54:31: 
+- glitchtip p2 since 2026-12-19 17:54:31: 
+
+### K5  17:55:22Z  Longitude typed; tap the keyboard's action key (labelled Next)
+- screen: Back|Your location|Used to estimate which launches may be visible to you. It stays on this phone and is never sent to us.|Use this phone's location|In a maps app, press and hold your spot, copy the two numbers, and paste them into Latitude.|28.56|Latitude|-80.58|Longitude|Save|
+- umami (test phone) since 2026-12-19 17:55:18: 
+- glitchtip p2 since 2026-12-19 17:55:18: 
+
+### H1  17:55:49Z  Switch ON (fresh install, so this is the first opt-in)
+- screen: Close sheet|Drag handle|Crash reports and usage|Off unless you turn it on. If the app crashes, it sends the developer one report, so the crash can be fixed.|A report holds the kind of error and where in the app's code it happened, the app version, and your phone's model and Android version.|It also sends usage events while you use the app: which screen you are on, and when you follow or unfollow a Launch, set or clea
+- umami (test phone) since 2026-12-19 17:55:45: 17:55:45 | reporting_turned_on;
+- glitchtip p2 since 2026-12-19 17:55:45: 
+
