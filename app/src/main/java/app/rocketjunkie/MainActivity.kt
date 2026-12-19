@@ -35,6 +35,7 @@ import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
+import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.theme.RocketJunkieTheme
 import app.rocketjunkie.theme.ThemeStore
 import kotlinx.coroutines.flow.first
@@ -102,8 +103,10 @@ class MainActivity : ComponentActivity() {
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         // Read before the first frame, so the app never flashes the wrong theme.
         val themes = ThemeStore(this)
+        val reporting = (application as RocketJunkieApp).errorReporting
         setContent {
             var theme by remember { mutableStateOf(themes.choice()) }
+            var reportsOn by remember { mutableStateOf(reporting.enabled) }
             val dark = theme.isDark(isSystemInDarkTheme())
             // Android 15 draws every app under the system bars. Do the same on older versions, with
             // bar icons that show against the theme's background.
@@ -158,10 +161,22 @@ class MainActivity : ComponentActivity() {
                             HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
                         } else if (id == null) {
                             beneathHome.SaveableStateProvider(LIST) {
-                                LaunchListRoute(viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme, onTheme = {
-                                    theme = it
-                                    themes.save(it)
-                                })
+                                LaunchListRoute(
+                                    viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme,
+                                    onTheme = {
+                                        theme = it
+                                        themes.save(it)
+                                    },
+                                    // No control in a build without a DSN: there would be nothing for it to do.
+                                    errorReports = if (reporting.available) {
+                                        ErrorReportsOption(enabled = reportsOn, onChange = {
+                                            reportsOn = it
+                                            reporting.setEnabled(it)
+                                        })
+                                    } else {
+                                        null
+                                    },
+                                )
                             }
                         } else {
                             BackHandler(onBack = ::back)

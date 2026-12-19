@@ -1,9 +1,11 @@
+import * as Sentry from "@sentry/cloudflare";
 import { D1Meter, meterD1 } from "./d1-meter";
 import { launchById, upcomingLaunches } from "./api/launches";
 import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
 import { parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
+import { flushReports, reportError, sentryOptions } from "./telemetry";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
 // with method, matched route, status and (on failure) the error's class only. Never the IP,
@@ -77,7 +79,8 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
   }
 }
 
-export default {
+/** A new handler each call: withSentry instruments the methods it is given, so each wrapper needs its own. */
+export const createHandler = () => ({
   async fetch(request: Request, env: Cloudflare.Env): Promise<Response> {
     const matched = matchRoute(new URL(request.url).pathname);
     const { route } = matched;
@@ -93,6 +96,8 @@ export default {
     } catch (err) {
       const error = err instanceof Error ? err.name : "unknown";
       console.error(JSON.stringify({ method, route, status: 500, error }));
+      // To the owner's GlitchTip, if SENTRY_DSN is set, scrubbed to the class and stack (src/telemetry.ts).
+      reportError(err);
       return new Response("Internal error", { status: 500 });
     }
   },
@@ -106,6 +111,16 @@ export default {
     const send: typeof fetch = (input, init) => fetch(input, init);
     // Push (issue #17) is off without the FCM_SERVICE_ACCOUNT secret, and a bad one never stops polling.
     const publish = pushPublisher(env as unknown as Record<string, unknown>, send, () => Date.now());
-    ctx.waitUntil(runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish }));
+    ctx.waitUntil(
+      runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish }).catch(async (err) => {
+        // The tick outlives this handler, so what is reported here is sent before the failure is passed on.
+        reportError(err);
+        await flushReports();
+        throw err;
+      }),
+    );
   },
-} satisfies ExportedHandler<Cloudflare.Env>;
+}) satisfies ExportedHandler<Cloudflare.Env>;
+
+// Errors go to GlitchTip when the SENTRY_DSN secret is set (docs/error-reporting.md); otherwise this is the handler itself.
+export default Sentry.withSentry((env: Cloudflare.Env) => sentryOptions(env), createHandler());
