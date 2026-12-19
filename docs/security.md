@@ -50,8 +50,12 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [ ] **Set the API key on the live account** with `npx wrangler secret put LL2_API_KEY`.
   Ticketed in [#24](https://github.com/crow50/rocket-junkie/issues/24) and
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
-- [ ] **FCM service credentials** go in as a Worker secret. Ticketed in
-  [#17](https://github.com/crow50/rocket-junkie/issues/17).
+- [x] **FCM service credentials are a Worker secret** (`FCM_SERVICE_ACCOUNT`), read only by the push
+  client, never logged, and sent only to `oauth2.googleapis.com` (a service account naming another token
+  endpoint is refused). Without it push is off. Enforced by tests (`test/fcm.test.ts`,
+  `test/push-settings.test.ts`); see [push.md](push.md).
+- [ ] **Set the FCM secret on the live account** (`npx wrangler secret put FCM_SERVICE_ACCOUNT < key.json`)
+  once the Firebase project exists ([#25](https://github.com/crow50/rocket-junkie/issues/25)).
 
 ### Personal data
 
@@ -110,6 +114,11 @@ The poller (#4) writes its own lines, `ll2-poll`, `ll2-poll-error` and `ll2-next
 planned and did, how many records it counted and its `d1` usage. They come from a cron trigger, not from a
 client, so they hold no client data. On a failure they include the error's message, which
 comes from LL2 or D1, not from a request.
+
+Push (#17, [push.md](push.md)) adds four lines, none with a key, token, topic or device: `push-disabled`
+(why push is off: a fixed sentence about the secret or prefix, never its value), `push-failed` (the error's
+class and a count), `push-send-failed` (the HTTP status of a message FCM refused) and `push-capped` (how many
+messages a tick dropped). The tick's `ll2-poll` line also carries `push: { detected, sent, failed }`, as numbers.
 
 It never logs the client IP, user agent or other headers, the query string, the raw path,
 a request body, or anything else that could locate or identify a person or device.

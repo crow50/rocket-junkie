@@ -23,6 +23,10 @@ android {
         // for example to point a build at a fixture server. Without any, ".invalid" never resolves.
         val apiBaseUrl = providers.gradleProperty("rocketjunkie.apiBaseUrl").getOrElse("https://api.rocketjunkie.invalid")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+
+        // Put on every push topic, like the backend's PUSH_TOPIC_PREFIX, so a test build only hears a test deploy.
+        val pushTopicPrefix = providers.gradleProperty("rocketjunkie.pushTopicPrefix").getOrElse("")
+        buildConfigField("String", "PUSH_TOPIC_PREFIX", "\"$pushTopicPrefix\"")
     }
 
     signingConfigs {
@@ -84,7 +88,15 @@ tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }
 
+// Push (issue #17, docs/push.md): the Google services plugin turns app/google-services.json, the owner's
+// Firebase project, into the app's Firebase settings. Without that file the app builds and runs, and push
+// stays off.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    // Messaging only: no Analytics, so nothing is measured about the user.
+    implementation("com.google.firebase:firebase-messaging")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")

@@ -4,6 +4,7 @@ import android.app.Application
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.NotificationAlertScheduler
+import app.rocketjunkie.alerts.PushMessages
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
@@ -14,6 +15,8 @@ import app.rocketjunkie.launchlist.LaunchListSettingsStore
 import app.rocketjunkie.launchlist.SharedPreferencesLaunchCache
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
+import app.rocketjunkie.push.FirebaseTopicSubscriber
+import app.rocketjunkie.push.PushSubscription
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
 import app.rocketjunkie.visibility.SightingStore
 
@@ -22,6 +25,12 @@ import app.rocketjunkie.visibility.SightingStore
  * that swaps the network and the clocks for fixtures, so no global state needs swapping back.
  */
 open class RocketJunkieApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Joins the push topic when the app has a Firebase project; does nothing, harmlessly, without one.
+        PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX).start()
+    }
+
     private val settings by lazy { LaunchListSettingsStore(this) }
 
     /** What the user follows, and Home, both kept only on this device. */
@@ -42,6 +51,12 @@ open class RocketJunkieApp : Application() {
             settings.settings().reminderPoints
         }
     }
+
+    /**
+     * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
+     * hands each message to this.
+     */
+    open val pushMessages: PushMessages by lazy { PushMessages(alerts) }
 
     /** The Launch list's network, cache, settings and clocks. */
     open fun launchListEnvironment() = LaunchListEnvironment(

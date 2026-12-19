@@ -217,7 +217,9 @@ or reversed later. L and M are starting guesses; the owner tunes them after watc
 
 ### Settings
 
-All settings are vars in `wrangler.jsonc`, except the API key.
+All settings are vars in `wrangler.jsonc`, except the API key (`LL2_API_KEY`) and the FCM service account
+(`FCM_SERVICE_ACCOUNT`), which are Worker secrets, and the optional `PUSH_TOPIC_PREFIX` var. Push is off
+without the secret: see [docs/push.md](../docs/push.md).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

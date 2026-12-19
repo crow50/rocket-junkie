@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONException
 import java.time.Clock
 import java.time.Instant
 
@@ -97,7 +96,10 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
             viewModelScope.launch {
                 combine(controller.state, environment.follows.followed, ::Pair).collect { (state, _) ->
                     if (state is LaunchListState.Loaded && state.freshness.dataAsOf != null) {
-                        withContext(Dispatchers.IO) { alerts.sync(state.launches.map(LaunchUpdate::of)) }
+                        // The saved copy may be older than a push, so it is not authoritative until the server answers.
+                        withContext(Dispatchers.IO) {
+                            alerts.sync(state.launches.map(LaunchUpdate::of), state.freshness.fetchedWall, state.confirmed)
+                        }
                     }
                 }
             }
@@ -137,21 +139,4 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LaunchListViewModel(environment) as T
     }
-}
-
-/**
- * Brings alerts in step with the list saved on the phone, for when something outside the app (the user
- * allowing exact alarms) means reminders should be set again and the app is not open to do it.
- */
-fun LaunchListEnvironment.resyncAlertsFromSavedList() {
-    val alerts = alerts ?: return
-    val saved = cache.load() ?: return
-    // As for a list just read: one from before the backend's first poll says nothing about which Launches exist.
-    if (saved.freshness.dataAsOf == null) return
-    val parsed = try {
-        LaunchListJson.parse(saved.body, saved.freshness.serverTime)
-    } catch (e: JSONException) {
-        return
-    }
-    alerts.sync(parsed.launches.map(LaunchUpdate::of))
 }

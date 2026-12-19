@@ -2,6 +2,7 @@ package app.rocketjunkie.alerts
 
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -231,4 +232,106 @@ class LaunchAlertsTest {
         assertEquals(1, scheduler.posted.size)
         assertEquals(3, scheduler.pendingReminders("falcon-1").size)
     }
+
+    @Test
+    fun rescheduleFromMemorySetsTheRemindersOfFollowedLaunchesFromWhatWasLastHeardWithoutAnnouncingAnything() {
+        alerts.onUpdate(update())
+        alerts.onUpdate(update(targetTime = "2027-03-06T15:30:00Z", status = "On Hold"))
+        val announced = scheduler.posted.size
+        scheduler.replaceReminders("falcon-1", emptySet()) // alarms lost, as when the permission is taken away
+
+        alerts.rescheduleFromMemory()
+
+        assertEquals(
+            setOf(Instant.parse("2027-03-06T15:20:00Z")),
+            scheduler.pendingReminders("falcon-1").filter { it.lead == Duration.ofMinutes(10) }.map { it.at }.toSet(),
+        )
+        assertEquals(announced, scheduler.posted.size)
+    }
+
+    @Test
+    fun rescheduleFromMemoryLeavesAnUnfollowedLaunchAlone() {
+        alerts.onUpdate(update())
+        follows.ids -= "falcon-1"
+        scheduler.replaceReminders("falcon-1", emptySet())
+
+        alerts.rescheduleFromMemory()
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+
+    /** A push is newer than the list read before it, so a later sync of that list must not undo it. */
+    @Test
+    fun aListOlderThanAPushDoesNotUndoIt() {
+        val clock = MutableClockForAlerts(Instant.parse("2027-03-01T00:00:00Z"))
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory(), clock) { reminderPoints }
+        val listReadAt = clock.instant()
+        alerts.sync(listOf(update(targetTime = "2027-03-05T12:00:00Z")), asOf = listReadAt)
+        clock.now = clock.now.plusSeconds(60)
+        alerts.onPush(update(targetTime = "2027-03-06T15:30:00Z"))
+        val announced = scheduler.posted.size
+
+        // The same list again, as when the user follows something else.
+        alerts.sync(listOf(update(targetTime = "2027-03-05T12:00:00Z")), asOf = listReadAt)
+
+        assertEquals(announced, scheduler.posted.size)
+        assertEquals(
+            setOf(Instant.parse("2027-03-06T15:20:00Z")),
+            scheduler.pendingReminders("falcon-1").filter { it.lead == Duration.ofMinutes(10) }.map { it.at }.toSet(),
+        )
+    }
+
+    @Test
+    fun aListReadAfterAPushIsTheNewerAndIsApplied() {
+        val clock = MutableClockForAlerts(Instant.parse("2027-03-01T00:00:00Z"))
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory(), clock) { reminderPoints }
+        alerts.sync(listOf(update(targetTime = "2027-03-05T12:00:00Z")), asOf = clock.instant())
+        clock.now = clock.now.plusSeconds(60)
+        alerts.onPush(update(targetTime = "2027-03-06T15:30:00Z"))
+        clock.now = clock.now.plusSeconds(60)
+
+        alerts.sync(listOf(update(targetTime = "2027-03-07T09:00:00Z")), asOf = clock.instant())
+
+        assertEquals(
+            setOf(Instant.parse("2027-03-07T08:50:00Z")),
+            scheduler.pendingReminders("falcon-1").filter { it.lead == Duration.ofMinutes(10) }.map { it.at }.toSet(),
+        )
+    }
+
+    /** A list only read from the saved copy is the best we have for a Launch never heard of, and nothing newer than a push for one that was. */
+    @Test
+    fun aSavedListOnlyFillsInLaunchesNeverHeardOfAndCancelsNothing() {
+        alerts.onUpdate(update(targetTime = "2027-03-06T15:30:00Z"))
+        val newer = scheduler.pendingReminders("falcon-1")
+        follows.ids += "falcon-2"
+
+        alerts.sync(
+            listOf(update(targetTime = "2027-03-05T12:00:00Z"), update(id = "falcon-2", targetTime = "2027-03-08T12:00:00Z")),
+            authoritative = false,
+        )
+
+        assertEquals(newer, scheduler.pendingReminders("falcon-1"))
+        assertEquals(3, scheduler.pendingReminders("falcon-2").size)
+
+        alerts.sync(emptyList(), authoritative = false)
+
+        assertEquals(newer, scheduler.pendingReminders("falcon-1"))
+    }
+
+    @Test
+    fun aSavedListStillCancelsWhatTheUserUnfollowed() {
+        alerts.sync(listOf(update()))
+        follows.ids -= "falcon-1"
+
+        alerts.sync(listOf(update()), authoritative = false)
+
+        assertEquals(emptySet<Reminder>(), scheduler.pendingReminders("falcon-1"))
+    }
+}
+
+/** A clock a test can move. */
+class MutableClockForAlerts(var now: Instant) : java.time.Clock() {
+    override fun getZone(): java.time.ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: java.time.ZoneId?): java.time.Clock = this
+    override fun instant(): Instant = now
 }

@@ -39,6 +39,27 @@ class LaunchDataMessageTest {
         )
     }
 
+    /** The backend sends an empty string for what it does not know, since an FCM data value is always a string. */
+    @Test
+    fun emptyValuesMeanNoTimeAndNoPrecision() {
+        val message = mapOf(
+            "type" to "launch-update", "launchId" to "7", "name" to "Electron | Owl Night Long",
+            "status" to "To Be Determined", "targetTime" to "", "targetTimePrecision" to "",
+        )
+
+        assertEquals(
+            LaunchUpdate("7", "Electron | Owl Night Long", "To Be Determined", targetTime = null, targetTimePrecision = null),
+            LaunchUpdate.fromDataMessage(message),
+        )
+    }
+
+    @Test
+    fun aMessageOfAnotherTypeIsIgnored() {
+        val message = mapOf("type" to "something-new", "launchId" to "7", "name" to "Falcon 9", "status" to "Go for Launch")
+
+        assertNull(LaunchUpdate.fromDataMessage(message))
+    }
+
     @Test
     fun messageThatIsNotAboutALaunchIsIgnored() {
         assertNull(LaunchUpdate.fromDataMessage(mapOf("name" to "Falcon 9 | Starlink 12-3", "status" to "Go for Launch")))

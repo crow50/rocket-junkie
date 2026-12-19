@@ -4,6 +4,7 @@ import android.os.Looper
 import app.rocketjunkie.alerts.FakeAlertScheduler
 import app.rocketjunkie.alerts.InMemoryLaunchMemory
 import app.rocketjunkie.alerts.LaunchAlerts
+import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.visibility.GeoPoint
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
+import java.time.Instant
 
 /** Seam: when the list refreshes by itself: when it becomes visible, then on its interval, only while visible. */
 @RunWith(RobolectricTestRunner::class)
@@ -125,6 +127,47 @@ class LaunchListViewModelTest {
         vm.onHidden()
 
         assertTrue(follows.isFollowed("1"))
+    }
+
+    /** What was heard by push since may be newer than the saved list, which must not undo it. */
+    @Test
+    fun aListOnlyReadFromTheSavedCopyDoesNotUndoWhatWasHeardSince() {
+        val follows = FollowStore(InMemoryFollowPersistence()).also { it.follow("1") }
+        val scheduler = FakeAlertScheduler()
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory()) { listOf(Duration.ofMinutes(10)) }
+        // A push moved Launch 1 to a time the saved list does not know.
+        alerts.onPush(LaunchUpdate("1", "Hour precision, Go", "Go for Launch", Instant.parse("2030-01-01T12:00:00Z"), "Minute"))
+        val heard = scheduler.pendingReminders("1")
+        val cache = MemoryCache(CachedLaunches(fixture("launches-synthetic.json"), "\"v1\"", parsedFixture().let { DataFreshness(it.dataAsOf, it.serverTime, 0, NOW) }))
+        val offline = LaunchListEnvironment(
+            FakeSource(FetchResult.Unavailable(offline = true)), cache, { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
+            MutableClock(NOW), MutableElapsed(), follows, MutableStateFlow(null), alerts,
+        )
+        val vm = LaunchListViewModel(offline)
+        vm.onVisible()
+        pump(800)
+        vm.onHidden()
+
+        assertEquals(heard, scheduler.pendingReminders("1"))
+        assertTrue(scheduler.posted.isEmpty())
+    }
+
+    @Test
+    fun aLaunchFollowedWhileOfflineStillGetsItsRemindersFromTheSavedList() {
+        val follows = FollowStore(InMemoryFollowPersistence()).also { it.follow("1") }
+        val scheduler = FakeAlertScheduler()
+        val alerts = LaunchAlerts(follows, scheduler, InMemoryLaunchMemory()) { listOf(Duration.ofMinutes(10)) }
+        val cache = MemoryCache(CachedLaunches(fixture("launches-synthetic.json"), "\"v1\"", parsedFixture().let { DataFreshness(it.dataAsOf, it.serverTime, 0, NOW) }))
+        val offline = LaunchListEnvironment(
+            FakeSource(FetchResult.Unavailable(offline = true)), cache, { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
+            MutableClock(NOW), MutableElapsed(), follows, MutableStateFlow(null), alerts,
+        )
+        val vm = LaunchListViewModel(offline)
+        vm.onVisible()
+        pump(800)
+        vm.onHidden()
+
+        assertEquals(listOf(Duration.ofMinutes(10)), scheduler.pendingReminders("1").map { it.lead })
     }
 
     @Test

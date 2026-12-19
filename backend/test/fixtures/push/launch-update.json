@@ -1,0 +1,20 @@
+{
+  "_comment": "The FCM HTTP v1 request body for one Launch update. Read by backend/test/push-message.test.ts and by the Android app's LaunchDataMessageTest: both must agree on it (docs/push.md).",
+  "message": {
+    "condition": "'all' in topics || 'pad-80' in topics || 'agency-121' in topics",
+    "data": {
+      "type": "launch-update",
+      "launchId": "7",
+      "name": "Falcon 9 Block 5 | Starlink Group 12-1",
+      "status": "To Be Confirmed",
+      "targetTime": "2026-12-13T03:15:00Z",
+      "targetTimePrecision": "Minute",
+      "change": "target-time,status"
+    },
+    "android": {
+      "priority": "high",
+      "ttl": "3600s",
+      "collapse_key": "launch-7"
+    }
+  }
+}

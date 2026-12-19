@@ -250,4 +250,33 @@ class LaunchListControllerTest {
         assertEquals(17, loaded(restarted).launches.size)
         assertTrue(loaded(restarted).offline)
     }
+
+    /** A list read from the saved copy may be older than what the phone has since heard by push. */
+    @Test
+    fun aSavedListIsNotConfirmedUntilTheServerAnswers() = runBlocking {
+        controller(FakeSource(fresh("launches-synthetic.json"))).refresh()
+
+        val offline = controller(FakeSource(FetchResult.Unavailable(offline = true)))
+        offline.restore()
+        assertFalse(loaded(offline).confirmed)
+        offline.refresh()
+        assertFalse(loaded(offline).confirmed)
+
+        val online = controller(FakeSource(fresh("launches-synthetic.json")))
+        online.restore()
+        assertFalse(loaded(online).confirmed)
+        online.refresh()
+        assertTrue(loaded(online).confirmed)
+    }
+
+    @Test
+    fun aListTheServerSaysIsUnchangedIsConfirmed() = runBlocking {
+        controller(FakeSource(fresh("launches-synthetic.json"))).refresh()
+
+        val again = controller(FakeSource(FetchResult.NotModified(NOW)))
+        again.restore()
+        again.refresh()
+
+        assertTrue(loaded(again).confirmed)
+    }
 }

@@ -21,6 +21,8 @@ import {
   type Launch,
   type LaunchPatch,
 } from "../domain";
+import { detectChanges, isPushWorthy, type ChangeKind, type PushView } from "../push/changes";
+import type { PushChange } from "../push/message";
 import { classifyPrecision, isMonthOrFiner } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
@@ -77,6 +79,8 @@ export interface NormalizeContext {
   /** The request URL, used when a record has no URL of its own. */
   requestUrl: string;
   counts: PollCounts;
+  /** Changes found worth telling phones about (#17), collected as the page is stored and published after the tick's writes. */
+  changes: PushChange[];
 }
 
 export interface Normalizer {
@@ -172,6 +176,33 @@ async function linkToScrubbed(ctx: NormalizeContext, launchId: number, scrubbedI
   await setPreviousLaunch(ctx.db, launchId, scrubbedId, derived(ctx, l.url, [scrub.entityId, await entityOf(ctx.db, launchId)]));
 }
 
+/** The fields a push is judged on, once [fields] is applied to [current] by updateLaunch's rules (a missing field keeps its value). */
+function afterUpdate(current: Launch, fields: LaunchPatch): PushView {
+  return {
+    targetTime: fields.targetTime ?? current.targetTime,
+    targetTimePrecision: fields.targetTimePrecision ?? current.targetTimePrecision,
+    status: fields.status ?? current.status,
+    webcastLive: fields.webcastLive ?? current.webcastLive,
+  };
+}
+
+/** Record a change for the phones, unless it is between two states that get no alerts. */
+function noteChange(ctx: NormalizeContext, current: Launch, l: Ll2Launch, after: PushView, kinds: ChangeKind[]) {
+  if (kinds.length === 0 || !isPushWorthy(current, after)) return;
+  ctx.changes.push({
+    launch: {
+      id: current.id,
+      name: l.name || current.name,
+      status: after.status,
+      targetTime: after.targetTime,
+      targetTimePrecision: after.targetTimePrecision,
+      agencySourceId: l.agency?.id ?? current.agencySourceId,
+    },
+    padSourceId: l.pad?.id ?? null,
+    kinds,
+  });
+}
+
 const sameState = (a: LaunchPollState | undefined, b: LaunchPollState) =>
   a !== undefined && a.inWindow === b.inWindow && a.upcoming === b.upcoming && a.lookupPending === b.lookupPending;
 
@@ -220,12 +251,16 @@ export const launchAndPad: Normalizer = {
         const verdict = inferScrub(current, { net: l.net, netPrecision: l.netPrecision, statusId: l.status.id }, ctx.now, ctx.settings);
         if (verdict.kind === "scrub") {
           await markScrubbed(ctx, current, l, verdict.evidence);
+          // The try keeps its own target time and goes to Scrubbed (a Derived status, ADR-0004).
+          noteChange(ctx, current, l, { ...afterUpdate(current, {}), status: "Scrubbed" }, ["scrub"]);
           scrubbed.add(current.id);
           scrubbedTry = current;
         } else {
           try {
             await updateLaunch(db, current.id, fields, ll2Assertion(ctx, l.url), { clear });
             ctx.counts.updated++;
+            const after = afterUpdate(current, fields);
+            noteChange(ctx, current, l, after, detectChanges(current, after));
           } catch (e) {
             // Frozen by a status the source itself gave as Scrubbed.
             if (!(e instanceof DomainError)) throw e;
