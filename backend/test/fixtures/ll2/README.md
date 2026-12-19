@@ -41,6 +41,7 @@ records from Launch 1 and serves whatever a test says LL2 currently holds.
 | --- | --- |
 | `upcoming-normal.json` | A real `normal` upcoming sample captured 2026-12-19 with the sweep request (37 Launches up to 90 days ahead). Statuses seen: Go for Launch, Launch Successful, To Be Confirmed, To Be Determined. Precisions seen: Second, Minute, Hour, Day, Month, Quarter 1, Quarter 4, Year. |
 | `upcoming-normal-changed-since.json` | The same request with `last_updated__gte` six hours back (#4). It returned 3 of the 37, every one updated after the cutoff, so the filter **is** honoured at `normal` detail. |
+| `lookup-detailed-9b9db235-8ffb-4569-b09b-0e852ad231a0.json` | A real `detailed` lookup of Falcon 9 Block 5 \| Amazon Leo (LF-04), captured 2026-12-19 after it flew (#10). Untrimmed. It has `info_urls`, the rocket, pad, agency and program links, and 3 stream entries. `test/references.test.ts` runs it through the poller. Note: LL2 has this program's `info_url` and `wiki_url` the wrong way round. |
 | `lookup-by-id.json` | A real `normal` lookup by id of the first Launch in the sample (Falcon 9 Block 5 \| Amazon Leo (LF-04)). |
 | `lookup-detailed-rocket-falcon9.json` | A real `detailed` lookup of Falcon 9 Block 5 \| USSF-491, captured 2026-12-16 with one anonymous call from the owner's machine and then trimmed (images, long descriptions, families, manufacturer, program, payloads, timeline, updates and the stream and info lists removed). It has the rocket's configuration and a reused booster (B1093, 19th flight) with a planned drone ship landing (#60). |
 

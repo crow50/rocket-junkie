@@ -264,8 +264,8 @@ and lookups only share what is left after reserving the incremental polls the cu
 
 1. Choose the contact URL and set `CONTACT_URL` in `wrangler.jsonc` (done).
 2. Capture real LL2 responses and commit them as fixtures. The `normal` sample, the changed-since
-   sample and a lookup by id are captured (2026-12-19). Still to capture: the `detailed` ones for
-   Streams (#7) and References (#10). The commands and what to check are in
+   sample and a lookup by id are captured (2026-12-19). A `detailed` SpaceX lookup is captured too (#10). Still to capture: the `detailed` ones
+   for Streams (#7). The commands and what to check are in
    [`test/fixtures/ll2/README.md`](test/fixtures/ll2/README.md). The poller's tests still run on
    synthetic fixtures.
 3. After [#24](https://github.com/crow50/rocket-junkie/issues/24), set the API key with
