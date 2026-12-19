@@ -17,6 +17,9 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.telemetry.ErrorReportsStore
+import app.rocketjunkie.telemetry.ErrorReporting
+import app.rocketjunkie.telemetry.SentryReporter
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
 import app.rocketjunkie.visibility.SightingStore
 
@@ -27,8 +30,18 @@ import app.rocketjunkie.visibility.SightingStore
 open class RocketJunkieApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Crash reports run only for someone who turned them on, in a build that has a DSN (docs/error-reporting.md).
+        errorReporting.start()
         // Joins the push topic when the app has a Firebase project; does nothing, harmlessly, without one.
         PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX).start()
+    }
+
+    /** Opt-in crash reports. Off until the user turns them on; unavailable in a build without a DSN. */
+    open val errorReporting: ErrorReporting by lazy {
+        val dsn = BuildConfig.SENTRY_DSN
+        val release = "app.rocketjunkie@${BuildConfig.VERSION_NAME}"
+        val environment = if (BuildConfig.DEBUG) "debug" else "release"
+        ErrorReporting(ErrorReportsStore(this), SentryReporter(this, dsn, release, environment), available = dsn.isNotBlank())
     }
 
     private val settings by lazy { LaunchListSettingsStore(this) }

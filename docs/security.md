@@ -50,6 +50,9 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [ ] **Set the API key on the live account** with `npx wrangler secret put LL2_API_KEY`.
   Ticketed in [#24](https://github.com/crow50/rocket-junkie/issues/24) and
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
+- [x] **The Sentry DSN is a Worker secret** (`SENTRY_DSN`), https only, read only by `src/telemetry.ts` and
+  never logged. Without it nothing is reported. A DSN is an ingest key, not a login; it is still kept out of the
+  repository so it can be rotated without a code change.
 - [x] **FCM service credentials are a Worker secret** (`FCM_SERVICE_ACCOUNT`), read only by the push
   client, never logged, and sent only to `oauth2.googleapis.com` (a service account naming another token
   endpoint is refused). Without it push is off. Enforced by tests (`test/fcm.test.ts`,
@@ -71,7 +74,13 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [ ] **Confirm on the live account** that invocation logs are off and that no Logpush job
   or other log export is enabled. Ticketed in
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
-- [ ] **Describe this in the privacy policy and Play data-safety form.** Ticketed in
+- [x] **Error reports carry no client data.** When `SENTRY_DSN` is set, unexpected errors go to the owner's
+  GlitchTip by class and stack only: no message, request, URL, header, IP, user agent, location or `cf` data,
+  with every `dataCollection` category off. Enforced by test (`test/telemetry.test.ts`); see
+  [error-reporting.md](error-reporting.md).
+- [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
+  the anonymous usage counts ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
+  reports and usage" button is the privacy notice until then. Ticketed in
   [#26](https://github.com/crow50/rocket-junkie/issues/26).
 
 ### Supply chain
@@ -119,6 +128,9 @@ Push (#17, [push.md](push.md)) adds four lines, none with a key, token, topic or
 (why push is off: a fixed sentence about the secret or prefix, never its value), `push-failed` (the error's
 class and a count), `push-send-failed` (the HTTP status of a message FCM refused) and `push-capped` (how many
 messages a tick dropped). The tick's `ll2-poll` line also carries `push: { detected, sent, failed }`, as numbers.
+
+Error reporting (see [error-reporting.md](error-reporting.md)) adds one line, `sentry-disabled`, once per isolate, when the
+`SENTRY_DSN` secret is set but is not a valid https DSN. It is a fixed sentence and never holds the value.
 
 It never logs the client IP, user agent or other headers, the query string, the raw path,
 a request body, or anything else that could locate or identify a person or device.
