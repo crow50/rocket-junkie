@@ -6,11 +6,14 @@
   // @sentry/cloudflare (src/telemetry.ts) imports node:async_hooks and other node: modules. Without this
   // flag the bundle builds with only a warning, but Cloudflare refuses the upload (error 10021).
   "compatibility_flags": ["nodejs_compat"],
-  // Workers Logs keeps only the lines our code writes (docs/security.md). Invocation logs are
-  // off because Cloudflare's own per-request record includes the URL and request metadata.
+  // Workers Logs, with Cloudflare's own invocation logs ON, on purpose and for now: the owner wants as much to
+  // debug with as possible while the app is built, and will scope it back (docs/security.md). Each invocation
+  // log is Cloudflare's per-request record, which includes the URL and request metadata, on top of the lines
+  // our code writes. Traces stay off. The previews block below sets the same.
   "observability": {
     "enabled": true,
-    "logs": { "invocation_logs": false }
+    "logs": { "enabled": true, "invocation_logs": true },
+    "traces": { "enabled": false }
   },
   // The Worker refuses plain http (docs/security.md), so local dev serves https too.
   "dev": { "local_protocol": "https" },
@@ -124,6 +127,12 @@
     ],
     // Its own dataset, so a preview's counts never mix with production's.
     "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "rocket_junkie_activity_preview" }],
+    // A Preview has its own settings, so it repeats the Worker's: logs for debugging a branch before it merges.
+    "observability": {
+      "enabled": true,
+      "logs": { "enabled": true, "invocation_logs": true },
+      "traces": { "enabled": false }
+    },
     "ratelimits": [
       {
         "name": "CLIENT_LIMITER",

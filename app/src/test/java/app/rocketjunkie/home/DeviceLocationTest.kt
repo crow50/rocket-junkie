@@ -135,8 +135,7 @@ class DeviceLocationTest {
     fun withNothingAnsweringARecentLastKnownLocationIsOffered() {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         only(LocationManager.NETWORK_PROVIDER)
-        shadowOf(locationManager).setLastKnownLocation(
-            LocationManager.NETWORK_PROVIDER,
+        shadowOf(locationManager).simulateLocation(
             fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6, ageMs = 5 * 60 * 1000),
         )
 
@@ -151,8 +150,7 @@ class DeviceLocationTest {
     fun aLastKnownLocationHoursOldIsNotOffered() {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         only(LocationManager.NETWORK_PROVIDER)
-        shadowOf(locationManager).setLastKnownLocation(
-            LocationManager.NETWORK_PROVIDER,
+        shadowOf(locationManager).simulateLocation(
             fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6, ageMs = 3 * 60 * 60 * 1000),
         )
 

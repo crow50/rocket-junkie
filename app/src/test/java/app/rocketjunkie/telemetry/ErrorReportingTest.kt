@@ -2,6 +2,8 @@ package app.rocketjunkie.telemetry
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import io.sentry.KeyValueCollectionBehavior
+import io.sentry.android.core.SentryAndroidOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -133,5 +135,25 @@ class ErrorReportingTest {
         assertEquals(UsageEvent.ReminderLate5To30Min, counted(1799))
         assertEquals(UsageEvent.ReminderLateOver30Min, counted(1800))
         assertEquals(UsageEvent.ReminderLateOver30Min, counted(3 * 3600))
+    }
+
+    @Test
+    fun theSdkIsToldByNameToCollectNothingAboutTheUser() {
+        val options = SentryAndroidOptions()
+
+        configureReporting(options, "https://key@example.test/1", "release", "environment")
+
+        // Setting one data-collection option turns every unset one back on, so each must be set, and off.
+        val data = options.dataCollection
+        assertEquals(false, data.userInfo)
+        assertEquals(KeyValueCollectionBehavior.off(), data.cookies)
+        assertEquals(KeyValueCollectionBehavior.off(), data.urlQueryParams)
+        assertEquals(KeyValueCollectionBehavior.off(), data.httpHeaders.request)
+        assertEquals(KeyValueCollectionBehavior.off(), data.httpHeaders.response)
+        assertEquals(emptySet<Any>(), data.httpBodies)
+        assertEquals(false, data.databaseQueryData)
+        assertEquals(false, data.filePaths)
+        assertEquals(false, data.graphql.document)
+        assertEquals(false, data.graphql.variables)
     }
 }
