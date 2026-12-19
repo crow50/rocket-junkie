@@ -29,7 +29,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v5
+      # v6's default cache provider ("enhanced") is a proprietary component under Gradle's own terms of use.
+      # "basic" is the open-source one, built on the GitHub Actions cache.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       # A failing unit test fails the run. Results are also summarised below.
       - name: Unit tests
