@@ -30,3 +30,13 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm test
+      # The tests run in a local runtime that tolerates what Cloudflare's upload refuses. A missing
+      # compatibility flag (nodejs_compat for @sentry/cloudflare) only shows up as a bundler warning here,
+      # and as error 10021 on Cloudflare, so bundle the Worker as `wrangler deploy` would and fail on any warning.
+      - name: Bundle the Worker (no warnings allowed)
+        run: |
+          npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker" 2>&1 | tee "$RUNNER_TEMP/bundle.log"
+          if grep -q '\[WARNING\]' "$RUNNER_TEMP/bundle.log"; then
+            echo "::error::wrangler warned while bundling; Cloudflare may refuse this Worker (see the log above)"
+            exit 1
+          fi
