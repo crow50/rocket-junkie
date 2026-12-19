@@ -53,6 +53,11 @@
     "LL2_REFERENCE_LINK_TYPES": "Official Page",
     "REFERENCE_SOCIAL_HOSTS": "x.com,twitter.com,facebook.com,instagram.com,threads.net,tiktok.com,linkedin.com,reddit.com,bsky.app,mastodon.social,t.me,youtube.com,youtu.be"
   },
+  // The Worker's own name, on the owner's zone. Cloudflare creates the DNS record and the certificate. The app
+  // reads from this name (gradle.properties). workers.dev is kept on, in writing: Wrangler infers `false` as
+  // soon as `routes` exists, which would break every installed app that still has the workers.dev address.
+  "workers_dev": true,
+  "routes": [{ "pattern": "rocketjunkie.earthtoorbit.space", "custom_domain": true }],
   "triggers": {
     // One tick a minute; the tick itself decides whether an LL2 call is due.
     "crons": ["* * * * *"]
@@ -67,6 +72,9 @@
       "simple": { "limit": 60, "period": 60 }
     }
   ],
+  // Counts of what the Worker did (LL2 calls, pushes, errors), written by src/metrics.ts. The dataset is created
+  // by the first write. Free plan: 100,000 data points a day, kept three months. See docs/metrics.md.
+  "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "rocket_junkie_activity" }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -117,6 +125,8 @@
         "migrations_dir": "migrations"
       }
     ],
+    // Its own dataset, so a preview's counts never mix with production's.
+    "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "rocket_junkie_activity_preview" }],
     // A Preview has its own settings, so it repeats the Worker's: logs for debugging a branch before it merges.
     "observability": {
       "enabled": true,

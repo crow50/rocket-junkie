@@ -1,6 +1,7 @@
 // HTTP access to Launch Library 2. Every call is checked against the call budget and recorded in
 // the call log before it is made, so the budget counts failures too. The API key is never logged.
 
+import { ACTIVITY, noMetrics, type Metrics } from "../metrics";
 import type { CallBudget, CallKind } from "./schedule";
 import { requestHeaders, type Settings } from "./settings";
 import { recordCall } from "./state";
@@ -45,6 +46,8 @@ export interface Ll2ClientDeps {
   fetch: typeof fetch;
   now: () => number;
   budget: CallBudget;
+  /** Counts each call made (src/metrics.ts). Without one, nothing is counted. */
+  metrics?: Metrics;
 }
 
 export class Ll2Client {
@@ -100,9 +103,11 @@ export class Ll2Client {
       response = await this.deps.fetch(url, { headers: requestHeaders(this.deps.settings) });
     } catch (e) {
       await recordCall(db, kind, at, null);
+      (this.deps.metrics ?? noMetrics).record({ activity: ACTIVITY.ll2Call, used: kind, outcome: "network" });
       throw new Ll2UnavailableError(null, null, `LL2 request failed: ${(e as Error).message}`);
     }
     await recordCall(db, kind, at, response.status);
+    (this.deps.metrics ?? noMetrics).record({ activity: ACTIVITY.ll2Call, used: kind, outcome: String(response.status) });
     const receivedAt = now();
     if (response.status === 429 || response.status >= 500) {
       throw new Ll2UnavailableError(
