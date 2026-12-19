@@ -9,7 +9,7 @@ import java.time.ZoneOffset
 val NOW: Instant = Instant.parse("2026-12-14T12:00:00Z")
 
 fun fixture(name: String): String =
-    checkNotNull(object {}.javaClass.classLoader.getResource("fixtures/$name")) { "No fixture $name" }.readText()
+    checkNotNull(object {}.javaClass.classLoader?.getResource("fixtures/$name")) { "No fixture $name" }.readText()
 
 /** A phone clock a test can move, or set wrong. */
 class MutableClock(var now: Instant) : Clock() {

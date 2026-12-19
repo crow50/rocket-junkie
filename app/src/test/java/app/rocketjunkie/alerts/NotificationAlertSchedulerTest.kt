@@ -125,7 +125,11 @@ class NotificationAlertSchedulerTest {
         val alarm = shadowOf(alarms).scheduledAlarms.single()
         assertEquals(Instant.parse("2027-03-05T11:50:00Z").toEpochMilli(), alarm.triggerAtMs)
 
-        alarm.operation!!.send()
+        // Robolectric 4.14 exposes the alarm's PendingIntent only through this deprecated field; its suggested
+        // replacement (auto-scheduling alarms and moving the clock) would test a different thing.
+        @Suppress("DEPRECATION")
+        val fire = alarm.operation!!
+        fire.send()
         shadowOf(Looper.getMainLooper()).idle()
 
         val shown = shadowOf(notifications).allNotifications.single()

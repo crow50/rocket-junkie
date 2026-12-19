@@ -80,10 +80,12 @@ variables, screenshots, view hierarchies, sessions and performance traces.
 This is enforced twice, and tested, so a later SDK default cannot quietly widen it:
 
 1. **Switched off in the SDK.** The Android options turn each automatic collector off by name
-   (`configureReporting`, `app/.../telemetry/ErrorReporting.kt`). The Worker sets every `dataCollection`
-   category to off with `satisfies ExhaustiveDataCollection`: a new category in a later SDK is a build error
-   until someone decides on it. (SDK v11 has no `sendDefaultPii`; its `dataCollection` defaults collect
-   headers, cookies, query strings and bodies, so leaving it unset is not safe.)
+   (`configureReporting`, `app/.../telemetry/ErrorReporting.kt`), and sets every `dataCollection` category to
+   off by name, which replaces the deprecated `isSendDefaultPii = false`. The Worker does the same with
+   `satisfies ExhaustiveDataCollection`: a new category in a later SDK is a build error until someone decides
+   on it. (SDK v11 has no `sendDefaultPii`; its `dataCollection` defaults collect headers, cookies, query
+   strings and bodies, and in the Android SDK setting any one option makes every unset one collect, so
+   leaving it unset is not safe.) A test (`ErrorReportingTest`) fails if a category is left unset or on.
 2. **Scrubbed before sending.** `beforeSend` removes the rest and rebuilds `contexts` from an allow-list
    (`scrubEvent` in the app, `scrubEvent` in `backend/src/telemetry.ts`).
 

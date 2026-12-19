@@ -65,13 +65,17 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [x] **None stored.** D1 holds Launches, Pads, Streams, References and their Provenance
   only. There are no accounts, push tokens, locations or device identifiers. A Pad's
   latitude and longitude are the Pad's, not a user's.
-- [x] **None logged.** See the logging policy below. Enforced by test ("logs"), which sends a
+- [x] **None logged by our code.** See the logging policy below. Enforced by test ("logs"), which sends a
   request carrying an IP, a user agent and a location, including one that fails, and checks
-  that no log line contains any of them.
-- [x] **Cloudflare's invocation logs off.** Workers Logs keeps only the lines our code
-  writes (`observability.logs.invocation_logs: false` in `wrangler.jsonc`), because
-  Cloudflare's own per-request record includes the URL and request metadata.
-- [ ] **Confirm on the live account** that invocation logs are off and that no Logpush job
+  that no log line contains any of them. This is about the lines the Worker writes. See the next item for
+  Cloudflare's own.
+- [ ] **Cloudflare's invocation logs are ON, for now (owner's decision, 2026-12-19).** The owner wants as much to
+  debug with as possible while the app is built, and will scope it back
+  (`observability.logs.invocation_logs: true` in `wrangler.jsonc`, in `previews` too). Workers Logs then also
+  keeps Cloudflare's own per-request record, which includes the URL and request metadata, so "None logged" no
+  longer covers what Cloudflare keeps, and the privacy policy and Play data-safety form have to say so
+  ([#26](https://github.com/crow50/rocket-junkie/issues/26)). Traces stay off. To go back: set it to `false`.
+- [ ] **Confirm on the live account** the observability setting matches `wrangler.jsonc` and that no Logpush job
   or other log export is enabled. Ticketed in
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
 - [x] **Error reports carry no client data.** When `SENTRY_DSN` is set, unexpected errors go to the owner's
