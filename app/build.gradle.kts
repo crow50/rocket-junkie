@@ -33,6 +33,13 @@ android {
         // crash reporting at all, and the app does not show the control for it.
         val sentryDsn = providers.gradleProperty("rocketjunkie.sentryDsn").getOrElse("")
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+
+        // Where opt-in usage events go: the owner's Umami address (https, without /api/send) and the id of its
+        // site (docs/error-reporting.md). Neither is committed; without both there are no usage events.
+        val umamiUrl = providers.gradleProperty("rocketjunkie.umamiUrl").getOrElse("")
+        buildConfigField("String", "UMAMI_URL", "\"$umamiUrl\"")
+        val umamiWebsiteId = providers.gradleProperty("rocketjunkie.umamiWebsiteId").getOrElse("")
+        buildConfigField("String", "UMAMI_WEBSITE_ID", "\"$umamiWebsiteId\"")
     }
 
     signingConfigs {

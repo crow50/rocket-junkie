@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import app.rocketjunkie.launchlist.DataFreshness
 import app.rocketjunkie.launchlist.LaunchListScreen
@@ -61,10 +62,11 @@ class ErrorReportsScreenTest {
 
         composeRule.onNodeWithContentDescription("Crash reports and usage").performClick()
 
-        composeRule.onNodeWithText("Off unless you turn it on", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("your phone's model and Android version", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("counts a few things that happen", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("never holds your location", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Off unless you turn it on", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("your phone's model and Android version", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("sends usage events while you use the app", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("never holds your exact location", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("works out your country from your connection", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNode(isToggleable()).assertIsOff()
         assertEquals(emptyList<Boolean>(), changes)
     }

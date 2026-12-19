@@ -1,6 +1,7 @@
 package app.rocketjunkie.home
 
 import android.content.Context
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.GeoPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,7 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
  * Home, kept only on this device: in the app's private preferences, which are excluded from backup
  * (android:allowBackup="false"). Nothing here reaches the network; Home is never sent to our server.
  */
-class HomeStore(context: Context) {
+class HomeStore(
+    context: Context,
+    /** Told that Home was set or cleared, never where ([UsageEvent]); a no-op unless the app wires it. */
+    private val onEvent: (UsageEvent) -> Unit = {},
+) {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
     private val _updates = MutableStateFlow(home())
@@ -34,11 +39,13 @@ class HomeStore(context: Context) {
             .putLong(LONGITUDE, point.longitude.toRawBits())
             .apply()
         _updates.value = point
+        onEvent(UsageEvent.HomeSet)
     }
 
     fun clear() {
         prefs.edit().clear().apply()
         _updates.value = null
+        onEvent(UsageEvent.HomeCleared)
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package app.rocketjunkie.visibility
 
 import android.content.Context
+import app.rocketjunkie.telemetry.UsageEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +31,11 @@ class InMemorySightingPersistence : SightingPersistence {
  * reaches the network: the answers are never sent to our server (the app's private preferences are
  * excluded from backup too, android:allowBackup="false").
  */
-class SightingStore(private val persistence: SightingPersistence) {
+class SightingStore(
+    private val persistence: SightingPersistence,
+    /** Told that a Launch was answered, never which one ([UsageEvent]); a no-op unless the app wires it. */
+    private val onEvent: (UsageEvent) -> Unit = {},
+) {
     private val lock = Any()
     private val _sightings = MutableStateFlow(persistence.load())
     private val _config = MutableStateFlow(VisibilityTuning.config(_sightings.value))
@@ -45,6 +50,13 @@ class SightingStore(private val persistence: SightingPersistence) {
     fun answer(launchId: String, answer: SightingAnswer) = synchronized(lock) {
         if (_sightings.value.any { it.launchId == launchId }) return
         update(_sightings.value + Sighting(launchId, answer))
+        onEvent(
+            when (answer) {
+                SightingAnswer.Saw -> UsageEvent.SightingSaw
+                SightingAnswer.DidNot -> UsageEvent.SightingDidNotSee
+                SightingAnswer.Skipped -> UsageEvent.SightingSkipped
+            },
+        )
     }
 
     /** Restores the starting thresholds and forgets every answer, so each Launch can be asked about again. */
