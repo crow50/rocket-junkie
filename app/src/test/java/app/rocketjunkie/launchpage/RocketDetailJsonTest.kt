@@ -85,8 +85,8 @@ class RocketDetailJsonTest {
         val parsed = LaunchDetailJson.parse(body, serverTime).detail.rocketDetail!!
         assertNull(parsed.vehicle!!.lengthM)
         assertNull(parsed.boosters!!.single().serialNumber)
-        assertNull(parsed.boosters!!.single().turnaroundSeconds)
-        assertEquals(3.65, parsed.vehicle!!.diameterM!!, 0.0)
+        assertNull(parsed.boosters.single().turnaroundSeconds)
+        assertEquals(3.65, parsed.vehicle.diameterM!!, 0.0)
     }
 
     @Test

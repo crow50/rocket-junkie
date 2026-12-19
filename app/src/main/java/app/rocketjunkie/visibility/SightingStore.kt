@@ -47,7 +47,7 @@ class SightingStore(
     val config: StateFlow<VisibilityConfig> = _config.asStateFlow()
 
     /** Records the answer for [launchId]. A Launch is answered once; a second answer is ignored. */
-    fun answer(launchId: String, answer: SightingAnswer) = synchronized(lock) {
+    fun answer(launchId: String, answer: SightingAnswer): Unit = synchronized(lock) {
         if (_sightings.value.any { it.launchId == launchId }) return
         update(_sightings.value + Sighting(launchId, answer))
         onEvent(

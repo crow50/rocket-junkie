@@ -71,7 +71,7 @@ class FollowStore(
         return newlyFollowed
     }
 
-    private fun change(event: UsageEvent? = null, edit: (Map<String, FollowRecord>) -> Map<String, FollowRecord>) = synchronized(lock) {
+    private fun change(event: UsageEvent? = null, edit: (Map<String, FollowRecord>) -> Map<String, FollowRecord>): Unit = synchronized(lock) {
         val updated = edit(records)
         if (updated == records) return
         persistence.save(updated)

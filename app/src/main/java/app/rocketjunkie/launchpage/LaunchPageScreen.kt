@@ -191,11 +191,11 @@ private fun LoadedPage(
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
     val embedded = selected?.playback as? Playback.Embedded
-    val watching = playing && embedded != null && selected?.stream?.id == pickedId
+    val watching = playing && embedded != null && selected.stream.id == pickedId
     val uris = LocalUriHandler.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    PictureInPictureWhen(enabled = watching && failure == null && embedded?.pictureInPicture == true)
+    PictureInPictureWhen(enabled = watching && failure == null && embedded.pictureInPicture == true)
     /** Watching starts at the top of the page, where the player is fully in view. */
     fun watch(entry: PickerEntry) {
         when (val playback = entry.playback) {
