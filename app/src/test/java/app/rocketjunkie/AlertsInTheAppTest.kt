@@ -48,8 +48,9 @@ class AlertsInTheAppTest {
 
     private fun requested() = shadowOf(composeRule.activity).lastRequestedPermission?.requestedPermissions
 
-    private fun tapAnAlertFor(launchId: String) = composeRule.runOnUiThread {
+    private fun tapAnAlertFor(launchId: String, streamId: String? = null) = composeRule.runOnUiThread {
         val tap = Intent(composeRule.activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_LAUNCH_ID, launchId)
+            .apply { if (streamId != null) putExtra(MainActivity.EXTRA_STREAM_ID, streamId) }
         InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(composeRule.activity, tap)
     }
 
@@ -157,6 +158,17 @@ class AlertsInTheAppTest {
         tapAnAlertFor("1")
 
         waitFor("A synthetic batch of test satellites.")
+    }
+
+    /** Which Stream is then selected is the page's own, tested in WatchFromStripTest. */
+    @Test
+    fun tappingAStreamLiveAlertOpensThatLaunchsPageToWatchIt() {
+        waitFor("Hour precision, Go")
+
+        tapAnAlertFor("1", streamId = "1")
+
+        waitFor("A synthetic batch of test satellites.")
+        waitFor("Agency webcast")
     }
 }
 

@@ -16,6 +16,7 @@ A message is sent when a poll finds that a Launch we already hold has changed:
 | `status` | the status, as Launch Library 2 gives it, changed |
 | `scrub` | the try was inferred Scrubbed ([#6](https://github.com/crow50/rocket-junkie/issues/6)); the message says `Scrubbed` |
 | `stream-live` | a Stream went live (Launch Library 2's `webcast_live` turned true) |
+| `stream-ended` | Launch Library 2 turned `webcast_live` off after it was on ([#19](https://github.com/crow50/rocket-junkie/issues/19)) |
 
 Nothing is sent for a Launch seen for the first time (including the next try that a scrub creates), for a
 replay of data we already hold, or for a change between two states that get no alerts (Date TBD or Time
@@ -76,8 +77,37 @@ told of this Launch just now. A list the app read **before** that is older than 
 `LaunchAlerts.sync` leaves that Launch as the push made it. The list saved from the last run is not
 authoritative until the server answers: it fills in Launches the phone has never heard of and cancels
 nothing for being missing, so a follow made offline still gets its reminders and a push is never undone.
-A `stream-live` message changes no status or time, so it raises no alert yet; that is
-[#19](https://github.com/crow50/rocket-junkie/issues/19).
+A `stream-live` or `stream-ended` message changes no status or time, so it raises no alert through
+`LaunchAlerts`. It also goes to `StreamAlerts` (below).
+
+## Stream alerts (#19)
+
+When a message for a **followed** Launch says `stream-live` or `stream-ended`, the phone reads that Launch
+from the read API (`GET /launches/:id`), because the message names no Stream. It then alerts on its own
+channel, **Stream live** (`stream_live`), so it can be muted apart from the others:
+
+| Alert | When | Tap |
+|---|---|---|
+| "Stream is live: *title*" | a non-hidden `youtube` Stream with `live: true` that the phone has not told of before | opens the Launch page with that Stream selected, playing |
+| "Stream ended" | a Stream that was told of as live is no longer live (or no longer listed) | opens the Launch page |
+
+- **Once per Stream.** The phone remembers, on the device and across restarts, which Stream ids it has
+  told of (`StreamLedger`). The same Stream going live again after a drop is not told twice, and its end is
+  not told twice either. A Stream never told of as live has no end alert.
+- **One notification per Launch.** If several Streams go live together, only the best-ranked (the API's
+  order) is shown; all count as told.
+- **Provenance.** A Stream's `live` is Launch Library 2's claim and the Stream is shown as the API lists
+  it. One we matched ourselves (Derived, third-party) is labelled "third-party, matched by us", as in the
+  picker. Nothing else is inferred. There is only one source for "is it on", so there is nothing for
+  truth discovery to weigh.
+- **Quiet hours.** `QuietHours` is the seam. An alert held back is dropped, not delayed (a Stream that went
+  live at 03:00 is old news at 07:00), but counts as told, so it is not announced later. The real quiet
+  hours and the Visible override are [#39](https://github.com/crow50/rocket-junkie/issues/39); until it lands
+  nothing is quiet.
+- **Best effort, as the rest of push is.** If the phone cannot read the Launch, or the Stream the read finds
+  live is not yet marked live (the backend's detailed lookup for the new webcast, ADR-0006, may land in a
+  later tick than the flag), nothing is shown, and nothing retries. A message waiting for an offline phone is
+  replaced by a newer one about the same Launch (`collapse_key`), which can lose a `stream-live`.
 
 ## Secrets and logs
 

@@ -2,10 +2,13 @@ package app.rocketjunkie
 
 import android.app.Application
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
+import app.rocketjunkie.alerts.DetailStreamsOfLaunch
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.NotificationAlertScheduler
 import app.rocketjunkie.alerts.PushMessages
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
+import app.rocketjunkie.alerts.SharedPreferencesStreamLedger
+import app.rocketjunkie.alerts.StreamAlerts
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
 import app.rocketjunkie.home.HomeStore
@@ -69,7 +72,20 @@ open class RocketJunkieApp : Application() {
      * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
      * hands each message to this.
      */
-    open val pushMessages: PushMessages by lazy { PushMessages(alerts) }
+    open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts) }
+
+    /**
+     * "Stream is live" and "Stream ended" alerts (#19). Quiet hours and the Visible override are #39, so
+     * nothing is quiet yet.
+     */
+    private val streamAlerts by lazy {
+        StreamAlerts(
+            follows,
+            DetailStreamsOfLaunch(source),
+            SharedPreferencesStreamLedger(this),
+            NotificationAlertScheduler(this, exactAlarms = exactAlarms),
+        )
+    }
 
     /** The Launch list's network, cache, settings and clocks. */
     open fun launchListEnvironment() = LaunchListEnvironment(

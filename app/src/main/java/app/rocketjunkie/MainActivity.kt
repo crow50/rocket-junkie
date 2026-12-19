@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
         /** Id of the Launch whose page to open, set when the user taps an alert. */
         const val EXTRA_LAUNCH_ID = "app.rocketjunkie.LAUNCH_ID"
 
+        /** With [EXTRA_LAUNCH_ID], the Stream a "Stream is live" alert asks to watch. */
+        const val EXTRA_STREAM_ID = "app.rocketjunkie.STREAM_ID"
+
         /** The list's key among the screens whose state is held; no Launch id is empty. */
         private const val LIST = ""
     }
@@ -56,6 +59,9 @@ class MainActivity : ComponentActivity() {
 
     /** The Launch a tapped alert asks for, until its page has been opened. */
     private var alertedId by mutableStateOf<String?>(null)
+
+    /** The Stream to watch on that Launch, when the alert was for one going live. */
+    private var alertedStreamId by mutableStateOf<String?>(null)
 
     /** Nothing to do with the answer: reminders are set either way, and show once allowed. */
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -68,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private fun takeAlert(intent: Intent) {
         // Reopening from Recents replays the intent; the alert was answered the first time.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        alertedStreamId = intent.getStringExtra(EXTRA_STREAM_ID)?.takeIf { it.isNotBlank() }
         alertedId = intent.getStringExtra(EXTRA_LAUNCH_ID)?.takeIf { it.isNotBlank() } ?: return
     }
 
@@ -152,8 +159,9 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(alertedId) {
                             val alerted = alertedId ?: return@LaunchedEffect
                             settingHome = false
-                            open(alerted)
+                            alertedStreamId?.let { watch(alerted, it) } ?: open(alerted)
                             alertedId = null
+                            alertedStreamId = null
                         }
                         val id = openPages.lastOrNull()
                         if (settingHome) {

@@ -15,9 +15,9 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PushMessageContractTest {
-    private fun backendMessage(): Map<String, String> {
+    private fun backendMessage(fixture: String = "launch-update.json"): Map<String, String> {
         // Gradle runs unit tests from the app module.
-        val file = File("../backend/test/fixtures/push/launch-update.json")
+        val file = File("../backend/test/fixtures/push/$fixture")
         val data = JSONObject(file.readText()).getJSONObject("message").getJSONObject("data")
         return data.keys().asSequence().associateWith { data.getString(it) }
     }
@@ -34,5 +34,18 @@ class PushMessageContractTest {
             ),
             LaunchUpdate.fromDataMessage(backendMessage()),
         )
+    }
+
+    @Test
+    fun aStreamGoingLiveReadsAsAStreamChangeAndAnAlertForTheLaunchItNames() {
+        val data = backendMessage("launch-update-stream-live.json")
+        val scheduler = FakeAlertScheduler()
+        val streams = FakeStreams().apply { byLaunch["7"] = listOf(apiStream("s1", live = true)) }
+        val alerts = LaunchAlerts(FakeFollows("7"), scheduler, InMemoryLaunchMemory()) { emptyList() }
+
+        PushMessages(alerts, StreamAlerts(FakeFollows("7"), streams, InMemoryStreamLedger(), scheduler)).onMessage(data)
+
+        assertEquals("stream-live", data["change"])
+        assertEquals(listOf(StreamWentLive("7", "Falcon 9 Block 5 | Starlink Group 12-1", "s1", "SpaceX webcast", false)), scheduler.posted)
     }
 }

@@ -35,7 +35,14 @@ describe("detecting changes", () => {
     expect(detectChanges(view({ webcastLive: 0 }), view({ webcastLive: 1 }))).toEqual(["stream-live"]);
     expect(detectChanges(view({ webcastLive: null }), view({ webcastLive: 1 }))).toEqual(["stream-live"]);
     expect(detectChanges(view({ webcastLive: 1 }), view({ webcastLive: 1 }))).toEqual([]);
-    expect(detectChanges(view({ webcastLive: 1 }), view({ webcastLive: 0 }))).toEqual([]);
+    expect(detectChanges(view({ webcastLive: 1 }), view({ webcastLive: 0 }))).not.toContain("stream-live");
+  });
+
+  it("finds a Stream ending, once, only after LL2 had it on", () => {
+    expect(detectChanges(view({ webcastLive: 1 }), view({ webcastLive: 0 }))).toEqual(["stream-ended"]);
+    expect(detectChanges(view({ webcastLive: 0 }), view({ webcastLive: 0 }))).toEqual([]);
+    expect(detectChanges(view({ webcastLive: null }), view({ webcastLive: 0 }))).toEqual([]);
+    expect(detectChanges(view({ webcastLive: 1 }), view({ webcastLive: null }))).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import expected from "./fixtures/push/launch-update.json";
+import expectedStreamLive from "./fixtures/push/launch-update-stream-live.json";
 import { launchUpdateMessage, topicsFor, type PushChange } from "../src/push/message";
 
 /** Seam: the topics a Launch is published to and the message a phone receives (issue #17, docs/push.md). */
@@ -40,6 +41,10 @@ describe("topics", () => {
 describe("the message", () => {
   it("is exactly the agreed FCM request body, which the phone's parser also reads", () => {
     expect(launchUpdateMessage(change())).toEqual({ message: expected.message });
+  });
+
+  it("tells of a Stream going live by the Launch's id and the kind, as the phone also reads", () => {
+    expect(launchUpdateMessage(change({ kinds: ["stream-live"] }))).toEqual({ message: expectedStreamLive.message });
   });
 
   it("is data only, so the app decides what to show, with every value a string", () => {
