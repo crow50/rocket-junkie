@@ -205,7 +205,8 @@ class HomeScreenTest {
     fun withNoLocationToBeHadItSaysSo() {
         grantLocation()
         locationSwitchedOn(true)
-        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        listOf(LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
+            .forEach { shadowOf(locationManager).setProviderEnabled(it, false) }
         show()
 
         usePhoneLocation()

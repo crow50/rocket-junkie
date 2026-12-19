@@ -11,6 +11,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
+import java.time.Duration
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -79,5 +80,110 @@ class DeviceLocationTest {
         deviceIsAt(28.39, -80.6)
 
         assertEquals(listOf<GeoPoint?>(null), answers)
+    }
+
+    private fun only(vararg on: String) {
+        listOf(LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
+            .forEach { shadowOf(locationManager).setProviderEnabled(it, it in on) }
+    }
+
+    private fun fix(provider: String, latitude: Double, longitude: Double, ageMs: Long = 0) =
+        Location(provider).apply {
+            this.latitude = latitude
+            this.longitude = longitude
+            time = System.currentTimeMillis() - ageMs
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000
+        }
+
+    private fun askNow(cancel: CancellationSignal = CancellationSignal()) {
+        requestCoarseLocation(context, cancel) { answers += it }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun waitForTheFixToBeGivenUpOn() =
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(GIVE_UP_AFTER_MS))
+
+    /** As on a phone whose owner never accepted location accuracy: no network or fused fix, only satellites. */
+    @Test
+    fun withNetworkAndFusedLocationOffTheGpsProviderIsAsked() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.GPS_PROVIDER)
+
+        askNow()
+        shadowOf(locationManager).simulateLocation(fix(LocationManager.GPS_PROVIDER, 28.39, -80.6))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
+    }
+
+    @Test
+    fun theFirstFixWinsAndIsOfferedOnce() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+
+        askNow()
+        shadowOf(locationManager).simulateLocation(fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6))
+        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(locationManager).simulateLocation(fix(LocationManager.GPS_PROVIDER, 40.0, -75.0))
+        shadowOf(Looper.getMainLooper()).idle()
+        waitForTheFixToBeGivenUpOn()
+
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
+    }
+
+    @Test
+    fun withNothingAnsweringARecentLastKnownLocationIsOffered() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER)
+        shadowOf(locationManager).setLastKnownLocation(
+            LocationManager.NETWORK_PROVIDER,
+            fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6, ageMs = 5 * 60 * 1000),
+        )
+
+        askNow()
+        assertEquals(emptyList<GeoPoint?>(), answers)
+        waitForTheFixToBeGivenUpOn()
+
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
+    }
+
+    @Test
+    fun aLastKnownLocationHoursOldIsNotOffered() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER)
+        shadowOf(locationManager).setLastKnownLocation(
+            LocationManager.NETWORK_PROVIDER,
+            fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6, ageMs = 3 * 60 * 60 * 1000),
+        )
+
+        askNow()
+        waitForTheFixToBeGivenUpOn()
+
+        assertEquals(listOf<GeoPoint?>(null), answers)
+    }
+
+    @Test
+    fun withEveryProviderOffNoLocationIsOffered() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only()
+
+        askNow()
+
+        assertEquals(listOf<GeoPoint?>(null), answers)
+    }
+
+    @Test
+    fun aCancelledRequestIsNeverAnswered() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        val cancel = CancellationSignal()
+
+        askNow(cancel)
+        cancel.cancel()
+        shadowOf(locationManager).simulateLocation(fix(LocationManager.GPS_PROVIDER, 28.39, -80.6))
+        shadowOf(Looper.getMainLooper()).idle()
+        waitForTheFixToBeGivenUpOn()
+
+        assertEquals(emptyList<GeoPoint?>(), answers)
     }
 }
