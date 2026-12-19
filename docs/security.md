@@ -14,8 +14,10 @@ Each item is either done, with what enforces it, or open, with the ticket that w
 - [x] **TLS only.** The Worker refuses plain-http requests with `403` instead of redirecting,
   since a redirect would still answer over plain http. Local dev serves https
   (`dev.local_protocol` in `wrangler.jsonc`). Enforced by test (`test/security.test.ts`, "TLS only").
-- [ ] **HSTS on a custom domain.** Only needed if the Worker moves off `workers.dev`, which is
-  HTTPS-only already. Decide when the domain is set up in
+- [ ] **HSTS on the custom domain.** The Worker now answers on `rocketjunkie.earthtoorbit.space` as well as
+  `workers.dev` ([cloudflare.md](cloudflare.md)). The Worker refuses plain http either way (above), and the
+  app only calls `https`. HSTS for the new name is a zone setting (dashboard, SSL/TLS, Edge Certificates) that
+  covers every hostname on `earthtoorbit.space`, so it is the owner's call; still open under
   [#25](https://github.com/crow50/rocket-junkie/issues/25).
 
 ### Abuse
@@ -104,6 +106,9 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   fault on either side cannot turn into a flood of calls.
 
 ## Logging policy
+
+Counts of what the Worker did (Launch Library 2 calls, push messages, errors) are written to Workers Analytics
+Engine under the same rules, as numbers and fixed labels only: [metrics.md](metrics.md).
 
 The Worker writes one log line per request, as JSON:
 
