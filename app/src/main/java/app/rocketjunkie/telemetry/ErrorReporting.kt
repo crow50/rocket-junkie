@@ -196,7 +196,7 @@ fun scrubEvent(event: SentryEvent): SentryEvent {
     event.serverName = null
     event.transaction = null
     // Only a usage event keeps a message, and only one of ours; a crash never does.
-    val usage = if (event.exceptions.isNullOrEmpty()) UsageEvent.named(event.message?.formatted) else null
+    val usage = if (event.throwable == null && event.exceptions.isNullOrEmpty()) UsageEvent.named(event.message?.formatted) else null
     event.message = usage?.let { Message().apply { formatted = it.eventName } }
     event.threads = null
     event.logger = null
