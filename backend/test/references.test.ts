@@ -1,6 +1,7 @@
 // References asserted by LL2 (#10), observed through the poller and the read API. Fixtures are
 // SYNTHETIC (see test/fixtures/ll2/README.md): a SpaceX Launch in the `detailed` shape, which carries
-// every field References come from, and a Rocket Lab Launch in the `normal` shape we poll at.
+// every field References come from, and a Rocket Lab Launch in the `normal` shape we poll at. The last
+// describe block uses a REAL capture (captured/lookup-detailed-9b9db235-...json) instead.
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../src/domain";
 import { runTick } from "../src/ll2/poller";
 import { parseSettings } from "../src/ll2/settings";
+import real from "./fixtures/ll2/captured/lookup-detailed-9b9db235-8ffb-4569-b09b-0e852ad231a0.json";
 import other from "./fixtures/ll2/synthetic/references-other-normal.json";
 import spacex from "./fixtures/ll2/synthetic/references-spacex-detailed.json";
 
@@ -343,5 +345,28 @@ describe("References and scrubs", () => {
     expect(await urlsOf()).toContain(newMap);
     expect(await urlsOf()).not.toContain(PAD_MAP);
     expect(await scrubbedUrls()).toEqual(ALL);
+  });
+});
+
+// A REAL `detailed` capture of Falcon 9 Block 5 | Amazon Leo (LF-04), taken 2026-12-19 (#10). Fed to the
+// poller as a one-Launch page, which is the shape a detailed lookup's Launch reaches the normalizer in.
+describe("References from a real capture", () => {
+  const REAL = "Falcon 9 Block 5 | Amazon Leo (LF-04)";
+  it("lists the pages the real Launch carries, each by the field it came from", async () => {
+    await poll({ count: 1, next: null, previous: null, results: [real] }, Date.parse("2026-12-19T18:00:00Z"));
+    const refs = await referencesOf(REAL);
+    expect(refs.map((r) => [r.url, r.kind, r.about, r.provenance.fields])).toEqual([
+      ["https://www.spacex.com/launches/lf-04", "official", "launch", ["info_urls"]],
+      ["https://www.spacex.com/vehicles/falcon-9/", "official", "rocket", ["rocket.configuration.info_url"]],
+      ["https://en.wikipedia.org/wiki/Falcon_9", "wikipedia", "rocket", ["rocket.configuration.wiki_url"]],
+      ["https://en.wikipedia.org/wiki/Cape_Canaveral_Air_Force_Station_Space_Launch_Complex_40", "wikipedia", "pad", ["pad.wiki_url"]],
+      ["https://www.google.com/maps?q=28.56194122,-80.57735736", "map", "pad", ["pad.map_url"]],
+      ["https://www.spacex.com/", "official", "agency", ["launch_service_provider.info_url"]],
+      ["https://en.wikipedia.org/wiki/SpaceX", "wikipedia", "agency", ["launch_service_provider.wiki_url"]],
+      // LL2 has this program's two fields the wrong way round: info_url holds the Wikipedia article and
+      // wiki_url holds Amazon's page. The field decides the type (#10), so they are typed as the fields say.
+      ["https://en.wikipedia.org/wiki/Kuiper_Systems", "official", "program", ["program.info_url"]],
+      ["https://aboutamazon.com/what-we-do/devices-services/project-kuiper", "wikipedia", "program", ["program.wiki_url"]],
+    ]);
   });
 });
