@@ -10,3 +10,7 @@ The app targets Android only, because the owner and the audience are on Android 
 
 - An iOS version later is a separate decision and effectively a second codebase.
 - The owner does not know Android development, so the project must stay conventional and well tested, and builds reach the owner's phone as installable APKs built by CI.
+
+## Update, 2026-12-20
+
+"iOS is out of scope" means out of scope for now. Android only remains because it is the only platform we can develop for at present. iOS and other devices are planned for future phases (see [docs/audiences.md](../audiences.md)). Whether and how to build them is still a separate decision, and the consequences above still hold.
