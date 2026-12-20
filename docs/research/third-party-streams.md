@@ -5,7 +5,7 @@ Research for [#8](https://github.com/crow50/rocket-junkie/issues/8), done 2026-1
 What was and was not tested:
 
 - **Tested** from the owner's machine: both channels' RSS feeds (fetched once each), the Launch Library 2 (LL2) data captured on 2026-12-19, and Google's published pages (quota table, API Services Terms, Developer Policies, Branding Guidelines, read on 2026-12-20).
-- **Not tested:** any call to the YouTube Data API. It needs a key from a Google Cloud project, which the owner has not made. Everything said about it comes from Google's documentation.
+- **Not tested:** any call to the YouTube Data API. The `videos.list` parts and fields named below (`liveStreamingDetails`, `liveBroadcastContent`) come from the API reference as the author knows it, not from a page fetched for this note. It needs a key from a Google Cloud project, which the owner has not made. Everything said about it comes from Google's documentation.
 - To find the channel ids, three public watch pages were read once by hand. The product must never do that: see [Terms](#terms-and-policy-for-an-ad-supported-app).
 
 ## Recommended approach
@@ -45,7 +45,7 @@ Both are confirmed from their own videos and feeds:
 Coverage in LL2 over the 12 launches from 2026-12-09 to 2026-12-19 (4 of them SpaceX):
 
 - Spaceflight Now was already listed by LL2 on 4 launches, all SpaceX. NASASpaceflight on 1.
-- X was listed on 4, and 6 of the 12 had no stream at all (the Chinese and Rocket Lab launches).
+- X was listed on 4. Six of the 12 had no stream at all, and those were Chinese, Russian and Rocket Lab launches.
 - LL2 lists these channels often but not always. Spaceflight Now's broadcast of the Ariane 62 Metop-SG B1 launch (liftoff 2026-12-22T00:36Z) was in its feed four days ahead, while LL2's list for that launch has only Arianespace and ESA.
 - SpaceX launches far ahead list only X (USSF-494, nine days out), and nearer ones add a SPACE AFFAIRS re-stream. So #9 matters most for a SpaceX launch whose only listed stream is X.
 
@@ -58,7 +58,7 @@ One fetch of each feed on 2026-12-20, compared with the LL2 data:
 - The feed has 15 entries: about five days of Spaceflight Now and six of NASASpaceflight. A busy week could push a stream out.
 - Scheduled streams do appear before they go live. NASASpaceflight's Starship Flight 16 stream was published on 12-15 for a launch on 12-20, and Spaceflight Now's was published about 26 hours ahead.
 - **`published` is not the start time.** Spaceflight Now's Amazon Leo broadcast shows `published` 11:39Z on 12-19, after the 11:18Z liftoff, while LL2 gives its start as 07:57Z. So the window must come from `scheduledStartTime`, not from the feed.
-- **Streams start well before liftoff and by a different amount each time**: 30 minutes (USSF-491), 3 hours 20 minutes (Amazon Leo) and 6 hours (NASASpaceflight's Starship). The window around the Target time has to be wide before it and short after it, for example from 8 hours before to 1 hour after, and then the other signals decide.
+- **Streams start well before liftoff and by a different amount each time** (by LL2's start times): 30 minutes (USSF-491), 3 hours 20 minutes (Amazon Leo) and 6 hours (NASASpaceflight's Starship). The window around the Target time has to be wide before it and short after it, for example from 8 hours before to 1 hour after, and then the other signals decide.
 - **Titles often omit the mission name.** Spaceflight Now's titles are "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Space Force" (LL2: USSF-491) and "...launches European weather satellite" (LL2: Metop-SG B1). NASASpaceflight's include it ("SpaceX Launches Falcon 9 with USSF-321").
 - **The description is better than the title.** Spaceflight Now's descriptions give the pad and the planned liftoff in UTC ("Space Launch Complex 40 ... 6:18 a.m. EST (1118 UTC)"), and sometimes the mission ("Eumetsat's Metop-SGB1"). The spelling differs from LL2's ("Metop-SG B1"), so a name match must ignore case, spaces and hyphens. That is a documented normalisation and not fuzzy matching.
 
