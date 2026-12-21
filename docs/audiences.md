@@ -35,6 +35,10 @@ What is already known about what a Partner version would run into:
 - **OpenStreetMap.** Its data needs credit to the contributors, and its public map tile servers are not meant for an app's traffic, so a tile provider or our own tiles would be needed. Check OpenStreetMap's current policy when this is planned.
 - **Store and consent setup** (listing, data-safety form, ad consent) is repeated for each separate app, which favours a region mode if agencies are many.
 
+## Data sources
+
+Launch Library 2 is the only source today, and it is not meant to stay the only one. The Space Devs' homepage lists 86 projects that use their data, but whether a paid edition is allowed is still to be asked.
+
 ## Open questions
 
 - What does a Partner pay for: a licence fee, a sponsorship, or both?
