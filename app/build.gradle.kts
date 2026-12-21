@@ -102,6 +102,15 @@ tasks.withType<Test>().configureEach {
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 dependencies {
+    // This app uses no fragments (MainActivity is a ComponentActivity), but Firebase Messaging brings in
+    // play-services-base 18.0.1, which asks for androidx.fragment 1.0.0 and resolves to 1.1.0. The release lint
+    // reads the resolved version and fails the build on anything below 1.3.0 (InvalidFragmentVersionForActivityResult,
+    // issue #80). This only raises that transitive version: 1.8.9 needs nothing newer than what is already here.
+    constraints {
+        implementation("androidx.fragment:fragment:1.8.9") {
+            because("play-services-base resolves Fragment 1.1.0, which the release lint rejects (issue #80)")
+        }
+    }
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     // Messaging only: no Analytics, so nothing is measured about the user.
     implementation("com.google.firebase:firebase-messaging")

@@ -93,3 +93,9 @@ jobs:
           name: rocket-junkie-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # A release build runs lint-vital, which the debug build and the unit tests never do (issue #80: it failed for
+      # weeks with nothing showing it). Last, so a failure here still leaves the debug APK above. Nothing is uploaded:
+      # the release APK is unsigned, so the debug APK stays the one to install.
+      - name: Build release APK (runs release lint)
+        run: ./gradlew --no-daemon assembleRelease
