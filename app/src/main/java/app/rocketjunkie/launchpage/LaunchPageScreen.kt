@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,8 @@ import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
 import app.rocketjunkie.visibility.estimate
 import app.rocketjunkie.visibility.launchVisibility
+import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.watch.LocalStreamPlayer
 import app.rocketjunkie.watch.PictureInPictureWhen
 import app.rocketjunkie.watch.PickerEntry
@@ -188,6 +191,16 @@ private fun LoadedPage(
     var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
     var playing by rememberSaveable { mutableStateOf(startWith != null) }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
+    val usage = LocalUsage.current
+    // A page that opens already playing (a live item of the strip, a "Stream is live" alert) is a start too,
+    // counted once: a rotation or a restored page must not count it again.
+    var openedPlaying by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startWith?.stream?.id) {
+        if (startWith != null && !openedPlaying) {
+            openedPlaying = true
+            usage(UsageEvent.StreamStartedInApp)
+        }
+    }
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
     val embedded = selected?.playback as? Playback.Embedded
@@ -203,9 +216,13 @@ private fun LoadedPage(
                 pickedId = entry.stream.id
                 playing = true
                 failed = null
+                usage(UsageEvent.StreamStartedInApp)
                 scope.launch { scroll.animateScrollTo(0) }
             }
-            is Playback.OpenLink -> uris.openWebPage(playback.url)
+            is Playback.OpenLink -> {
+                usage(UsageEvent.StreamStartedExternal)
+                uris.openWebPage(playback.url)
+            }
         }
     }
     val side = if (inPip) 0.dp else 16.dp
@@ -241,7 +258,13 @@ private fun LoadedPage(
             inPip = inPip,
             why = selected?.let { why(streamKey(it.stream)) },
             onWatch = { selected?.let(::watch) },
-            onFailure = { code -> selected?.let { failed = it.stream.id to StreamPlayback.failure(code) } },
+            onFailure = { code ->
+                selected?.let {
+                    // The player may report the same Stream failing more than once; it is one failure.
+                    if (failed?.first != it.stream.id) usage(UsageEvent.StreamFailed)
+                    failed = it.stream.id to StreamPlayback.failure(code)
+                }
+            },
         )
 
         if (!inPip) {
@@ -428,6 +451,7 @@ private fun WatchPanel(
 ) {
     val stream = entry?.stream
     val uris = LocalUriHandler.current
+    val usage = LocalUsage.current
     if (stream != null && mode is WatchMode.Playing) {
         // Nothing is drawn over the player, and it is never smaller than YouTube's 200 x 200 minimum:
         // it is the width of the page at 16:9. What goes with it sits beneath.
@@ -455,7 +479,10 @@ private fun WatchPanel(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (stream.live) Pill(stringResource(R.string.stream_live), Color(0xFFD32F2F))
                     Box(modifier = Modifier.weight(1f))
-                    TextButton(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
+                    TextButton(onClick = {
+                        usage(UsageEvent.StreamOpenInYouTube)
+                        uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId))
+                    }) {
                         Text(stringResource(R.string.open_in_youtube))
                     }
                 }
@@ -504,7 +531,10 @@ private fun WatchPanel(
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center,
                             )
-                            Button(onClick = { uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId)) }) {
+                            Button(onClick = {
+                                usage(UsageEvent.StreamOpenInYouTube)
+                                uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId))
+                            }) {
                                 Text(stringResource(R.string.open_in_youtube))
                             }
                         }
