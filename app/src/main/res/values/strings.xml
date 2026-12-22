@@ -167,6 +167,14 @@
     <string name="error_reports_usage">It also sends usage events while you use the app: which screen you are on, and when you follow or unfollow a Launch, set or clear Home, answer \"Did you see it?\", change the theme or open an alert, and whether a reminder came on time or late. Each event is a fixed name with the app version, your phone\'s make and model, Android version, language and screen size.</string>
     <string name="error_reports_excludes">It never holds your exact location, where Home is, which Launches you follow, an ID for you or your phone, or the error\'s message text. Of your connection, usage events keep only a country, and crash reports keep only the network part of your IP address with the rest masked, never the whole address. Turn this off at any time.</string>
     <string name="theme">Theme</string>
+    <string name="theme_and_about">Theme and about</string>
+    <!-- Which build of the app and of the server this is. -->
+    <string name="about">About</string>
+    <string name="about_title">App</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_server">Server %1$s</string>
+    <string name="about_server_checking">Server: checking…</string>
+    <string name="about_server_unknown">Server: version not available</string>
     <string name="theme_system">Match system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

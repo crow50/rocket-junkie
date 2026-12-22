@@ -27,6 +27,11 @@ android {
             .ifEmpty { "local" }
         buildConfigField("String", "BUILD_ID", "\"$buildId\"")
 
+        // The day CI made this build, shown with the commit in the app. Only yyyy-mm-dd gets in; empty locally.
+        val buildDate = providers.gradleProperty("rocketjunkie.buildDate").getOrElse("")
+            .takeIf { it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) }.orEmpty()
+        buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
+
         // Where the app reads Launches from: the owner's deployed Worker, set in gradle.properties.
         // Override with -Procketjunkie.apiBaseUrl=https://... (or in ~/.gradle/gradle.properties),
         // for example to point a build at a fixture server. Without any, ".invalid" never resolves.
