@@ -69,6 +69,7 @@ describe("the next time anything is due", () => {
         webcastLive: false,
         ended: false,
         eventPending: false,
+        livePushOwed: false,
       },
     };
     // Early milestone: 24 h before the target, 30 minutes from now; the idle poll is an hour away.

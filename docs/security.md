@@ -136,7 +136,7 @@ comes from LL2 or D1, not from a request.
 Push (#17, [push.md](push.md)) adds four lines, none with a key, token, topic or device: `push-disabled`
 (why push is off: a fixed sentence about the secret or prefix, never its value), `push-failed` (the error's
 class and a count), `push-send-failed` (the HTTP status of a message FCM refused) and `push-capped` (how many
-messages a tick dropped). The tick's `ll2-poll` line also carries `push: { detected, sent, failed }`, as numbers.
+messages a tick dropped). The tick's `ll2-poll` line also carries `push: { detected, sent, failed, kinds }`, as numbers: `kinds` counts the messages sent and failed by what they were about (`target-time`, `status`, `scrub`, `stream-live`, `stream-ended`), never which Launch.
 
 Error reporting (see [error-reporting.md](error-reporting.md)) adds one line, `sentry-disabled`, once per isolate, when the
 `SENTRY_DSN` secret is set but is not a valid https DSN. It is a fixed sentence and never holds the value.

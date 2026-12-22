@@ -15,8 +15,9 @@ import {
 } from "../domain";
 import type { NormalizeContext, Normalizer } from "./normalizers";
 import { ll2Assertion, SOURCE_NAME, streamList, type Ll2Stream } from "./shape";
+import { isPushWorthy } from "../push/changes";
 import { saveStreamObservation, streamLookupStates } from "./state";
-import { observeLaunch } from "./stream-lookups";
+import { observeLaunch, type StreamLookupState } from "./stream-lookups";
 
 /**
  * Store a Launch's whole stream list (ADR-0006): one Stream per distinct URL, holding what LL2 now
@@ -57,17 +58,41 @@ export const streams: Normalizer = {
       if (scrubbed.has(launch.id) || launch.status === "Scrubbed") held.delete(sourceId);
     }
     const states = await streamLookupStates(db, [...held.values()].map((l) => l.id));
+    const observed = new Map<number, StreamLookupState>();
     for (const launch of held.values()) {
       const before = states.get(launch.id);
       const after = observeLaunch(before, launch, ctx.retrievedAt);
       if (after !== before) await saveStreamObservation(db, launch.id, after);
+      observed.set(launch.id, after);
     }
     for (const l of launches) {
       // Only a `detailed` response carries the whole stream list.
       if (l.raw.response_mode !== "detailed") continue;
       const launch = held.get(l.id);
       const list = streamList(l.raw);
-      if (launch && list) await storeStreams(ctx, launch.id, list, l.url);
+      if (!launch || !list) continue;
+      await storeStreams(ctx, launch.id, list, l.url);
+
+      // The "stream live" push (#19) goes out once the Streams are stored, and only if one of them is
+      // live: until then a phone that reads the Launch has nothing to announce. If none is yet, it stays
+      // owed for the next detailed lookup, and a webcast that ends first drops it.
+      const state = observed.get(launch.id);
+      if (!state?.livePushOwed || !list.some((s) => s.live === true)) continue;
+      await saveStreamObservation(db, launch.id, { ...state, livePushOwed: false });
+      const view = { targetTime: launch.targetTime, targetTimePrecision: launch.targetTimePrecision, status: launch.status, webcastLive: launch.webcastLive };
+      if (!isPushWorthy(view, view)) continue;
+      ctx.changes.push({
+        launch: {
+          id: launch.id,
+          name: l.name || launch.name,
+          status: launch.status,
+          targetTime: launch.targetTime,
+          targetTimePrecision: launch.targetTimePrecision,
+          agencySourceId: l.agency?.id ?? launch.agencySourceId,
+        },
+        padSourceId: l.pad?.id ?? null,
+        kinds: ["stream-live"],
+      });
     }
   },
 };

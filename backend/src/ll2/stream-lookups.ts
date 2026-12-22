@@ -25,6 +25,11 @@ export interface StreamLookupState {
   ended: boolean;
   /** `webcast_live` changed or an outcome arrived, and its lookup has not been made. */
   eventPending: boolean;
+  /**
+   * `webcast_live` turned on and the "stream live" push has not gone out. It waits for a lookup that
+   * stores a live Stream, so the phone finds one when it reads the Launch (#19, docs/push.md).
+   */
+  livePushOwed: boolean;
 }
 
 export interface ObservedLaunch {
@@ -46,6 +51,10 @@ export function observeLaunch(state: StreamLookupState | undefined, launch: Obse
   const moved = !state || targetTime !== state.targetTime;
   // An outcome already there when a Launch is first seen is not news.
   const event = webcastLive !== (state?.webcastLive ?? false) || (state !== undefined && ended && !state.ended);
+  // Owed from the poll that sees the webcast turn on (a Launch first seen already live is not news), and
+  // dropped when it turns off: nothing is left to announce.
+  const turnedOn = state !== undefined && !state.webcastLive && webcastLive;
+  const livePushOwed = webcastLive && (turnedOn || (state?.livePushOwed ?? false));
   if (!moved && !event && ended === state.ended) return state;
   return {
     firstDone: state?.firstDone ?? false,
@@ -55,6 +64,7 @@ export function observeLaunch(state: StreamLookupState | undefined, launch: Obse
     webcastLive,
     ended,
     eventPending: event || (state?.eventPending ?? false),
+    livePushOwed,
   };
 }
 

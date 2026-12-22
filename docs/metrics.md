@@ -43,6 +43,7 @@ The `rj:` prefix is this repository's namespace. Keep ids and kinds stable, and 
 |---|---|---|---|
 | `rj:Ll2Call` | `incremental`, `sweep` or `lookup` | the status LL2 answered (`200`, `404`, `429`, `503`, ...) or `network` | every request to LL2, including refused ones, as the call log does |
 | `rj:PushSend` | `launch-change` | `sent` or `failed` | once per tick that sent something; `double1` is how many messages |
+| `rj:PushSend` | `change:<kind>`: `change:target-time`, `change:status`, `change:scrub`, `change:stream-live` or `change:stream-ended` | `sent` or `failed` | the same messages by what they were about; a message with several kinds counts once under each, so never add these to `launch-change` |
 | `rj:Error` | the route pattern (`/launches/:id`) or `scheduled` | the error's class (`TypeError`, ...) | a request that failed with a 500, or a cron run that threw |
 
 Nothing else is recorded: no IP, user agent, query string, raw path, body, token, topic, device or error
@@ -69,6 +70,6 @@ GROUP BY activity, used, outcome ORDER BY n DESC"
 ```
 
 Always `SUM(_sample_interval * double1)`, not `COUNT()`: Analytics Engine may sample under load. Other useful cuts:
-pushes sent today (`index1 = 'rj:PushSend' AND blob3 = 'sent'`), LL2 calls that were not `200`
+pushes sent today (`index1 = 'rj:PushSend' AND blob2 = 'launch-change' AND blob3 = 'sent'`), whether a stream-live went out (`blob2 = 'change:stream-live'`), LL2 calls that were not `200`
 (`index1 = 'rj:Ll2Call' AND blob3 != '200'`), errors by class and deploy (`index1 = 'rj:Error'`, group by `blob3, blob1`).
 Grafana can also read it through the SQL API.

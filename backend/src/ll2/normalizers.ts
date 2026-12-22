@@ -186,8 +186,14 @@ function afterUpdate(current: Launch, fields: LaunchPatch): PushView {
   };
 }
 
-/** Record a change for the phones, unless it is between two states that get no alerts. */
-function noteChange(ctx: NormalizeContext, current: Launch, l: Ll2Launch, after: PushView, kinds: ChangeKind[]) {
+/**
+ * Record a change for the phones, unless it is between two states that get no alerts. `stream-live` is
+ * not sent from here: the phone reads the Launch's Streams when it arrives, and the poll that sees the
+ * webcast turn on has not stored them yet. The Streams normalizer sends it after the lookup that has
+ * (#19, docs/push.md).
+ */
+function noteChange(ctx: NormalizeContext, current: Launch, l: Ll2Launch, after: PushView, detected: ChangeKind[]) {
+  const kinds = detected.filter((k) => k !== "stream-live");
   if (kinds.length === 0 || !isPushWorthy(current, after)) return;
   ctx.changes.push({
     launch: {

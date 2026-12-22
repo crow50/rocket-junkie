@@ -9,6 +9,8 @@ import { launchUpdateMessage, type PushChange } from "./message";
 export interface PublishReport {
   sent: number;
   failed: number;
+  /** Whether each change, in the order given, was sent. Lets the poller count what kind each one was. */
+  results?: boolean[];
 }
 
 /** What the poller calls with the changes of one tick, after its writes are done. */
@@ -53,10 +55,12 @@ export function fcmPublisher(
   return async (changes) => {
     let sent = 0;
     let failed = 0;
-    for (const change of changes.slice(0, MAX_MESSAGES_PER_TICK)) {
+    const results: boolean[] = changes.map(() => false);
+    for (const [i, change] of changes.slice(0, MAX_MESSAGES_PER_TICK).entries()) {
       const result = await client.send(launchUpdateMessage(change, topicPrefix));
       if (result.ok) {
         sent++;
+        results[i] = true;
       } else {
         failed++;
         // The status only: it says why (403 permission, 404 project, 400 message) without any secret or topic.
@@ -68,6 +72,6 @@ export function fcmPublisher(
       failed += dropped;
       log("push-capped", { dropped });
     }
-    return { sent, failed };
+    return { sent, failed, results };
   };
 }
