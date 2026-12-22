@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
+import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.theme.BigCountdown
 import app.rocketjunkie.theme.Flame
 import app.rocketjunkie.theme.Pill
@@ -439,6 +441,7 @@ private fun SpotlightCard(
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
+    val usage = LocalUsage.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -467,7 +470,10 @@ private fun SpotlightCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (url != null) {
                         Button(
-                            onClick = { uris.openWebPage(url) },
+                            onClick = {
+                                usage(UsageEvent.StreamStartedExternal)
+                                uris.openWebPage(url)
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
                             modifier = Modifier.weight(1f),
                         ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }

@@ -1,6 +1,6 @@
 # Rocket Junkie
 
-An Android app that puts everything needed to watch a rocket launch or other space event in one place: live stream, status, reference links, imagery. See [`CONTEXT.md`](CONTEXT.md) for the domain language and [`docs/adr/`](docs/adr/) for decisions.
+An Android app that puts everything needed to watch a rocket launch or other space event in one place: live stream, status, reference links, imagery. See [`CONTEXT.md`](CONTEXT.md) for the domain language and [`docs/adr/`](docs/adr/) for decisions. Who the app is for and how it is paid for: [`docs/audiences.md`](docs/audiences.md).
 
 The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-android-only-native-kotlin.md)). It opens on the Launch list: upcoming Launches read from the backend's [read API](docs/api.md), with live countdowns and how fresh the data is, kept on the phone for offline use. Tapping a Launch opens its page: timing, pad, rocket, mission, Streams, Reference links, the scrub chain, and a "Why am I seeing this?" sheet for where each of those came from. A page opened before can be reopened offline. Once you set your location (from the phone's approximate location, or typed as latitude and longitude), Launches show an estimate of their Visibility from there; your location stays on the phone. After a Launch you followed has flown, the list asks whether you saw it; your answers stay on the phone and gently tune those estimates for where you watch, within 30% of the starting distances, with a reset in the explanation.
 

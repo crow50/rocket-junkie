@@ -184,4 +184,55 @@ class DeviceLocationTest {
 
         assertEquals(emptyList<GeoPoint?>(), answers)
     }
+
+    @Test
+    fun aRecentLastKnownLocationIsOfferedAtOnceAndTheFreshFixStillComes() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER)
+        shadowOf(locationManager).setLastKnownLocation(
+            LocationManager.NETWORK_PROVIDER,
+            fix(LocationManager.NETWORK_PROVIDER, 28.0, -80.0, ageMs = 10 * 60 * 1000),
+        )
+        val estimates = mutableListOf<GeoPoint>()
+
+        requestCoarseLocation(context, CancellationSignal(), onEstimate = { estimates += it }) { answers += it }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(GeoPoint(28.0, -80.0)), estimates)
+        assertEquals(emptyList<GeoPoint?>(), answers)
+
+        shadowOf(locationManager).simulateLocation(fix(LocationManager.NETWORK_PROVIDER, 28.39, -80.6))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(GeoPoint(28.39, -80.6)), answers)
+    }
+
+    @Test
+    fun withNoFreshFixTheEstimateIsTheAnswerAfterTheTimeout() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER)
+        shadowOf(locationManager).setLastKnownLocation(
+            LocationManager.NETWORK_PROVIDER,
+            fix(LocationManager.NETWORK_PROVIDER, 28.0, -80.0, ageMs = 10 * 60 * 1000),
+        )
+        val estimates = mutableListOf<GeoPoint>()
+
+        requestCoarseLocation(context, CancellationSignal(), onEstimate = { estimates += it }) { answers += it }
+        waitForTheFixToBeGivenUpOn()
+
+        assertEquals(listOf(GeoPoint(28.0, -80.0)), estimates)
+        assertEquals(listOf(GeoPoint(28.0, -80.0)), answers)
+    }
+
+    @Test
+    fun withoutAnyLastKnownLocationThereIsNoEstimate() {
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        only(LocationManager.NETWORK_PROVIDER)
+        val estimates = mutableListOf<GeoPoint>()
+
+        requestCoarseLocation(context, CancellationSignal(), onEstimate = { estimates += it }) { answers += it }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(emptyList<GeoPoint>(), estimates)
+    }
 }

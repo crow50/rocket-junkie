@@ -51,6 +51,8 @@
     <string name="home_saved_at">%1$s, %2$s</string>
     <string name="home_use_phone">Use this phone\'s location</string>
     <string name="home_finding">Finding your location…</string>
+    <string name="home_finding_detail">This can take up to 30 seconds, and longer indoors. You can go back at any time.</string>
+    <string name="home_refining">Saved from where your phone recently was. Refining it with a fresh fix…</string>
     <string name="home_no_permission">Location permission is off.</string>
     <string name="home_no_location">Your phone couldn\'t work out where it is. In location settings, turning on location accuracy usually helps.</string>
     <string name="home_location_off">Location is turned off on this phone.</string>
@@ -180,6 +182,7 @@
     <string name="player_not_embeddable">This video can\'t be played here.</string>
     <string name="player_unavailable">This video isn\'t available.</string>
     <string name="player_failed">The video couldn\'t be played.</string>
+    <string name="player_loading">Loading the stream…</string>
     <string name="section_other_streams">Other streams</string>
     <string name="section_mission">The mission</string>
     <string name="section_read_up">Read up</string>

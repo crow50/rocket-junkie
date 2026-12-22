@@ -1,6 +1,7 @@
 package app.rocketjunkie
 
 import android.app.Application
+import android.os.SystemClock
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.DetailStreamsOfLaunch
 import app.rocketjunkie.alerts.LaunchAlerts
@@ -20,6 +21,7 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.telemetry.AppSessions
 import app.rocketjunkie.telemetry.AppVersion
 import app.rocketjunkie.telemetry.ErrorReportsStore
 import app.rocketjunkie.telemetry.CompositeReporter
@@ -65,6 +67,9 @@ open class RocketJunkieApp : Application() {
         }
         ErrorReporting(ErrorReportsStore(this), CompositeReporter(reporters), available = reporters.isNotEmpty())
     }
+
+    /** When a session begins, for `app_opened`. One per process, so a recreated screen cannot count itself again. */
+    open val appSessions: AppSessions by lazy { AppSessions(SystemClock::elapsedRealtime) }
 
     /** What the stores below tell the reporting about, if the user opted in. Never which Launch or where. */
     private fun recordUsage(event: UsageEvent) = errorReporting.record(event)

@@ -185,6 +185,41 @@ class HomeScreenTest {
     }
 
     @Test
+    fun whileLookingItSaysHowLongItMayTakeAndYouMayGoBack() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        show()
+
+        usePhoneLocation()
+
+        composeRule.onNodeWithText("Finding your location…").assertIsDisplayed()
+        composeRule.onNodeWithText("This can take up to 30 seconds", substring = true).assertIsDisplayed()
+        assertNull(store.home())
+    }
+
+    @Test
+    fun whereThePhoneRecentlyWasIsHomeAtOnceAndAFreshFixRefinesIt() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        ShadowSystemClock.advanceBy(Duration.ofDays(1))
+        phoneIsAt(28.0, -80.0, age = Duration.ofMinutes(10))
+        show()
+
+        usePhoneLocation()
+        composeRule.waitForIdle()
+
+        assertEquals(GeoPoint(28.0, -80.0), store.home())
+        assertEquals(0, done)
+        composeRule.onNodeWithText("Refining it with a fresh fix", substring = true).assertIsDisplayed()
+
+        composeRule.runOnUiThread { phoneIsAt(28.39, -80.6) }
+        composeRule.waitForIdle()
+
+        assertEquals(GeoPoint(28.39, -80.6), store.home())
+        assertEquals(1, done)
+    }
+
+    @Test
     fun whereThePhoneWasHoursAgoIsNotTakenAsHome() {
         grantLocation()
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)

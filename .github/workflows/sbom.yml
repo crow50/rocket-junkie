@@ -1,0 +1,54 @@
+name: SBOM
+
+# A software bill of materials: syft reads the repository and writes CycloneDX JSON, kept as a workflow artifact.
+# It covers what has a lockfile: the Android app's libraries (app/gradle.lockfile, written by Gradle dependency
+# locking, the only Gradle input syft reads), the Worker's npm packages (backend/package-lock.json) and the GitHub
+# Actions the workflows use.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/package-lock.json'
+      - 'app/gradle.lockfile'
+      - 'app/build.gradle.kts'
+      - 'build.gradle.kts'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'backend/package-lock.json'
+      - 'app/gradle.lockfile'
+      - 'app/build.gradle.kts'
+      - 'build.gradle.kts'
+      - '.github/workflows/**'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # This repository uses the SHA-256 git object format; actions/checkout needs v6.0.3 or newer for that.
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Generate the SBOM with syft
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: rocket-junkie.cdx.json
+          artifact-name: rocket-junkie-sbom.cdx.json
+          # The workflow token stays read-only, so nothing is attached to a release; the artifact is the record.
+          upload-release-assets: false

@@ -23,3 +23,16 @@ plugins {
     // Reads app/google-services.json, the owner's Firebase project (issue #17). Applied only when that file exists.
     id("com.google.gms.google-services") version "4.4.2" apply false
 }
+
+// Dependency locking: every resolved version of every library is written to app/gradle.lockfile, and a build whose
+// resolution differs from that file fails ("Dependency lock state out of date"), so a library cannot change between
+// two builds unseen. The same file is what the SBOM (.github/workflows/sbom.yml) and Renovate read.
+// To change a dependency, edit the build file, then rewrite the lock and commit it:
+//   ./gradlew :app:dependencies --write-locks
+// Lenient mode (Gradle's default) is kept on purpose: a configuration that Android Gradle Plugin creates and that
+// the command above does not resolve is simply left unlocked instead of failing the build.
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}

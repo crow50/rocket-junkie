@@ -38,10 +38,16 @@ Where each goes:
 | Event | When |
 |---|---|
 | `reminder_on_time`, `reminder_late_1_to_5_min`, `reminder_late_5_to_30_min`, `reminder_late_over_30_min` | A reminder went off, and how late. Without the exact-alarm permission Android may hold one back by up to an hour ([alerts.md](alerts.md)); this is how the owner learns how often that happens on real phones. |
-| `app_opened` | The user opened the app (not a background start for an alert or a push). |
+| `app_opened` | A session began: the screen started in a process that had not shown one (a cold start, including one Android restored from saved state), or the app had been out of sight for more than 5 minutes. A rotation, a quick return from another app (the YouTube app and back) or a push that starts the process without a screen is not one. It counts sessions, so it is not the number of times the screen was created. |
 | `reporting_turned_on` | The user has just turned the switch on. |
 | `screen_list`, `screen_launch_page`, `screen_watch`, `screen_home_setup` | Which kind of screen shows. Page views in Umami (`/list`, `/launch`, `/watch`, `/home`). Never which Launch. |
 | `alert_opened`, `stream_alert_opened` | A tap on an alert, or on a "Stream is live" alert, opened the app. |
+| `stream_started_in_app` | The in-app player was asked to play a Stream: a tap on the Watch panel or on another Stream, or a page that opened already playing one (a live item of the strip, a "Stream is live" alert; counted once). |
+| `stream_started_external` | A Stream was opened outside the app (the YouTube app or a browser): the Watch button on the Next up card, or a Stream the app cannot play itself. |
+| `stream_failed` | The in-app player reported it cannot play the Stream (once per Stream, however often the player says so). |
+| `stream_open_in_youtube` | "Open in YouTube" was tapped under the player or on the failure message. |
+
+`screen_watch` (`/watch`) only says that the Watch screen was shown (a page opened with a Stream chosen). It is not a stream start: a start is one of the `stream_started_*` events, and the Watch panel on an ordinary Launch page never produces `/watch`. None of these says which Launch, Stream, publisher or video.
 | `followed`, `auto_followed`, `unfollowed` | A Launch was followed by hand, by the Visibility rule (one event per round), or unfollowed. Only when something changed. |
 | `home_set`, `home_cleared` | Home was set or cleared. Never where. |
 | `sighting_saw`, `sighting_did_not_see`, `sighting_skipped` | The answer to "Did you see it?". Never which Launch. |

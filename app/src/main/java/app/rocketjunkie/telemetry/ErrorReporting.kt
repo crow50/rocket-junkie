@@ -1,6 +1,7 @@
 package app.rocketjunkie.telemetry
 
 import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
 import io.sentry.ITransportFactory
 import io.sentry.KeyValueCollectionBehavior
 import io.sentry.Sentry
@@ -54,7 +55,11 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     ReminderLate5To30Min("reminder_late_5_to_30_min", toGlitchTip = true),
     ReminderLateOver30Min("reminder_late_over_30_min", toGlitchTip = true),
 
-    /** The app was opened by the user (not started by an alert or a push in the background). */
+    /**
+     * A session began (#84, [AppSessions]): the screen started in a process that had not shown one, or after the app was
+     * out of sight for more than five minutes. A rotation or a quick return from another app is not one, and a
+     * push that starts the process without a screen is not one.
+     */
     AppOpened("app_opened"),
 
     /** The user has just turned the switch on, so this is the first event of a run of them. */
@@ -71,6 +76,21 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
 
     /** A tap on a "Stream is live" alert opened the Stream. */
     StreamAlertOpened("stream_alert_opened"),
+
+    // Streams (#82). `screen_watch` only says the Watch screen was shown, not that anything played, so a start is
+    // counted where it happens, in one of two kinds, with the two things that can go wrong after it. Never which
+    // Launch, Stream, publisher or video.
+    /** The in-app player was asked to play a Stream: a tap on the Watch panel or on another Stream, or a page opened already playing one. */
+    StreamStartedInApp("stream_started_in_app"),
+
+    /** A Stream was opened outside the app (the YouTube app or a browser): the Next up card, or a Stream the app cannot play itself. */
+    StreamStartedExternal("stream_started_external"),
+
+    /** The in-app player reported that it cannot play the Stream, so the panel offers "Open in YouTube". */
+    StreamFailed("stream_failed"),
+
+    /** "Open in YouTube" was tapped under the player or on the failure message. */
+    StreamOpenInYouTube("stream_open_in_youtube"),
     ThemeChanged("theme_changed"),
 
     /** A Launch was followed by hand, followed by itself (Likely or Possible), or unfollowed. Never which Launch. */
@@ -100,6 +120,12 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
         }
     }
 }
+
+/**
+ * Where a screen counts a [UsageEvent] that only it can see, such as a stream starting. [app.rocketjunkie.MainActivity]
+ * provides the real one (which counts only if the user opted in); a screen drawn without it, as in a test, counts nothing.
+ */
+val LocalUsage = staticCompositionLocalOf<(UsageEvent) -> Unit> { {} }
 
 /** Starts and stops the thing that sends reports. A fake in tests, [SentryReporter] in the app. */
 interface Reporter {
