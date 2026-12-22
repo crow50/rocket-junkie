@@ -71,3 +71,11 @@ _Avoid_: See, viewable
 
 **Sighting**:
 The user's answer to "Did you see it?" about a Launch they followed that has flown and was Likely or Possible to be seen: Saw it, Didn't, or Skip. Asked once per Launch, a while after its Target time. Kept only on the device, never sent to our server. Each Saw it or Didn't tunes the two distances of Visibility by a small step, within 30% of where they started; Skip changes nothing. The Visibility explanation says when the distances were tuned and by how much, and the user can reset them.
+
+**Supporter**:
+An individual who has bought the one-time "Remove ads (supports development)" purchase and so sees no ads. Everyone else who uses the app is on the free, ad-supported path.
+_Avoid_: Premium user, paid user, subscriber (it is a single purchase, not a subscription)
+
+**Partner**:
+A tourism agency or similar body near a launch site that licenses a version of the app made for its visitors, with its own branding and local content. Not built yet. Whether that version is a separate app or a region mode of this one is undecided.
+_Avoid_: Client, customer, tenant
