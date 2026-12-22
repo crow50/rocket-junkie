@@ -1,0 +1,1842 @@
+{
+ "count": 1198,
+ "next": "https://ll.thespacedevs.com/2.3.0/events/previous/?limit=40&mode=normal&offset=40&ordering=-date",
+ "previous": null,
+ "results": [
+  {
+   "id": 1583,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1583/",
+   "name": "NASA Moon Base Fireside Chat",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Leaders, Gene Kranz to Discuss Moon Base Mission Control",
+     "description": "During a fireside chat, NASA will share the vision to support the agency’s Moon Base and Artemis Programs at 10:30 a.m. EST on Monday, Dec. 21, live from the",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-leaders-gene-kranz-to-discuss-moon-base-mission-control/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "Moon Base Update: December 2026 (Dec. 21, 2026)",
+     "description": "Join NASA leaders — and Apollo flight director Gene Kranz — for the latest updates on our Moon Base, including plans for the future of mission control.\n\nParticipants in the fireside chat, taking place at NASA's Johnson Space Center in Houston, will include:\n- NASA Administrator Jared Isaacman\n- Gene Kranz, Apollo Flight Director \n- Carlos García-Galán, program manager, Moon Base \n- Emily Nelson, Chief Flight Director \n\nFollowing the fireside chat, Isaacman, García-Galán, and Nelson will take questions from the media.\n\nLearn more about Moon Base, humanity's first lunar outpost: https://www.nasa.gov/moonbase/",
+     "feature_image": "https://i.ytimg.com/vi/CkgYbtpew7E/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=CkgYbtpew7E",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-21T15:29:18Z",
+     "end_time": "2026-12-21T16:50:37Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2761,
+    "name": "Astronauts working on the Moon (render)",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/astronauts_work_image_20260521065007.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/astronauts_work_image_thumbnail_20260521065008.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-12-21T15:30:00Z",
+   "slug": "nasa-moon-base-fireside-chat",
+   "type": {
+    "id": 20,
+    "name": "Press Event"
+   },
+   "description": "During a fireside chat, NASA will share the vision to support the agency’s Moon Base and Artemis Programs, live from the agency’s Johnson Space Center in Houston.\r\n\r\nAs NASA prepares to send Artemis astronauts to live and work on the Moon Base, humanity’s first permanent lunar outpost, how they are supported from Earth will be critical to mission operations. Tune in to learn more about what the future of mission control looks like with the NASA administrator, current and former flight operations team members, and Moon Base leadership.\r\n\r\nParticipants include:\r\n- NASA Administrator Jared Isaacman\r\n- Gene Kranz, Apollo flight director\r\n- Carlos García-Galán, program manager, Moon Base\r\n- Emily Nelson, chief flight director",
+   "webcast_live": false,
+   "location": "Johnson Space Center, Houston, TX, USA",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT1H21M19S",
+   "updates": [
+    {
+     "id": 17134,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=CkgYbtpew7E",
+     "created_by": "LL2",
+     "created_on": "2026-12-21T15:30:00Z"
+    },
+    {
+     "id": 17132,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://www.nasa.gov/news-release/nasa-leaders-gene-kranz-to-discuss-moon-base-mission-control/",
+     "created_by": "Nosu",
+     "created_on": "2026-12-21T13:02:00Z"
+    }
+   ],
+   "last_updated": "2026-12-21T16:56:37Z"
+  },
+  {
+   "id": 1582,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1582/",
+   "name": "Crew-13 Crew Dragon Relocation",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Sets Coverage for Crew-13 Dragon Space Station Relocation",
+     "description": "Four crew members aboard the International Space Station will relocate their Dragon spacecraft to a different docking port on Monday, Dec. 21, clearing the",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/",
+     "type": {
+      "id": 2,
+      "name": "Official Press Kit"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX Crew-13 Dragon Spacecraft Port Relocation",
+     "description": "Watch as NASA astronauts Jessica Watkins and Luke Delaney, CSA (Canadian Space Agency) astronaut Joshua Kutryk, and Roscosmos cosmonaut Sergey Teteryatnikov relocate their SpaceX Dragon spacecraft from the forward port to the space-facing port of the orbiting laboratory’s Harmony module. The spacecraft is scheduled to undock at 6:20 a.m. EST (1120 UTC) and redock at approximately 7 a.m. EST (1200 UTC).\n\nNASA’s SpaceX Crew-13 mission launched on Oct. 1 from Cape Canaveral Space Force Station in Florida and docked later that day, setting a record for the fastest launch-to-docking by a U.S. spacecraft in space station history.\n\nCrew-13 is scheduled to return to Earth in spring 2027 following a brief handover with the four crew members of NASA’s SpaceX Crew-14 mission.\n\nLearn more about N...",
+     "feature_image": "https://i.ytimg.com/vi/R19FrlmQu7I/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=R19FrlmQu7I",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-21T10:59:18Z",
+     "end_time": "2026-12-21T12:22:33Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX Crew-13 Dragon Spacecraft Port Relocation",
+     "description": "Relocation of the NASA/SpaceX Crew-13 Dragon “Grace” from the forward port of Harmony to the zenith port of Harmony.",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/12/crew-13-dragon-port-relocation-key-art-r2-horizontal-hero-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-13-dragon-spacecraft-port-relocation/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-21T11:00:00Z",
+     "end_time": "2026-12-21T12:22:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1181,
+    "name": "Crew Dragon docking",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_dm-2_cre_image_20200504065311.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305191923.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-12-21T11:20:00Z",
+   "slug": "crew-13-crew-dragon-relocation",
+   "type": {
+    "id": 25,
+    "name": "Spacecraft Relocation"
+   },
+   "description": "The Crew-13 Dragon spacecraft will be moved from the forward port of Harmony/PMA-2 to the zenith port of Harmony module/PMA-3, to clear the Harmony module’s forward port for upcoming spacecraft operations with Starliner-1.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT1H23M15S",
+   "updates": [
+    {
+     "id": 17131,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=R19FrlmQu7I",
+     "created_by": "LL2",
+     "created_on": "2026-12-21T11:00:00Z"
+    },
+    {
+     "id": 17060,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added event.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-12-15T19:02:00Z"
+    }
+   ],
+   "last_updated": "2026-12-21T12:31:21Z"
+  },
+  {
+   "id": 1581,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1581/",
+   "name": "Booster 24 Cape Arrival",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASASpaceflight",
+     "title": "SpaceX Starship Booster 24 arrives into Florida",
+     "description": "Booster 24, the first Starship flight booster set to launch from 39A, arrives into Florida on You'll Thank Me Later\n\n🔗 NSF Store: https://www.nasaspaceflight.com/shop/\n\n⚡ Become a member of NSF's channel for exclusive discord access, fast turnaround clips, and other exclusive benefits. Your support helps us continue our 24/7 coverage. Click JOIN above to get started.⚡\n\n🔍 If you are interested in using footage from this video, please review our content use policy: https://www.nasaspaceflight.com/content-use-policy/\n\nL2 Boca Chica (more clips and photos) from BC's very early days to today.\n🔗 https://forum.nasaspaceflight.com/index.php?topic=47107.0\n(Join L2 and support NSF here: https://www.nasaspaceflight.com/l2/)\n\n#starship #spacex #starbase #staticfire\n\nLDAPAABJRG2UMCU3 🎵 Intro song:...",
+     "feature_image": "https://i.ytimg.com/vi/z5q_y1twPgY/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=z5q_y1twPgY",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-12T14:54:06Z",
+     "end_time": "2026-12-12T17:47:18Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2858,
+    "name": "SpaceX Starship Transport Barge",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_starship_image_20261212152617.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_starship_image_thumbnail_20261212152617.jpeg",
+    "credit": "SpaceX",
+    "license": {
+     "id": 1,
+     "name": "Unknown",
+     "priority": 9,
+     "link": null
+    },
+    "single_use": true,
+    "variants": []
+   },
+   "date": "2026-12-12T16:00:00Z",
+   "slug": "booster-24-cape-arrival",
+   "type": {
+    "id": 27,
+    "name": "Rollout"
+   },
+   "description": "SpaceX is delivering booster 24 by barge to Florida.",
+   "webcast_live": false,
+   "location": "Florida",
+   "date_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "response_mode": "normal",
+   "duration": "PT2H53M12S",
+   "updates": [
+    {
+     "id": 17034,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/lucas2520stauder_profile_20230526163835.jpg",
+     "comment": "Added Event.",
+     "info_url": "https://www.youtube.com/live/z5q_y1twPgY?si=joglR-c3oiIKt0Eq",
+     "created_by": "hitura-nobad",
+     "created_on": "2026-12-12T15:27:00Z"
+    }
+   ],
+   "last_updated": "2026-12-12T17:55:25Z"
+  },
+  {
+   "id": 1580,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1580/",
+   "name": "BepiColombo JAXA MMO separation",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "JAXA | 宇宙航空研究開発機構",
+     "title": "BepiColombo/Mio Separation Live",
+     "description": "BepiColombo mission is a joint project between JAXA and ESA. We will broadcast live coverage of the operation in which the Mercury Magnetosphere Orbiter “Mio” separates from the Mercury Planetary Orbiter (MPO) and is inserted into its own orbit.\n\n▼日本語のみの配信はこちら（Japanese Live Stream）\n https://www.youtube.com/live/G1wnFE07OrM\n\n▼JAXA Official YouTube Channel\n  https://www.youtube.com/user/jaxachannel\n  https://www.youtube.com/channel/UCAhnRoLLxjp7saH0xsH9yxQ\n\n▼Web and SNS for BepiColombo/Mio\n　http://mio.isas.jaxa.jp/\n　http://sci.esa.int/bepicolombo/\n  \n  https://x.com/JAXA_MMO\n  https://x.com/BepiColombo\n\n  https://www.youtube.com/@jaxasgm",
+     "feature_image": "https://i.ytimg.com/vi/TYWBk1vEH_g/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=TYWBk1vEH_g",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-09T21:44:30Z",
+     "end_time": "2026-12-09T23:37:06Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "youtube.com",
+     "publisher": "JAXA | 宇宙航空研究開発機構",
+     "title": "BepiColombo「みお」分離運用ライブ中継",
+     "description": "JAXAとESAが共同で進める国際水星探査計画BepiColomboでは、水星磁気圏探査機「みお」が水星表面探査機MPOから分離され「みお」の軌道へ投入される運用の様子をライブ中継いたします。\n\n番組放送開始予定：2026年12月10日 6時45分頃（日本時間） \n分離予定時刻：2026年12月10日 7時47分頃（日本時間）\n\n▼英語解説付き配信はこちら（English Live Stream） \nLive streaming of BepiColombo/Mio separation (English)\nhttps://www.youtube.com/live/TYWBk1vEH_g\n\n▼JAXA公式チャンネルはこちら\n  https://www.youtube.com/user/jaxachannel\n  https://www.youtube.com/channel/UCAhnRoLLxjp7saH0xsH9yxQ\n\n▼BepiColomboや「みお」に関する発信はこちら\n　http://mio.isas.jaxa.jp/\n　http://sci.esa.int/bepicolombo/\n  \n  https://x.com/JAXA_MMO\n  https://x.com/BepiColombo\n\n  https://www.youtube.com/@jaxasgm",
+     "feature_image": "https://i.ytimg.com/vi/G1wnFE07OrM/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=G1wnFE07OrM",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 6,
+      "name": "Japanese",
+      "code": "jp"
+     },
+     "start_time": "2026-12-09T21:44:21Z",
+     "end_time": "2026-12-09T23:37:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1155,
+    "name": "BepiColombo at Mercury render",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/bepicolombo_at__image_20240306080108.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/bepicolombo_at__image_thumbnail_20240306080108.jpeg",
+    "credit": "ESA",
+    "license": {
+     "id": 2,
+     "name": "ESA Standard Licence",
+     "priority": 2,
+     "link": "https://www.esa.int/ESA_Multimedia/Terms_and_conditions_of_use_of_images_and_videos_available_on_the_esa_website"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-12-09T22:47:00Z",
+   "slug": "bepicolombo-jaxa-mmo-separation",
+   "type": {
+    "id": 13,
+    "name": "Spacecraft Release"
+   },
+   "description": "Separation in high Mercury orbit of JAXA’s Mercury Magnetospheric Orbiter (MMO) “Mio” from the Mercury Planetary Orbiter (MPO) for the ESA-JAXA BepiColombo mission.",
+   "webcast_live": false,
+   "location": "Mercury",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT1H52M36S",
+   "updates": [
+    {
+     "id": 16976,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by JAXA | 宇宙航空研究開発機構 has started",
+     "info_url": "https://www.youtube.com/watch?v=TYWBk1vEH_g",
+     "created_by": "LL2",
+     "created_on": "2026-12-09T21:44:00Z"
+    },
+    {
+     "id": 16960,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added separation event.",
+     "info_url": "https://www.esa.int/articles/about-us/directorates/science/bepicolombo/bepicolombo-orbiters-to-separate-on-9-10-december",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-12-07T17:53:00Z"
+    }
+   ],
+   "last_updated": "2026-12-09T23:41:37Z"
+  },
+  {
+   "id": 1572,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1572/",
+   "name": "NASA Roman First Images Reveal",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Invites Media, Public to View Roman Telescope’s First Images",
+     "description": "NASA will release the first images from its Nancy Grace Roman Space Telescope during a live stream from the American Geophysical Union (AGU) Annual Meeting in",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-invites-media-public-to-view-roman-telescopes-first-images/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "First Images from NASA's Nancy Grace Roman Space Telescope (Official NASA Broadcast)",
+     "description": "We're sharing the first images from our newest space telescope. Come watch with us.\n\nNASA's Nancy Grace Roman Space Telescope lifted off on Aug. 30, 2026, to capture deep, panoramic, never-before-seen views of the universe and explore the mysteries of dark energy, dark matter, and worlds outside our solar system.\n\nWe're releasing Roman's first images during a livestream from the American Geophysical Union (AGU) Annual Meeting in San Francisco.\n\nLearn more about the images (after they're unveiled) at https://www.nasa.gov/RomanFirstImages/.\nLearn more about our Roman Space Telescope at https://www.nasa.gov/roman.",
+     "feature_image": "https://i.ytimg.com/vi/sdqmf-ZuWJ4/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=sdqmf-ZuWJ4",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-07T20:29:25Z",
+     "end_time": "2026-12-07T21:17:38Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "First Images from NASA’s Nancy Grace Roman Space Telescope",
+     "description": "NASA will release the first images from its Nancy Grace Roman Space Telescope during a live stream from the American Geophysical Union (AGU) Annual Meeting in San Francisco. The images […]",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/12/roman-first-images-key-art-r1-op-c-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/first-images-from-nasas-nancy-grace-roman-space-telescope/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-07T20:30:00Z",
+     "end_time": "2026-12-07T21:17:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2738,
+    "name": "Roman Space Telescope render",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/roman_space_tel_image_20260329084947.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/roman_space_tel_image_thumbnail_20260329084947.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-12-07T20:30:00Z",
+   "slug": "nasa-roman-first-images-reveal",
+   "type": {
+    "id": 20,
+    "name": "Press Event"
+   },
+   "description": "NASA will release the first images from its Nancy Grace Roman Space Telescope during a live stream from the American Geophysical Union (AGU) Annual Meeting in San Francisco.\r\n\r\nThe images will showcase the unique scientific capabilities of Roman, which will soon capture deep, panoramic, never-before-seen views of the universe to explore the mysteries of dark energy, dark matter, and worlds outside our solar system.",
+   "webcast_live": false,
+   "location": "San Francisco",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT48M13S",
+   "updates": [
+    {
+     "id": 16964,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=sdqmf-ZuWJ4",
+     "created_by": "LL2",
+     "created_on": "2026-12-07T20:30:00Z"
+    },
+    {
+     "id": 16790,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://www.nasa.gov/news-release/nasa-invites-media-public-to-view-roman-telescopes-first-images/",
+     "created_by": "Nosu",
+     "created_on": "2026-11-18T08:14:00Z"
+    }
+   ],
+   "last_updated": "2026-12-07T21:23:36Z"
+  },
+  {
+   "id": 1136,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1136/",
+   "name": "Europa Clipper Earth Flyby",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "europa.nasa.gov",
+     "title": "Timeline | Mission –",
+     "description": "Earth’s first mission to conduct detailed reconnaissance of Jupiter’s moon, Europa. NASA’s Europa Clipper will determine if this ocean world has environments suitable for life to exist.",
+     "feature_image": null,
+     "url": "https://europa.nasa.gov/mission/timeline/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [],
+   "image": {
+    "id": 2344,
+    "name": "Europa Clipper Earth flyby render",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/europa_clipper__image_20250228203626.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/europa_clipper__image_thumbnail_20250228203627.jpeg",
+    "credit": "NASA/JPL-Caltech",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": true,
+    "variants": []
+   },
+   "date": "2026-12-03T20:14:00Z",
+   "slug": "europa-clipper-earth-flyby",
+   "type": {
+    "id": 23,
+    "name": "Flyby"
+   },
+   "description": "NASA’s Europa Clipper flew by Earth for a second and final gravity assist on its way to Jupiter.",
+   "webcast_live": false,
+   "location": "Earth",
+   "date_precision": {
+    "id": 7,
+    "name": "Month",
+    "abbrev": "M",
+    "description": "The T-0 is expected in the given month."
+   },
+   "response_mode": "normal",
+   "duration": null,
+   "updates": [
+    {
+     "id": 10236,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://europa.nasa.gov/mission/timeline/",
+     "created_by": "Nosu",
+     "created_on": "2025-02-28T20:36:00Z"
+    }
+   ],
+   "last_updated": "2026-12-14T10:46:04Z"
+  },
+  {
+   "id": 1575,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1575/",
+   "name": "NG-25 Cygnus Capture",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Sets Coverage for Northrop Grumman CRS-25 Launch, Prelaunch",
+     "description": "Filled with approximately 11,000 pounds of cargo, the Northrop Grumman Cygnus XL spacecraft, aboard a SpaceX Falcon 9 rocket, will launch from Space Launch",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-northrop-grumman-crs-25-launch-prelaunch/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "NASA’s Northrop Grumman Commercial Resupply Services 25 Rendezvous and Capture",
+     "description": "After a successful Nov. 29 launch from Cape Canaveral Space Force Station in Florida, the Northrop Grumman Cygnus XL spacecraft will arrive at the International Space Station. NASA astronauts Jessica Watkins and Luke Delaney will capture the spacecraft with the Canadarm2 robotic arm around 2:35 a.m. EST (0735 UTC).\n\nThe spacecraft is filled with about 11,000 pounds of cargo, including experiments to improve drug delivery for cancer and osteoarthritis, predict cancer spread, and advance treatments for muscle loss.\n\nStay up-to-date with space station activities: https://www.nasa.gov/blogs/spacestation/",
+     "feature_image": "https://i.ytimg.com/vi/OcSLIfTf4uY/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=OcSLIfTf4uY",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-01T06:09:16Z",
+     "end_time": "2026-12-01T08:00:31Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "NASA’s Northrop Grumman Commercial Resupply Services 25 Rendezvous and Capture",
+     "description": "Coverage of NASA’s Northrop Grumman Commercial Resupply Services 25 Rendezvous and Capture.",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/11/ng-25-rendezvous-and-capture-key-art-r1-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/nasas-northrop-grumman-commercial-resupply-services-25-rendezvous-and-capture/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-12-01T06:10:00Z",
+     "end_time": "2026-12-01T08:00:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1126,
+    "name": "Cygnus NG berthing",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ng-112520cygnus2520release2520and2520reentry_image_20190716173223.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305191718.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-12-01T07:35:00Z",
+   "slug": "ng-25-cygnus-capture",
+   "type": {
+    "id": 29,
+    "name": "Spacecraft Capture"
+   },
+   "description": "NASA TV will livestream the rendezvous and capture of Northrop Grumman's NG-25 Cygnus cargo craft to the International Space Station.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT1H51M15S",
+   "updates": [
+    {
+     "id": 16919,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=OcSLIfTf4uY",
+     "created_by": "LL2",
+     "created_on": "2026-12-01T06:10:00Z"
+    },
+    {
+     "id": 16903,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Updated capture time.",
+     "info_url": "https://www.youtube.com/watch?v=p60kliiJUTs",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-29T15:58:00Z"
+    },
+    {
+     "id": 16803,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added capture.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-northrop-grumman-crs-25-launch-prelaunch/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-19T15:24:00Z"
+    }
+   ],
+   "last_updated": "2026-12-01T08:07:53Z"
+  },
+  {
+   "id": 1579,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1579/",
+   "name": "Shenzhou 23 Landing",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "CGTN Europe",
+     "title": "Live coverage of the Shenzhou-23 spacecraft returning to Earth",
+     "description": "Join this channel to get access to perks:\nhttps://www.youtube.com/channel/UCj0TppyxzQWm9JbMg3CP8Rg/join\n\nFor more:\nhttps://www.cgtn.com/europe\n\nSocial Media\nX: https://twitter.com/CGTNEurope\nFacebook: https://www.facebook.com/cgtneuropeofficial\nInstagram: https://www.instagram.com/cgtneurope/\nYouTube: https://www.youtube.com/cgtneurope\nFeedly: https://feedly.com/i/subscription/feed%2Fhttps%3A%2F%2Fwww.cgtn.com%2Frss%2Feurope%2Frss.xml\n\nOTT\niPhone: https://apps.apple.com/us/app/id1466868682\nApple TV: https://www.cgtnnow.com/help/using-the-apple-tv-app/apple-tv-apps\nAndroid: https://play.google.com/store/apps/details?id=com.cgtnamericanow\nAndroid TV: https://play.google.com/store/apps/details?id=com.cgtnamericanow\nRoku: https://channelstore.roku.com/en-gb/details/d62729a397c999f496fb208...",
+     "feature_image": "https://i.ytimg.com/vi/ecjJrSOtl8Y/maxresdefault.jpg?v=18",
+     "url": "https://www.youtube.com/watch?v=ecjJrSOtl8Y",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-29T20:27:28Z",
+     "end_time": "2026-11-29T22:27:46Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "youtube.com",
+     "publisher": "中国新闻社",
+     "title": "神舟二十三号载人飞船返回东风着陆场",
+     "description": "订阅频道，获取更多精彩：https://bit.ly/2GzuCVG\n据中国载人航天工程办公室消息，北京时间2026年11月29日23时42分，神舟二十三号载人飞船与空间站组合体成功分离。分离前，航天员在地面人员的配合下，完成了空间站组合体状态设置、实验数据整理下传、留轨物资清理转运等撤离前各项工作，并进行了工作交接和在轨工作经验交流。后续，神舟二十三号载人飞船返回舱将在地面指令控制下择机再入返回，航天员张志远、黎家盈、穆罕默德·齐尚·阿里即将返回地球家园。看直播，欢迎航天员返回地球。",
+     "feature_image": "https://i.ytimg.com/vi/N2meULKPsPE/hqdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=N2meULKPsPE",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 2,
+      "name": "Chinese",
+      "code": "zn"
+     },
+     "start_time": "2026-11-29T20:17:56Z",
+     "end_time": "2026-11-29T23:03:19Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1260,
+    "name": "[AUTO] Shenzhou 16 Landing - image",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/shenzhou_16_lan_image_20231027084649.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305192204.jpeg",
+    "credit": null,
+    "license": {
+     "id": 1,
+     "name": "Unknown",
+     "priority": 9,
+     "link": null
+    },
+    "single_use": true,
+    "variants": []
+   },
+   "date": "2026-11-29T21:16:00Z",
+   "slug": "shenzhou-23-landing",
+   "type": {
+    "id": 9,
+    "name": "Spacecraft Landing"
+   },
+   "description": "The Shenzhou 23 Descent Capsule will land in the desert near Jiuquan Satellite Launch Center, China, bringing Zhang Zhiyuan, Lai Ka-ying and Muhammad Zeeshan Ali back to Earth as part of the eleventh mission to the Chinese Space Station.",
+   "webcast_live": false,
+   "location": "Near Jiuquan Satellite Launch Center, China",
+   "date_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "response_mode": "normal",
+   "duration": "PT2H18S",
+   "updates": [
+    {
+     "id": 16883,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added landing.",
+     "info_url": "https://forum.nasaspaceflight.com/index.php?topic=57867.msg2845042#msg2845042",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-26T11:57:00Z"
+    }
+   ],
+   "last_updated": "2026-11-30T04:53:56Z"
+  },
+  {
+   "id": 1578,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1578/",
+   "name": "Progress MS-36 Docking",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "Progress 97 Cargo Ship Docking",
+     "description": "Watch the unpiloted Roscosmos Progress 97 resupply spacecraft approach the International Space Station after a two-day journey. The spacecraft will autonomously dock at 7:11 a.m. EST (1211 UTC).\n\nFor more than 25 years, people have lived and worked continuously aboard the International Space Station, advancing scientific knowledge and making research breakthroughs that aren’t possible on Earth.\n\nThe space station helps NASA understand and overcome the challenges of human spaceflight, expand commercial opportunities in low Earth orbit, and build on the foundation for long-duration missions to the Moon, as part of the Artemis program, and to Mars.\n\nLearn more about the International Space Station, its research, and crew at: https://www.nasa.gov/station",
+     "feature_image": "https://i.ytimg.com/vi/nCJQZHBkSsU/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=nCJQZHBkSsU",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-26T11:29:20Z",
+     "end_time": "2026-11-26T12:15:39Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "youtube.com",
+     "publisher": "Роскосмос ТВ",
+     "title": "Трансляция стыковки грузового корабля «Прогресс МС-36» с МКС",
+     "description": "С космодрома Байконур стартовала ракета-носитель «Союз-2.1б» с грузовым кораблём «Прогресс МС-36».\n\nКорабль доставит на МКС более 2400 кг грузов — 750 кг топлива для дозаправки станции, 420 кг питьевой воды, 51 кг кислорода, 261 кг продуктов питания (в том числе свежие), медикаменты, санитарное оборудование и материалы для научных экспериментов — «Теледроид», «Асептик», «Каскад», «Орбита-МГ».\n\n\nСайт Роскосмоса: https://www.roscosmos.ru/\nРоскосмос в социальных сетях: \nVk: https://vk.com/roscosmos\nOk: https://ok.ru/roscosmos  \nTelegram: https://t.me/roscosmos_gk \nRutube: https://rutube.ru/channel/770606/\n\nНовый telegram-канал о путешествиях на космодромы: https://t.me/cosmotours\n\n#Роскосмос  #РоскосмосТВ",
+     "feature_image": "https://i.ytimg.com/vi/I95L5HFPeHo/maxresdefault.jpg?v=6b041033",
+     "url": "https://www.youtube.com/watch?v=I95L5HFPeHo",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 3,
+      "name": "Russian",
+      "code": "ru"
+     },
+     "start_time": "2026-11-26T12:00:00Z",
+     "end_time": null,
+     "live": false
+    },
+    {
+     "priority": 12,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "Progress 97 Cargo Ship Docking",
+     "description": "",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/11/progress-97-docking-key-art-r1-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/progress-97-cargo-ship-docking/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-26T11:30:00Z",
+     "end_time": "2026-11-26T12:16:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1069,
+    "name": "Progress docking",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/progress2520ms-112520docking_image_20190318202147.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305191536.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-26T12:11:00Z",
+   "slug": "progress-ms-36-docking",
+   "type": {
+    "id": 2,
+    "name": "Docking"
+   },
+   "description": "The Progress MS-36 spacecraft is scheduled to autonomously dock to the Rassvet module of the ISS.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT46M19S",
+   "updates": [
+    {
+     "id": 16882,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=nCJQZHBkSsU",
+     "created_by": "LL2",
+     "created_on": "2026-11-26T11:29:00Z"
+    },
+    {
+     "id": 16856,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added docking.",
+     "info_url": "https://www.nasa.gov/blogs/spacestation/2026/11/24/progress-cargo-craft-lifts-off-to-resupply-expedition-75-crew/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-24T10:39:00Z"
+    }
+   ],
+   "last_updated": "2026-11-26T12:27:14Z"
+  },
+  {
+   "id": 1577,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1577/",
+   "name": "ESA Hera First Images Reveal of Dimorphos",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "esa.int",
+     "title": "Four years after NASA’s asteroid impact, ESA’s Hera reveals what happened to Dimorphos",
+     "description": "on Wednesday, 25 November 2026, 11:00 – 14:00 CET at Museum für Naturkunde Berlin, Invalidenstraße 43, 10115 Berlin, Germany and online (connection details sent to accredited media)",
+     "feature_image": null,
+     "url": "https://www.esa.int/media-advisories/four-years-after-nasa-s-asteroid-impact-esa-s-hera-reveals-what-happened-to-dimorphos",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "European Space Agency, ESA",
+     "title": "Revealing Hera's first images of asteroid Dimorphos",
+     "description": "Join us live for the Hera Mission's first images of her destination - the asteroid Dimorphos! Four years ago, humans impacted an asteroid for the very first time with @NASA's DART mission, and the European Space Agency sent the Hera mission to find out exactly what happened. \n \nThis livestream, broadcast live from Berlin’s Museum für Naturkunde, will reveal Hera's first images of Dimorphos. The binary asteroid system of Didymos and its moonlet Dimorphos will be seen up-close, and the photos will reveal how DART's impact affected the 151m diameter asteroid. \n \nYou'll hear from Hera’s leading scientists as they discuss whether DART and Hera have proved if asteroid deflection is a viable planetary defence method, and how the up-close look at an asteroid allows them to peek at what these ...",
+     "feature_image": "https://i.ytimg.com/vi/lGgcxqjEqCA/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=lGgcxqjEqCA",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-25T18:45:37Z",
+     "end_time": "2026-11-25T19:42:38Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2265,
+    "name": "Hera being enclosed within its launcher fairing.",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/hera_being_encl_image_20241025183407.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/hera_being_encl_image_thumbnail_20241025183408.jpeg",
+    "credit": "SpaceX",
+    "license": {
+     "id": 1,
+     "name": "Unknown",
+     "priority": 9,
+     "link": null
+    },
+    "single_use": true,
+    "variants": []
+   },
+   "date": "2026-11-25T18:45:00Z",
+   "slug": "esa-hera-first-images-reveal-of-dimorphos",
+   "type": {
+    "id": 20,
+    "name": "Press Event"
+   },
+   "description": "ESA invites accredited journalists to an exclusive European Media Conference at the Museum für Naturkunde Berlin on Wednesday, 25 November 2026, with participation in person and online. Leading experts will present the first detailed images of Dimorphos after NASA’s DART impact, acquired by ESA’s newly arrived Hera mission, and their initial scientific interpretation.\r\n\r\nWhat happened when DART struck Dimorphos in 2022? Did the impact leave a crater, substantially reshape the asteroid, or both? Hera’s historic new images will provide the first detailed post-impact view of Dimorphos and may begin to answer questions that have remained open for four years.\r\n\r\nThe morning briefing gives journalists advance access to the imagery, the science team and interviews under embargo. Media may publish from 18:30 CET, ahead of ESA’s official public presentation of the images at ~20:00 CET during the evening ESA’s “Double Impact!” event.\r\n\r\nFrom DART’s successful deflection to Hera’s historic post-impact view\r\n\r\nIn September 2022, NASA’s DART spacecraft deliberately struck Dimorphos, shortening its orbital period around Didymos by approximately 33 minutes. Yet the physical consequences of the impact remain uncertain. Hera’s investigation will help reveal how the asteroid responded and improve our ability to predict the effectiveness of kinetic-impact deflection for other asteroids.\r\n\r\nThe November images are only the beginning. Subsequent close-range investigations by Hera and its two CubeSats, Milani and Juventas, will measure the asteroids’ properties in far greater detail, including Dimorphos’ mass, surface and internal structure. Together, these data will help scientists validate models for future planetary-defence missions.\r\n\r\nEuropean Media Conference – 11:00 CET\r\n\r\nDate: Wednesday, 25 November 2026\r\n\r\nTime: 11:00 – 14:00 CET\r\n\r\nVenue: Museum für Naturkunde Berlin, Invalidenstraße 43, 10115 Berlin\r\n\r\nParticipation: In person and online",
+   "webcast_live": false,
+   "location": "Museum für Naturkunde Berlin",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT57M1S",
+   "updates": [
+    {
+     "id": 16879,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by European Space Agency, ESA has started",
+     "info_url": "https://www.youtube.com/watch?v=lGgcxqjEqCA",
+     "created_by": "LL2",
+     "created_on": "2026-11-25T18:46:00Z"
+    },
+    {
+     "id": 16845,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added event.",
+     "info_url": "https://x.com/ESA_Hera/status/2123400174555041860",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-23T16:32:00Z"
+    }
+   ],
+   "last_updated": "2026-11-25T19:46:14Z"
+  },
+  {
+   "id": 1576,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1576/",
+   "name": "NG-25 Prelaunch Media Teleconference",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Sets Coverage for Northrop Grumman CRS-25 Launch, Prelaunch",
+     "description": "Filled with approximately 11,000 pounds of cargo, the Northrop Grumman Cygnus XL spacecraft, aboard a SpaceX Falcon 9 rocket, will launch from Space Launch",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-northrop-grumman-crs-25-launch-prelaunch/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA Video",
+     "title": "NASA’s Northrop Grumman CRS-25 Prelaunch Teleconference (November 23, 2026)",
+     "description": "NASA, Northrop Grumman, and SpaceX are targeting no earlier than Sunday, Nov. 29, for the next launch delivering science investigations, supplies, and equipment to the International Space Station. \n\nThe teleconference participants are:\nGaurang Patel, operations integration manager, NASA’s Low Earth Orbit Program\nJennifer Buchli, chief scientist, NASA’s Low Earth Orbit Program\nDave Schiller, vice president, civil space and sciences, Northrop Grumman\nJared Metter, director, flight reliability, SpaceX",
+     "feature_image": "https://i.ytimg.com/vi/Hb6xFtCjlzo/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=Hb6xFtCjlzo",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-23T16:59:20Z",
+     "end_time": "2026-11-23T17:28:45Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1214,
+    "name": "Cygnus NG in orbit",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ng-20_science_m_image_20240125082159.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305192039.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-23T17:00:00Z",
+   "slug": "ng-25-prelaunch-media-teleconference",
+   "type": {
+    "id": 20,
+    "name": "Press Event"
+   },
+   "description": "NASA will host a prelaunch media teleconference  with the following participants:\r\n- Gaurang Patel, operations integration manager, NASA’s Low Earth Orbit Program\r\n- Jennifer Buchli, chief scientist, NASA’s Low Earth Orbit Program\r\n- Dave Schiller, vice president, civil space and sciences, Northrop Grumman\r\n- Jared Metter, director, flight reliability, SpaceX",
+   "webcast_live": false,
+   "location": "Online",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT29M25S",
+   "updates": [
+    {
+     "id": 16846,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA Video has started",
+     "info_url": "https://www.youtube.com/watch?v=Hb6xFtCjlzo",
+     "created_by": "LL2",
+     "created_on": "2026-11-23T16:59:00Z"
+    },
+    {
+     "id": 16815,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-northrop-grumman-crs-25-launch-prelaunch/",
+     "created_by": "Nosu",
+     "created_on": "2026-11-20T08:10:00Z"
+    }
+   ],
+   "last_updated": "2026-11-23T17:46:28Z"
+  },
+  {
+   "id": 394,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/394/",
+   "name": "BepiColombo Mercury Orbit Insertion",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "sci.esa.int",
+     "title": "Fact Sheet - - Science Portal",
+     "description": "Fact Sheet  Fast Facts BepiColombo Launch date: 20 October 2018, 01:45:28 \nUTC Mission end: Nominally one year in Mercury orbit after arriving in late \n2025 Launch vehicle: Ariane 5 Launch mass:...",
+     "feature_image": null,
+     "url": "https://sci.esa.int/web/bepicolombo/-/47346-fact-sheet",
+     "type": null,
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [],
+   "image": {
+    "id": 1155,
+    "name": "BepiColombo at Mercury render",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/bepicolombo_at__image_20240306080108.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/bepicolombo_at__image_thumbnail_20240306080108.jpeg",
+    "credit": "ESA",
+    "license": {
+     "id": 2,
+     "name": "ESA Standard Licence",
+     "priority": 2,
+     "link": "https://www.esa.int/ESA_Multimedia/Terms_and_conditions_of_use_of_images_and_videos_available_on_the_esa_website"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-21T18:24:00Z",
+   "slug": "bepicolombo-mercury-orbit-insertion",
+   "type": {
+    "id": 16,
+    "name": "Orbital Insertion"
+   },
+   "description": "Orbital insertion around Mercury of the ESA-JAXA BepiColombo mission.",
+   "webcast_live": false,
+   "location": "Mercury",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": null,
+   "updates": [
+    {
+     "id": 16821,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added orbit insertion time.",
+     "info_url": "https://x.com/BepiColombo/status/2123750588475449416",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-20T16:16:00Z"
+    },
+    {
+     "id": 8461,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Delayed to November 2026.",
+     "info_url": "https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/Fourth_Mercury_flyby_begins_BepiColombo_s_new_trajectory",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2024-09-02T13:23:57Z"
+    }
+   ],
+   "last_updated": "2026-11-20T16:16:29Z"
+  },
+  {
+   "id": 1571,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1571/",
+   "name": "SpaceX CRS-35 Dragon Undocking",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "to Cover 35th SpaceX Resupply Mission Space Station Departure",
+     "description": "NASA and its international partners are set to receive scientific research samples and hardware as a SpaceX Dragon spacecraft departs the International Space",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-to-cover-35th-spacex-resupply-mission-space-station-departure/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "NASA's SpaceX 35th Commercial Resupply Services Undocking",
+     "description": "Watch as a SpaceX Dragon spacecraft undocks from the International Space Station and begins its journey back to Earth. The uncrewed Dragon is carrying scientific research samples and hardware including a 3D-bioprinted blood vessel construct and frozen microbial samples.\n\nThe spacecraft will reenter Earth's atmosphere Nov. 21 and will splash down off the Californian coast at approximately 5:04 p.m. EST (2:04 p.m. PST, 2204 UTC).\n\nLearn more about NASA's SpaceX CRS-35 mission: https://www.nasa.gov/mission/nasas-spacex-crs-35/\nGet daily updates from the space station: https://www.nasa.gov/blogs/spacestation/",
+     "feature_image": "https://i.ytimg.com/vi/fTDvp9CBXoQ/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=fTDvp9CBXoQ",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-20T16:44:33Z",
+     "end_time": "2026-11-20T17:29:56Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX 35th Commercial Resupply Services Undocking",
+     "description": "Loaded with scientific experiments and supplies, an unpiloted SpaceX Dragon will undock from the International Space Station.",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/11/crs-35-undocking-key-art-r1-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-35th-commercial-resupply-services-undocking/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-20T16:45:00Z",
+     "end_time": "2026-11-20T17:30:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1086,
+    "name": "Cargo Dragon docking",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/crs-28_dragon_d_image_20230530191602.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305191606.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-20T17:05:00Z",
+   "slug": "spacex-crs-35-dragon-undocking",
+   "type": {
+    "id": 8,
+    "name": "Spacecraft Undocking"
+   },
+   "description": "The SpaceX CRS-35 Dragon spacecraft will undock from the International Space Station ahead of its reentry, splashdown and recovery.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT45M23S",
+   "updates": [
+    {
+     "id": 16822,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=fTDvp9CBXoQ",
+     "created_by": "LL2",
+     "created_on": "2026-11-20T16:46:00Z"
+    },
+    {
+     "id": 16794,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/lucas2520stauder_profile_20230526163835.jpg",
+     "comment": "Delayed to Friday 20th November pending weather.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-to-cover-35th-spacex-resupply-mission-space-station-departure/",
+     "created_by": "hitura-nobad",
+     "created_on": "2026-11-18T18:01:00Z"
+    },
+    {
+     "id": 16789,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added undocking.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-to-cover-35th-spacex-resupply-mission-space-station-departure/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-17T19:53:00Z"
+    }
+   ],
+   "last_updated": "2026-11-20T17:33:26Z"
+  },
+  {
+   "id": 1573,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1573/",
+   "name": "Voyager 1 Light-Day Mission Update",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "Invites Media, Public to Join Voyager 1 One-Light Day Activities",
+     "description": "Launched nearly 50 years ago in 1977, NASA’s Voyager 1 on Wednesday, Nov. 18 will have traveled one light-day from Earth, which is more than 16 billion miles",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-invites-media-public-to-join-voyager-1-one-light-day-activities/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "Voyager 1 Light-Day Mission Update and Conversation",
+     "description": "We're making history with our Voyager spacecraft. Join us for the latest updates.\n\nIn this discussion, NASA leadership and mission members will discuss the status of Voyager 1 and 2, the unique science the twin probes are gathering in interstellar space, and the challenges of keeping them operating for so long over such vast distances. \n\nStick around for a Q&A with media and other audience members, as well as a preview of the upcoming NASA+ Voyager documentary planned for release in 2027 for the mission's 50th anniversary.\n\nParticipants include:\n- Nicky Fox, associate administrator, Science Mission Directorate, NASA Headquarters\n- Jonathan Lunine, chief scientist, NASA JPL, and professor of planetary science, Caltech\n- Suzanne Dodd, Voyager project manager, NASA JPL\n- Linda Spilker, V...",
+     "feature_image": "https://i.ytimg.com/vi/oPgE-ECuJEs/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=oPgE-ECuJEs",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-19T16:59:11Z",
+     "end_time": "2026-11-19T18:23:40Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2848,
+    "name": "Voyager 1 render",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/voyager_1_rende_image_20261118081941.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/voyager_1_rende_image_thumbnail_20261118081942.jpeg",
+    "credit": "NASA/JPL-Caltech",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": true,
+    "variants": []
+   },
+   "date": "2026-11-19T17:00:00Z",
+   "slug": "voyager-1-light-day-mission-update",
+   "type": {
+    "id": 20,
+    "name": "Press Event"
+   },
+   "description": "Launched nearly 50 years ago in 1977, NASA’s Voyager 1 on Wednesday, Nov. 18 will have traveled one light-day from Earth, which is more than 16 billion miles (25.9 billion kilometers). Voyager 1 is the most distant human-made object, and any light from Earth would take 24 hours to reach the spacecraft.\r\n\r\nNASA’s Jet Propulsion Laboratory (JPL) in Southern California will host a moderated discussion with mission members and NASA leadership about the status of Voyager 1 and 2, the unique science the twin probes continue to gather in interstellar space, and the challenges of keeping the spacecraft operating for so long over such vast distances. A Q&A with media and other audience members will follow. In addition, there also will be a preview of the upcoming NASA+ Voyager documentary, planned for release in 2027 for the mission’s 50th anniversary.\r\n\r\nThe participants will be:\r\n- Nicky Fox, associate administrator, Science Mission Directorate, Washington\r\n- Jonathan Lunine, chief scientist, NASA JPL, and professor of planetary science, Caltech\r\n- Suzanne Dodd, Voyager project manager, NASA JPL\r\n- Linda Spilker, Voyager project scientist, NASA JPL\r\n- Kareem Badaruddin, Voyager mission manager, NASA JPL\r\n- Jamie Rankin, Voyager deputy project scientist, Princeton University",
+   "webcast_live": false,
+   "location": "Jet Propulsion Laboratory, Pasadena, CA, USA",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT1H24M29S",
+   "updates": [
+    {
+     "id": 16805,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=oPgE-ECuJEs",
+     "created_by": "LL2",
+     "created_on": "2026-11-19T16:59:00Z"
+    },
+    {
+     "id": 16791,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://www.nasa.gov/news-release/nasa-invites-media-public-to-join-voyager-1-one-light-day-activities/",
+     "created_by": "Nosu",
+     "created_on": "2026-11-18T08:21:00Z"
+    }
+   ],
+   "last_updated": "2026-11-19T18:27:29Z"
+  },
+  {
+   "id": 1574,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1574/",
+   "name": "RS-25 Engine Test",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA Stennis",
+     "title": "NASA Stennis Live Stream",
+     "description": "NASA tested RS-25 engine No. 10001 on Nov. 18, 2026, on the Fred Haise Test Stand at NASA’s Stennis Space Center near Bay St. Louis, Mississippi.\n\nTest teams fired the developmental engine for three minutes and 20 seconds (200 seconds).\n\nWhile this developmental engine will not be used in flight, the hot fire test provides NASA and NASA’s prime contractor L3Harris Technologies with the capability to capture critical data to improve engine performance and reliability for future Artemis missions.",
+     "feature_image": "https://i.ytimg.com/vi/2z0AgWIL17Q/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=2z0AgWIL17Q",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-18T19:00:49Z",
+     "end_time": "2026-11-18T19:23:31Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1161,
+    "name": "RS-25 Engine Test - 2024",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/rs-25_engine_te_image_20240111163044.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305191831.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-18T19:15:00Z",
+   "slug": "rs-25-engine-test-37",
+   "type": {
+    "id": 5,
+    "name": "Static Fire"
+   },
+   "description": "NASA is conducting a hot fire of an RS-25 engine as part of certification testing for future SLS (Space Launch System) rockets.",
+   "webcast_live": false,
+   "location": "Fred Haise Test Stand, NASA’s Stennis Space Center",
+   "date_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "response_mode": "normal",
+   "duration": "PT31M55S",
+   "updates": [
+    {
+     "id": 16796,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/lucas2520stauder_profile_20230526163835.jpg",
+     "comment": "Added Event",
+     "info_url": null,
+     "created_by": "hitura-nobad",
+     "created_on": "2026-11-18T19:13:00Z"
+    }
+   ],
+   "last_updated": "2026-11-18T20:34:26Z"
+  },
+  {
+   "id": 1567,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1567/",
+   "name": "US EVA-101",
+   "info_urls": [
+    {
+     "priority": 10,
+     "source": "nasa.gov",
+     "title": "to Host News Conference Previewing US Spacewalks 100, 101",
+     "description": "NASA will preview two upcoming spacewalks to complete solar array installation and power augmentation of the International Space Station during a news",
+     "feature_image": null,
+     "url": "https://www.nasa.gov/news-release/nasa-to-host-news-conference-previewing-us-spacewalks-100-101/",
+     "type": {
+      "id": 1,
+      "name": "Official Page"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     }
+    }
+   ],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "U.S. Spacewalk 101",
+     "description": "On Thursday, Nov. 5, NASA astronaut Anil Menon and CSA (Canadian Space Agency) astronaut Joshua Kutryk will install and deploy the eighth and final International Space Station Roll-Out Solar Array (IROSA), completing the space station's power system augmentation. Together, the eight roll-out arrays will increase the station's available power by up to 30%. \n\nThe spacewalk is scheduled to begin at 8:30 a.m. EST (1330 UTC) and will last around six and a half hours.\n\nLearn more about this spacewalk: https://go.nasa.gov/4yRBm97\nGet daily updates from the space station: https://www.nasa.gov/blogs/spacestation/",
+     "feature_image": "https://i.ytimg.com/vi/25JEQqgv5I4/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=25JEQqgv5I4",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-05T11:59:27Z",
+     "end_time": "2026-11-05T21:08:37Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "U.S. Spacewalk 101",
+     "description": "On Thursday, Nov. 5, NASA astronaut Anil Menon and CSA (Canadian Space Agency) astronaut Joshua Kutryk will install and deploy the eighth and final International Space Station Roll-Out Solar Array […]",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/10/us-spacewalk-101-key-art-r1-horizontal-hero-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-101/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-11-05T12:00:00Z",
+     "end_time": "2026-11-05T21:08:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 1240,
+    "name": "US EVA Astronaut outside the ISS",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/us2520eva-52_image_20190318200748.jpeg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305192124.jpeg",
+    "credit": "NASA",
+    "license": {
+     "id": 4,
+     "name": "NASA Image and Media Guidelines",
+     "priority": 0,
+     "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-11-05T12:00:00Z",
+   "slug": "us-eva-101",
+   "type": {
+    "id": 3,
+    "name": "EVA"
+   },
+   "description": "NASA astronaut Anil Menon and CSA astronaut Joshua Kutryk will install and deploy the eighth and final IROSA on the 3B channel of the space station, completing the power augmentation upgrades.\r\n\r\nThe final two roll-out solar arrays will complete the space station’s power system augmentation. Together, the eight roll-out arrays will increase available power by up to 30%, boosting the station’s electric power generation capacity from 160 kilowatts to approximately 215 kilowatts.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT9H9M10S",
+   "updates": [
+    {
+     "id": 16667,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=25JEQqgv5I4",
+     "created_by": "LL2",
+     "created_on": "2026-11-05T11:59:00Z"
+    },
+    {
+     "id": 16655,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Updated EVA start time.",
+     "info_url": "https://www.youtube.com/watch?v=25JEQqgv5I4",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-11-03T01:04:00Z"
+    },
+    {
+     "id": 16494,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added EVA.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-to-host-news-conference-previewing-us-spacewalks-100-101/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-10-15T13:21:00Z"
+    }
+   ],
+   "last_updated": "2026-11-05T21:36:13Z"
+  },
+  {
+   "id": 1560,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1560/",
+   "name": "SpaceX Crew-12 Crew Dragon Hatch Closure",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "NASA's SpaceX Crew-12 Hatch Close",
+     "description": "Watch as NASA astronauts Jessica Meir and Jack Hathaway, ESA (European Space Agency) astronaut Sophie Adenot, and Roscosmos cosmonaut Andrey Fedyaev begin final preparations for their return to Earth aboard a SpaceX Dragon spacecraft. \n\nAfter the four enter the spacecraft, the hatch is scheduled to close at 6:20 a.m. EDT (1020 UTC). The Dragon is scheduled to undock at 8:05 a.m. EDT (1205 UTC).\n\nCrew-12’s splashdown is targeted for Thursday, Oct. 8 at 11:34 a.m. EDT (1534 UTC).\n \nLearn more about the Crew-12 mission: https://www.nasa.gov/mission/nasas-spacex-crew-12/\nFollow the latest Crew-12 updates: https://www.nasa.gov/blogs/crew-12/",
+     "feature_image": "https://i.ytimg.com/vi/JB5HKi8Pxqs/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=JB5HKi8Pxqs",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-10-07T09:59:26Z",
+     "end_time": "2026-10-07T10:38:08Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX Crew-12 Hatch Close",
+     "description": "Coverage of the NASA/SpaceX Crew-12 Hatch Closure at the International Space Station.",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/09/crew-12-harch-close-key-art-r1-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-12-hatch-close/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-10-07T10:00:00Z",
+     "end_time": "2026-10-07T10:38:00Z",
+     "live": false
+    },
+    {
+     "priority": 12,
+     "source": "youtube.com",
+     "publisher": "European Space Agency, ESA",
+     "title": "Crew-12 Hatch Close with Sophie Adenot | εpsilon mission (Official broadcast)",
+     "description": "On 7 October 2026, ESA astronaut Sophie Adenot and her Crew-12 crewmates will undock from the International Space Station at around 12:05 GMT/14:05 CEST to begin their journey back to Earth.\n\n★ Subscribe: http://bit.ly/ESAsubscribe and click twice on the bell button to receive our notifications.\n\nWe are Europe's gateway to space. Our mission is to shape the development of Europe's space capability and ensure that investment in space continues to deliver benefits to the citizens of Europe and the world. Check out https://www.esa.int/ to get up to speed on everything space related.\n\nCopyright information about our videos is available here: https://www.esa.int/ESA_Multimedia/Terms_and_Conditions",
+     "feature_image": "https://i.ytimg.com/vi/PkLG02MHV-8/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=PkLG02MHV-8",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-10-07T09:57:42Z",
+     "end_time": "2026-10-07T10:37:52Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2348,
+    "name": "Crew-10 crew in Dragon",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/crew-10_crew_in_image_20250306075802.jpg",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/crew-10_crew_in_image_thumbnail_20250306075802.jpeg",
+    "credit": "SpaceX",
+    "license": {
+     "id": 1,
+     "name": "Unknown",
+     "priority": 9,
+     "link": null
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-10-07T10:20:00Z",
+   "slug": "spacex-crew-12-crew-dragon-hatch-closure",
+   "type": {
+    "id": 6,
+    "name": "Spacecraft Event"
+   },
+   "description": "The hatch to the Crew-12 Dragon spacecraft will be closed in preparation for departure from the International Space Station.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT38M42S",
+   "updates": [
+    {
+     "id": 16436,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=JB5HKi8Pxqs",
+     "created_by": "LL2",
+     "created_on": "2026-10-07T09:59:00Z"
+    },
+    {
+     "id": 16427,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/cosmic2520penguin_profile_20210817212020.png",
+     "comment": "Added hatch closure event.",
+     "info_url": "https://www.nasa.gov/news-release/nasa-to-stream-spacex-crew-12-return-splashdown-live/",
+     "created_by": "Cosmic_Penguin",
+     "created_on": "2026-10-06T00:51:00Z"
+    }
+   ],
+   "last_updated": "2026-10-07T10:40:43Z"
+  },
+  {
+   "id": 1526,
+   "url": "https://ll.thespacedevs.com/2.3.0/events/1526/",
+   "name": "SpaceX Crew-12 Farewell and Change of Command Ceremony",
+   "info_urls": [],
+   "vid_urls": [
+    {
+     "priority": 10,
+     "source": "youtube.com",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX Crew-12 Farewell and International Space Station Change of Command",
+     "description": "Watch as the members of NASA's SpaceX Crew-12 mission – NASA astronauts Jessica Meir and Jack Hathaway, ESA (European Space Agency) astronaut Sophie Adenot, and Roscosmos cosmonaut Andrey Fedyaev – sum up their experiences aboard the International Space Station and say goodbye to the space station crew. Meir will also transfer command of the orbiting laboratory to Roscosmos cosmonaut Pyotr Dubrov.\n\nLearn more about Crew-12: https://www.nasa.gov/mission/nasas-spacex-crew-12/",
+     "feature_image": "https://i.ytimg.com/vi/RU6gEobXVHA/maxresdefault.jpg",
+     "url": "https://www.youtube.com/watch?v=RU6gEobXVHA",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-10-04T14:14:19Z",
+     "end_time": "2026-10-04T14:31:28Z",
+     "live": false
+    },
+    {
+     "priority": 11,
+     "source": "plus.nasa.gov",
+     "publisher": "NASA",
+     "title": "NASA’s SpaceX Crew-12 Farewell and International Space Station Change of Command",
+     "description": "Coverage of NASA’s SpaceX Crew-12 Farewell and International Space Station Change of Command.",
+     "feature_image": "https://plus.nasa.gov/wp-content/uploads/2026/09/crew-12-farewell-and-iss-change-of-command-r2-horizontal-program-tile-16-9-without-title.jpg",
+     "url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-12-farewell-and-international-space-station-change-of-command/",
+     "type": {
+      "id": 1,
+      "name": "Official Webcast"
+     },
+     "language": {
+      "id": 1,
+      "name": "English",
+      "code": "en"
+     },
+     "start_time": "2026-10-04T14:20:00Z",
+     "end_time": "2026-10-04T14:31:00Z",
+     "live": false
+    }
+   ],
+   "image": {
+    "id": 2681,
+    "name": "Crew-12 SpaceX suits mosaic",
+    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/crew-12_spacex__image_20260126082450.png",
+    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/crew-12_spacex__image_thumbnail_20260126082451.png",
+    "credit": "SpaceX",
+    "license": {
+     "id": 5,
+     "name": "CC BY-NC 2.0",
+     "priority": 1,
+     "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+    },
+    "single_use": false,
+    "variants": []
+   },
+   "date": "2026-10-04T14:20:00Z",
+   "slug": "spacex-crew-12-farewell-and-change-of-command-cere",
+   "type": {
+    "id": 15,
+    "name": "Change of Command"
+   },
+   "description": "Before Crew-12 astronauts return to Earth, NASA astronaut Jessica Meir will hand over command of the International Space Station to ROSCOSMOS cosmonaut Pyotr Dubrov.",
+   "webcast_live": false,
+   "location": "International Space Station",
+   "date_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "response_mode": "normal",
+   "duration": "PT17M9S",
+   "updates": [
+    {
+     "id": 16411,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/ll2_profile_20230311134739.png",
+     "comment": "Official Webcast by NASA has started",
+     "info_url": "https://www.youtube.com/watch?v=RU6gEobXVHA",
+     "created_by": "LL2",
+     "created_on": "2026-10-04T14:14:00Z"
+    },
+    {
+     "id": 16377,
+     "profile_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/profile_images/arnaud2520muller_profile_20230607144351.jpg",
+     "comment": "Adding event",
+     "info_url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-12-farewell-and-international-space-station-change-of-command/",
+     "created_by": "Nosu",
+     "created_on": "2026-10-03T06:02:00Z"
+    }
+   ],
+   "last_updated": "2026-10-04T14:39:00Z"
+  }
+ ]
+}
