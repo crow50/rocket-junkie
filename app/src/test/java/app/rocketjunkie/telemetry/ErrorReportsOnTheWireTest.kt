@@ -196,11 +196,11 @@ class ErrorReportsOnTheWireTest {
             contexts.setApp(App().apply { appVersion = "0.1.0"; appBuild = "1"; appIdentifier = "app.rocketjunkie"; permissions = mapOf("ACCESS_COARSE_LOCATION" to "granted") })
             contexts.setDevice(
                 Device().apply {
-                    model = "SM-S928U1"; manufacturer = "samsung"; id = "pixel-serial-0042"; name = "Alex's Pixel"
+                    model = "SM-S928U1"; manufacturer = "samsung"; id = "pixel-serial-0042"; name = "Alex's Pixel"; modelId = "CP2A.260605.016"
                     batteryLevel = 80f; timezone = TimeZone.getTimeZone("Europe/London"); bootTime = Date(0); locale = "en_GB"
                 },
             )
-            contexts.setOperatingSystem(OperatingSystem().apply { name = "Android"; version = "14"; isRooted = true })
+            contexts.setOperatingSystem(OperatingSystem().apply { name = "Android"; version = "14"; isRooted = true; build = "CP2A.260605.016.S928U1UES6EZK1" })
         }
 
         val scrubbed = scrubEvent(event)
@@ -228,6 +228,10 @@ class ErrorReportsOnTheWireTest {
         assertNull(scrubbed.contexts.device!!.timezone)
         assertEquals("14", scrubbed.contexts.operatingSystem!!.version)
         assertNull(scrubbed.contexts.operatingSystem!!.isRooted)
+        // Not the firmware: the sheet says the model and the Android version, and neither build string is either (#96).
+        assertNull(scrubbed.contexts.operatingSystem!!.build)
+        assertNull(scrubbed.contexts.device!!.modelId)
+        assertFalse(json, json.contains("CP2A.260605"))
         assertNotNull(scrubbed.exceptions)
     }
 

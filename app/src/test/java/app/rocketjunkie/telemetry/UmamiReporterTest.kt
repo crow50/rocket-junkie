@@ -164,6 +164,18 @@ class UmamiReporterTest {
     }
 
     @Test
+    fun theBuildIsInTheAppVersionOfEveryEventAndInTheUserAgent() {
+        val reporter = reporter(UmamiClient(AppVersion.of("0.1.0", "3f9c2a1b7d44"), true, "14", 34, "Google", "Pixel 8", "en-US", "1080x2400"))
+        reporter.start()
+
+        reporter.record(UsageEvent.AppOpened)
+
+        val request = next()
+        assertTrue(request.body, request.body.contains(""""app_version":"0.1.0+3f9c2a1b7d44""""))
+        assertEquals("Mozilla/5.0 (Linux; Android 14; Pixel 8) RocketJunkie/0.1.0+3f9c2a1b7d44", request.userAgent)
+    }
+
+    @Test
     fun aServerThatCannotBeReachedCostsTheAppNothing() {
         val closed = ServerSocket(0, 0, InetAddress.getLoopbackAddress()).use { it.localPort }
         val reporter = UmamiReporter(UmamiConfig.of("http://127.0.0.1:$closed", "site-id")!!, phone)

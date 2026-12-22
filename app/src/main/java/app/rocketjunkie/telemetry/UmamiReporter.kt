@@ -73,8 +73,8 @@ class UmamiClient(
             )
         }
 
-        /** A value that is safe inside a header: letters, digits, space, dot, dash and underscore only. */
-        private fun header(value: String) = value.filter { it.isLetterOrDigit() || it in " ._-" }
+        /** A value that is safe inside a header: letters, digits, space, dot, dash, underscore and plus only. */
+        private fun header(value: String) = value.filter { it.isLetterOrDigit() || it in " ._-+" }
     }
 }
 
