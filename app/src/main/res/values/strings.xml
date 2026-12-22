@@ -180,6 +180,7 @@
     <string name="player_not_embeddable">This video can\'t be played here.</string>
     <string name="player_unavailable">This video isn\'t available.</string>
     <string name="player_failed">The video couldn\'t be played.</string>
+    <string name="player_loading">Loading the stream…</string>
     <string name="section_other_streams">Other streams</string>
     <string name="section_mission">The mission</string>
     <string name="section_read_up">Read up</string>

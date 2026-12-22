@@ -14,29 +14,38 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.rocketjunkie.R
+import app.rocketjunkie.theme.SkyText
 import kotlinx.coroutines.delay
 
 /**
@@ -85,6 +94,8 @@ object WebViewStreamPlayer : StreamPlayer {
                 settings.allowContentAccess = false
                 settings.setSupportMultipleWindows(false)
                 setBackgroundColor(android.graphics.Color.BLACK)
+                // Hidden until the player is ready: see the reveal below.
+                alpha = 0f
                 // Drawn into a layer of its own size, so its first frames cannot spill over the page around it.
                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 // Every frame of the page can reach this, including YouTube's; all it can do is report
@@ -188,16 +199,21 @@ object WebViewStreamPlayer : StreamPlayer {
         // Until the player is ready the WebView draws nothing: its first frame can be a black page-sized
         // rectangle before it has been laid out. Whatever the caller put behind the player shows meanwhile.
         // "Ready" comes before YouTube has painted its first image, so the reveal waits a moment and fades in.
+        // The alpha is set from the animation's own callback. Animation state that is only read in a SideEffect
+        // never recomposes anything, which left the player invisible until something else did (#85).
         var revealed by remember { mutableStateOf(false) }
         LaunchedEffect(ready) {
             if (ready) {
                 delay(REVEAL_AFTER_READY_MILLIS)
                 revealed = true
+                animate(0f, 1f, animationSpec = tween(250)) { value, _ -> webView.alpha = value }
             }
         }
-        val visibility by animateFloatAsState(if (revealed) 1f else 0f, animationSpec = tween(250), label = "player")
-        SideEffect { webView.alpha = visibility }
-        AndroidView(factory = { webView }, modifier = modifier.clipToBounds(), onRelease = { it.destroy() })
+        Box(modifier = modifier) {
+            // Behind the player, never over it: it says the player is on its way, and goes once it is shown.
+            if (!revealed) Loading(Modifier.align(Alignment.Center))
+            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().clipToBounds(), onRelease = { it.destroy() })
+        }
         fullScreen?.let { (view, callback) ->
             Dialog(
                 onDismissRequest = {
@@ -208,6 +224,14 @@ object WebViewStreamPlayer : StreamPlayer {
             ) {
                 AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
             }
+        }
+    }
+
+    @Composable
+    private fun Loading(modifier: Modifier) {
+        Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CircularProgressIndicator(color = SkyText)
+            Text(stringResource(R.string.player_loading), color = SkyText)
         }
     }
 
