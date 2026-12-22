@@ -31,12 +31,19 @@ fun isLocationSwitchedOn(context: Context): Boolean =
  * It asks for a current location rather than taking the last one the phone knew, which may be hours
  * and many miles old, and it asks every usable provider at once (see [providersToAsk]) so that one
  * that cannot answer, such as the network provider on a phone whose owner never accepted location
- * accuracy, does not leave Home unset. The first fix wins and the other requests are dropped. Only
- * when none answers within [GIVE_UP_AFTER_MS] does it fall back to a recent last known location
- * ([recentLastKnown]).
+ * accuracy, does not leave Home unset. The first fix wins and the other requests are dropped.
+ *
+ * Waiting can take most of [GIVE_UP_AFTER_MS], so a recent last known location ([recentLastKnown])
+ * is offered at once to [onEstimate], if there is one, while the fresh fix is still being looked
+ * for. [onResult] then gives the fresh fix, or, when none comes in time, that last known location.
  */
 @SuppressLint("MissingPermission") // checked just below
-fun requestCoarseLocation(context: Context, cancel: CancellationSignal, onResult: (GeoPoint?) -> Unit) {
+fun requestCoarseLocation(
+    context: Context,
+    cancel: CancellationSignal,
+    onEstimate: (GeoPoint) -> Unit = {},
+    onResult: (GeoPoint?) -> Unit,
+) {
     if (!hasCoarseLocationPermission(context)) return onResult(null)
     val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = providersToAsk(locationManager)
@@ -62,6 +69,7 @@ fun requestCoarseLocation(context: Context, cancel: CancellationSignal, onResult
         stop()
         handler.removeCallbacksAndMessages(null)
     }
+    if (!finished) recentLastKnown(locationManager)?.let { onEstimate(GeoPoint(it.latitude, it.longitude)) }
     providers.forEachIndexed { index, provider ->
         val answer = { location: Location? ->
             unanswered--
