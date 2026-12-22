@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "America/New_York",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "The weekly train: one pull request for every non-major update, so a red check points at one change.",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "weekly (non-major)"
+    },
+    {
+      "description": "Majors in a pull request of their own. The Gradle, Android Gradle plugin and Kotlin versions are paired by hand (see build.gradle.kts), so these are read before merging.",
+      "matchUpdateTypes": ["major"],
+      "groupName": "majors"
+    }
+  ]
+}

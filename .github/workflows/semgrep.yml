@@ -1,0 +1,51 @@
+name: Semgrep
+
+# Static analysis on every push and pull request, and weekly so new rules reach code nobody touched.
+# --error is what makes this a gate: without it semgrep exits 0 whatever it finds.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 1' # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Pinned by tag and digest; Renovate moves both together. The mirror avoids Docker Hub's pull limits,
+      # which apply to a job container because GitHub pulls it before any step runs.
+      image: mirror.gcr.io/semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    steps:
+      # This repository uses the SHA-256 git object format; actions/checkout needs v6.0.3 or newer for that.
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      # Registry rule sets, with metrics off so nothing about this repository is reported back. The paths are the
+      # Android app, the Worker, the helper scripts and the workflows (github-actions finds unpinned actions and
+      # script injection).
+      - name: Run Semgrep
+        run: >-
+          semgrep scan
+          --config p/default --config p/typescript --config p/kotlin --config p/github-actions
+          --metrics off --disable-version-check --error --strict
+          --json-output semgrep.json
+          app/src backend/src scripts .github/workflows
+
+      - name: Keep the findings
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: semgrep-evidence
+          path: semgrep.json
+          if-no-files-found: error

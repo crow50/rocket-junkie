@@ -1,0 +1,8 @@
+# Fingerprints of confirmed false positives, in gitleaks' own format:
+# <commit>:<file>:<rule-id>:<line>
+
+# app/google-services.json is the Firebase client configuration. docs/push.md says to commit it on purpose: it holds
+# project identifiers and a client API key, not a secret, and CI needs it to build an APK that receives push. The
+# key is restricted in the Google Cloud console to Android apps with this package and the debug keystore's SHA-1,
+# so a copy of it is of no use.
+301e723810d1113fc94e42419ddcc7fa3bbb0fcc141351d4daf1ad9918970459:app/google-services.json:gcp-api-key:18
