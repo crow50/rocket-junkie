@@ -12,6 +12,7 @@ import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
 import { nextDueAt } from "./wake";
 import { mergeChanges, type Publish } from "../push/publisher";
+import type { ChangeKind } from "../push/changes";
 import type { PushChange } from "../push/message";
 import {
   acquireTickLease,
@@ -53,6 +54,19 @@ export interface PollerDeps {
   log?: (event: string, data: Record<string, unknown>) => void;
 }
 
+/**
+ * What a tick's push did. `kinds` says what each message was about, so a log line or a count can tell a
+ * "stream live" from a Target time move (never which Launch): a message with several kinds counts once
+ * under each, so the kinds add up to more than `sent` + `failed` then.
+ */
+export interface PushReport {
+  detected: number;
+  sent: number;
+  failed: number;
+  kinds: Partial<Record<ChangeKind, { sent: number; failed: number }>>;
+}
+const noPush = (): PushReport => ({ detected: 0, sent: 0, failed: 0, kinds: {} });
+
 /** `not-run`: planned, but an earlier step stopped the tick first. */
 export type Outcome = "ok" | "failed" | "budget" | "skipped" | "not-run";
 export interface TickReport {
@@ -68,7 +82,7 @@ export interface TickReport {
   absentFlagged: number;
   counts: PollCounts;
   /** Changes found worth a push, and what became of them (#17). */
-  push: { detected: number; sent: number; failed: number };
+  push: PushReport;
   /** The D1 queries and rows the tick used (issue #59). */
   d1: D1Usage;
   /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
@@ -258,7 +272,7 @@ function idleReport(skipped: string): TickReport {
     streamLookupsDone: 0,
     absentFlagged: 0,
     counts: emptyCounts(),
-    push: { detected: 0, sent: 0, failed: 0 },
+    push: noPush(),
     d1: noD1,
     nextDueStored: false,
   };
@@ -277,6 +291,11 @@ export async function runTick(input: PollerDeps): Promise<TickReport> {
     const metrics = deps.metrics ?? noMetrics;
     metrics.record({ activity: ACTIVITY.pushSend, used: "launch-change", outcome: "sent", count: report.push.sent });
     metrics.record({ activity: ACTIVITY.pushSend, used: "launch-change", outcome: "failed", count: report.push.failed });
+    // The same messages by what they were about, so the dataset can say whether a "stream live" went out.
+    for (const [kind, n] of Object.entries(report.push.kinds)) {
+      metrics.record({ activity: ACTIVITY.pushSend, used: `change:${kind}`, outcome: "sent", count: n.sent });
+      metrics.record({ activity: ACTIVITY.pushSend, used: `change:${kind}`, outcome: "failed", count: n.failed });
+    }
     log("ll2-poll", { ...report });
     return report;
   };
@@ -336,7 +355,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     streamLookupsDone: 0,
     absentFlagged: 0,
     counts: run.counts,
-    push: { detected: 0, sent: 0, failed: 0 },
+    push: noPush(),
     d1: noD1,
     nextDueStored: false,
   };
@@ -394,16 +413,28 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
  * Tell the phones about what the tick changed, now that its writes are done. Never throws: a message
  * that cannot be sent is counted, and the stored data is what it is.
  */
-async function publishChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<TickReport["push"]> {
+async function publishChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<PushReport> {
   const changes = mergeChanges(run.changes);
-  const result = { detected: changes.length, sent: 0, failed: 0 };
-  if (changes.length === 0 || !run.deps.publish) return result;
+  if (changes.length === 0 || !run.deps.publish) return { ...noPush(), detected: changes.length };
+  const kinds: PushReport["kinds"] = {};
+  const count = (sent: boolean[]) => {
+    changes.forEach((change, i) => {
+      for (const kind of change.kinds) {
+        const n = (kinds[kind] ??= { sent: 0, failed: 0 });
+        if (sent[i]) n.sent++;
+        else n.failed++;
+      }
+    });
+  };
   try {
-    const { sent, failed } = await run.deps.publish(changes);
-    return { detected: changes.length, sent, failed };
+    const { sent, failed, results } = await run.deps.publish(changes);
+    // A publisher that does not say which were sent sent the first ones, as the FCM one does.
+    count(results ?? changes.map((_, i) => i < sent));
+    return { detected: changes.length, sent, failed, kinds };
   } catch (e) {
     log("push-failed", { error: e instanceof Error ? e.name : "unknown", changes: changes.length });
-    return { detected: changes.length, sent: 0, failed: changes.length };
+    count(changes.map(() => false));
+    return { detected: changes.length, sent: 0, failed: changes.length, kinds };
   }
 }
 

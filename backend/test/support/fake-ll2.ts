@@ -3,6 +3,7 @@
 // SYNTHETIC, from the synthetic `upcoming-normal.json` Launch 1. No LL2 response was captured.
 import { env, exports } from "cloudflare:workers";
 import { runTick } from "../../src/ll2/poller";
+import type { Publish } from "../../src/push/publisher";
 import { parseSettings } from "../../src/ll2/settings";
 import upcoming from "../fixtures/ll2/synthetic/upcoming-normal.json";
 
@@ -22,6 +23,15 @@ export interface LaunchOptions {
   status?: keyof typeof STATUSES;
   /** The LL2 `rocket` object this launch has, as a `detailed` lookup returns it. */
   rocket?: Record<string, unknown>;
+  /** Its `vid_urls`, which only a `detailed` lookup returns. */
+  streams?: FakeStream[];
+}
+
+/** One `vid_urls` entry. `live` is LL2's per-stream flag. */
+export interface FakeStream {
+  url: string;
+  live: boolean;
+  title?: string;
 }
 
 const STATUSES = {
@@ -43,6 +53,9 @@ export function launch(net: number, opts: LaunchOptions = {}): Record<string, un
     webcast_live: opts.webcastLive ?? false,
     status: STATUSES[opts.status ?? "go"],
     ...(opts.rocket ? { rocket: structuredClone(opts.rocket) } : {}),
+    ...(opts.streams
+      ? { vid_urls: opts.streams.map((s) => ({ url: s.url, title: s.title ?? "Webcast", publisher: "Someone", priority: 1, type: { id: 1, name: "Official Webcast" }, live: s.live })) }
+      : {}),
   };
 }
 
@@ -69,6 +82,7 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   const lookups: Lookup[] = [];
   const calls: Call[] = [];
   let answer: ((n: number) => Response | undefined) | undefined;
+  let publish: Publish | undefined;
   const page = (results: unknown[]) => Response.json({ count: results.length, next: null, previous: null, results });
   const fetchFake = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -97,7 +111,7 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
   });
   const tickAt = async (at: number) => {
     clock = at;
-    return runTick({ db, settings, fetch: fetchFake, now: () => clock, log: () => {} });
+    return runTick({ db, settings, fetch: fetchFake, now: () => clock, log: () => {}, publish });
   };
   return {
     lookups,
@@ -108,6 +122,10 @@ export function fakeLl2(settingsEnv: Record<string, string> = {}) {
     /** Records LL2 still serves by id but no longer lists in its upcoming feed. */
     showById(...shown: Record<string, unknown>[]) {
       byIdOnly = shown;
+    },
+    /** What a tick sends its push changes to; without one, nothing is sent. */
+    publishTo(to: Publish | undefined) {
+      publish = to;
     },
     /** Answer lookups by id with these instead; return undefined to serve the record. */
     answerLookups(with_?: (n: number) => Response | undefined) {

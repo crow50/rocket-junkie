@@ -103,7 +103,7 @@ describe("what a poll sends", () => {
     expect(change.launch).toMatchObject({ name: "Falcon 9 Block 5 | Starlink Group 12-1", targetTime: "2026-12-05T14:00:00Z", status: "Go for Launch" });
     expect(change.launch.id).toBe((await liveLaunchForSource(db, SOURCE))!.item.id);
     expect(topicsFor(change)).toEqual(["all", "pad-80", "agency-121"]);
-    expect(report.push).toEqual({ detected: 1, sent: 1, failed: 0 });
+    expect(report.push).toEqual({ detected: 1, sent: 1, failed: 0, kinds: { "target-time": { sent: 1, failed: 0 } } });
   });
 
   it("sends one message for a move and a status change together", async () => {
@@ -125,25 +125,21 @@ describe("what a poll sends", () => {
     expect(h.sent).toHaveLength(1);
   });
 
-  it("sends one message when the webcast goes live, and none while it stays live", async () => {
+  it("does not send the webcast going live from the poll that sees it: the Streams are not stored yet (#19)", async () => {
     const h = harness(ok);
     await h.observe(FIRST, ll2(TARGET));
     await h.observe("2026-12-05T09:00:00Z", ll2(TARGET, { live: true }));
-    await h.observe("2026-12-05T09:05:00Z", ll2(TARGET, { live: true }));
 
-    expect(h.sent.map((c) => c.kinds)).toEqual([["stream-live"]]);
+    expect(h.sent).toEqual([]);
   });
 
-  it("sends one message when the webcast ends, and a second go-live after a drop sends a new live message", async () => {
+  it("sends the webcast ending at once: with the flag off no Stream reads as live, so nothing is stale", async () => {
     const h = harness(ok);
     await h.observe(FIRST, ll2(TARGET));
     await h.observe("2026-12-05T09:00:00Z", ll2(TARGET, { live: true }));
     await h.observe("2026-12-05T09:05:00Z", ll2(TARGET, { live: false }));
-    await h.observe("2026-12-05T09:10:00Z", ll2(TARGET, { live: false }));
-    await h.observe("2026-12-05T09:15:00Z", ll2(TARGET, { live: true }));
 
-    // The backend reports LL2's flag as it flips; the phone decides a repeat is not news (#19).
-    expect(h.sent.map((c) => c.kinds)).toEqual([["stream-live"], ["stream-ended"], ["stream-live"]]);
+    expect(h.sent.map((c) => c.kinds)).toEqual([["stream-ended"]]);
   });
 
   it("sends one message about a scrubbed try, and none for the next try that its scrub creates", async () => {
@@ -180,7 +176,7 @@ describe("what a poll sends", () => {
     const report = await h.observe("2026-12-01T12:00:00Z", ll2("2026-12-05T14:00:00Z"));
 
     expect(h.sent).toEqual([]);
-    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 0 });
+    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 0, kinds: {} });
   });
 });
 
@@ -190,7 +186,7 @@ describe("a publisher that does not deliver", () => {
     await h.observe(FIRST, ll2(TARGET));
     const report = await h.observe("2026-12-01T12:00:00Z", ll2("2026-12-05T14:00:00Z"));
 
-    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 1 });
+    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 1, kinds: { "target-time": { sent: 0, failed: 1 } } });
     expect((await liveLaunchForSource(db, SOURCE))!.item.targetTime).toBe("2026-12-05T14:00:00Z");
   });
 
@@ -201,7 +197,7 @@ describe("a publisher that does not deliver", () => {
     await h.observe(FIRST, ll2(TARGET));
     const report = await h.observe("2026-12-01T12:00:00Z", ll2("2026-12-05T14:00:00Z"));
 
-    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 1 });
+    expect(report.push).toEqual({ detected: 1, sent: 0, failed: 1, kinds: { "target-time": { sent: 0, failed: 1 } } });
     expect(report.error).toBeUndefined();
   });
 });

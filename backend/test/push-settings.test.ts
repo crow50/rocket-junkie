@@ -62,7 +62,7 @@ describe("whether the Worker pushes", () => {
   it("does, with a good secret, sending each change to its topics", async () => {
     const { publish, requests } = setup({ FCM_SERVICE_ACCOUNT: secret() });
 
-    expect(await publish!([change])).toEqual({ sent: 1, failed: 0 });
+    expect(await publish!([change])).toEqual({ sent: 1, failed: 0, results: [true] });
 
     const sent = requests.find((r) => r.url.includes("fcm.googleapis.com"))!;
     expect(JSON.parse(sent.body).message.condition).toBe("'all' in topics || 'pad-80' in topics || 'agency-121' in topics");

@@ -217,6 +217,7 @@ interface StreamLookupRow {
   webcast_live: number;
   ended: number;
   event_pending: number;
+  live_push_owed: number;
 }
 const lookupState = (r: StreamLookupRow): StreamLookupState => ({
   targetTime: r.target_time,
@@ -226,6 +227,7 @@ const lookupState = (r: StreamLookupRow): StreamLookupState => ({
   webcastLive: r.webcast_live === 1,
   ended: r.ended === 1,
   eventPending: r.event_pending === 1,
+  livePushOwed: r.live_push_owed === 1,
 });
 
 /** The Stream lookup state of each of the given Launches that has one. */
@@ -246,11 +248,11 @@ export async function streamLookupStates(db: D1Database, launchIds: number[]): P
 export async function saveStreamObservation(db: D1Database, launchId: number, s: StreamLookupState): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO stream_lookup (launch_id, target_time, target_since, early_done, late_done, webcast_live, ended, event_pending)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO stream_lookup (launch_id, target_time, target_since, early_done, late_done, webcast_live, ended, event_pending, live_push_owed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (launch_id) DO UPDATE SET target_time = excluded.target_time, target_since = excluded.target_since,
          early_done = excluded.early_done, late_done = excluded.late_done, webcast_live = excluded.webcast_live,
-         ended = excluded.ended, event_pending = excluded.event_pending`,
+         ended = excluded.ended, event_pending = excluded.event_pending, live_push_owed = excluded.live_push_owed`,
     )
     .bind(
       launchId,
@@ -261,6 +263,7 @@ export async function saveStreamObservation(db: D1Database, launchId: number, s:
       Number(s.webcastLive),
       Number(s.ended),
       Number(s.eventPending),
+      Number(s.livePushOwed),
     )
     .run();
 }

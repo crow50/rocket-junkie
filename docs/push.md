@@ -15,13 +15,34 @@ A message is sent when a poll finds that a Launch we already hold has changed:
 | `target-time` | the Target time or its precision changed |
 | `status` | the status, as Launch Library 2 gives it, changed |
 | `scrub` | the try was inferred Scrubbed ([#6](https://github.com/crow50/rocket-junkie/issues/6)); the message says `Scrubbed` |
-| `stream-live` | a Stream went live (Launch Library 2's `webcast_live` turned true) |
+| `stream-live` | a Stream went live (Launch Library 2's `webcast_live` turned true), sent once the Streams are stored (below) |
 | `stream-ended` | Launch Library 2 turned `webcast_live` off after it was on ([#19](https://github.com/crow50/rocket-junkie/issues/19)) |
 
 Nothing is sent for a Launch seen for the first time (including the next try that a scrub creates), for a
 replay of data we already hold, or for a change between two states that get no alerts (Date TBD or Time
 TBD before and after). A Launch that gains or loses a time known to the hour is sent, so the phone can
 start or stop its reminders. A tick that finds several changes to one Launch sends one message.
+
+### `stream-live` waits for the Streams (#19)
+
+The poll that sees `webcast_live` turn on holds only the Launch, not its Streams: those arrive with the
+detailed lookup that follows, which the flag's change makes urgent (ADR-0006) and which can land a minute or
+two later. The phone reads the Launch's Streams when the message arrives, so a message sent with the poll
+found the previous try's Streams, none live, and the alert was dropped with no second message to follow
+(Starship Flight 16, launch 46, 2026-12-21: sent 17:05:15Z, Streams stored 17:07:08Z).
+
+So the poll that sees the flag turn on sends nothing for it and marks the push **owed**
+(`stream_lookup.live_push_owed`). The first detailed lookup that stores a Stream Launch Library 2 says is
+live sends `stream-live` in that same tick, after the writes, so the phone finds the Stream live.
+
+- A Launch first seen with the flag already on is not news, as before: nothing is owed.
+- If the lookup shows no live Stream (the flag is on and LL2's list has not caught up), the push stays owed
+  for the next detailed lookup (an event, or the 24-hour and 1-hour lookups). It is not re-requested, so a
+  Launch LL2 never lists a live Stream for sends nothing.
+- If the webcast turns off first, the push is dropped, not kept: `stream-ended` is still sent, as before,
+  and a later go-live is owed afresh.
+- `stream-ended` is not held: with the flag off no Stream reads as live, so nothing can be stale.
+- Other changes found in the same poll (a Target time move, say) go at once, as one message of their own.
 
 Change detection reads nothing from D1 that the poll did not already read ([ADR-0007](adr/0007-stored-read-copies-and-quiet-ticks.md)).
 
@@ -104,9 +125,9 @@ channel, **Stream live** (`stream_live`), so it can be muted apart from the othe
   live at 03:00 is old news at 07:00), but counts as told, so it is not announced later. The real quiet
   hours and the Visible override are [#39](https://github.com/crow50/rocket-junkie/issues/39); until it lands
   nothing is quiet.
-- **Best effort, as the rest of push is.** If the phone cannot read the Launch, or the Stream the read finds
-  live is not yet marked live (the backend's detailed lookup for the new webcast, ADR-0006, may land in a
-  later tick than the flag), nothing is shown, and nothing retries. A message waiting for an offline phone is
+- **Best effort, as the rest of push is.** If the phone cannot read the Launch, nothing is shown, and
+  nothing retries. The backend no longer sends `stream-live` before the Stream is stored as live (above),
+  so a read that finds no live Stream means the Stream really is not live. A message waiting for an offline phone is
   replaced by a newer one about the same Launch (`collapse_key`), which can lose a `stream-live`.
 
 ## Secrets and logs

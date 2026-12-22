@@ -141,11 +141,13 @@ describe("Launch Library 2 calls", () => {
     await run(Date.parse("2026-11-30T12:00:00Z"), "2026-12-05T10:00:00Z");
     // The Target time moves: one change, one message, and the fake publisher says one was sent and two failed.
     const report = await run(Date.parse("2026-12-01T12:00:00Z"), "2026-12-05T14:00:00Z", async () => ({ sent: 1, failed: 2 }));
-    expect(report.push).toEqual({ detected: 1, sent: 1, failed: 2 });
+    expect(report.push).toEqual({ detected: 1, sent: 1, failed: 2, kinds: { "target-time": { sent: 1, failed: 0 } } });
     const push = points.filter((p) => p.activity === ACTIVITY.pushSend && (p.count ?? 1) > 0);
     expect(push).toEqual([
       { activity: "rj:PushSend", used: "launch-change", outcome: "sent", count: 1 },
       { activity: "rj:PushSend", used: "launch-change", outcome: "failed", count: 2 },
+      // The same message by what it was about, so the dataset can tell a "stream live" from a time move.
+      { activity: "rj:PushSend", used: "change:target-time", outcome: "sent", count: 1 },
     ]);
   });
 });

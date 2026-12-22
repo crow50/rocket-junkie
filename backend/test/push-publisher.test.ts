@@ -44,7 +44,7 @@ describe("sending a tick's messages", () => {
 
     const result = await fcmPublisher(c, "", (event, data) => logs.push([event, data]))([change(1), change(2)]);
 
-    expect(result).toEqual({ sent: 1, failed: 1 });
+    expect(result).toEqual({ sent: 1, failed: 1, results: [true, false] });
     expect(logs).toEqual([["push-send-failed", { status: 403 }]]);
   });
 
@@ -56,7 +56,11 @@ describe("sending a tick's messages", () => {
     const result = await fcmPublisher(c, "", (event, data) => logs.push([event, data]))(many);
 
     expect(bodies).toHaveLength(MAX_MESSAGES_PER_TICK);
-    expect(result).toEqual({ sent: MAX_MESSAGES_PER_TICK, failed: 5 });
+    expect(result).toEqual({
+      sent: MAX_MESSAGES_PER_TICK,
+      failed: 5,
+      results: [...Array(MAX_MESSAGES_PER_TICK).fill(true), ...Array(5).fill(false)],
+    });
     expect(logs).toContainEqual(["push-capped", { dropped: 5 }]);
   });
 });
