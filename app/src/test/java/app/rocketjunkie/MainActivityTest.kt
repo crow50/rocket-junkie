@@ -129,7 +129,7 @@ class MainActivityTest {
     @Test
     fun choosingDarkTurnsTheAppDarkAndIsRemembered() {
         waitFor("Hour precision, Go")
-        composeRule.onNodeWithContentDescription("Theme").performClick()
+        composeRule.onNodeWithContentDescription("Theme and about").performClick()
         composeRule.onNodeWithText("Dark").performClick()
         composeRule.waitForIdle()
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -70,6 +71,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.about.AboutSheet
+import app.rocketjunkie.about.AppAbout
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.LocalUsage
@@ -129,6 +132,7 @@ fun LaunchListRoute(
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
     errorReports: ErrorReportsOption? = null,
+    about: AppAbout? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
@@ -159,6 +163,7 @@ fun LaunchListRoute(
         theme = theme,
         onTheme = onTheme,
         errorReports = errorReports,
+        about = about,
         followed = followed,
         onFollow = follows::set,
         home = home,
@@ -236,6 +241,8 @@ fun LaunchListScreen(
     onTheme: (ThemeChoice) -> Unit = {},
     /** The opt-in for crash reports; null in a build that cannot send them, which shows no control. */
     errorReports: ErrorReportsOption? = null,
+    /** The build and server versions, behind "About" in the theme menu; null shows no such entry. */
+    about: AppAbout? = null,
     /** A live item of the strip: the Launch's page, with this Stream chosen to watch. */
     onWatch: (launchId: String, streamId: String) -> Unit = { launchId, _ -> onOpen(launchId) },
     /** The ids of the followed Launches. */
@@ -271,7 +278,7 @@ fun LaunchListScreen(
                 onAllowExactReminders?.let { ExactRemindersButton(it) }
                 HomeButton(onSetHome)
                 errorReports?.let { ErrorReportsButton(it) }
-                ThemeButton(theme, onTheme)
+                ThemeButton(theme, onTheme, about)
             }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 when (state) {
@@ -321,9 +328,10 @@ private fun HomeButton(onSetHome: () -> Unit) {
 }
 
 @Composable
-private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
+private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit, about: AppAbout?) {
     var open by remember { mutableStateOf(false) }
-    val description = stringResource(R.string.theme)
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val description = stringResource(if (about == null) R.string.theme else R.string.theme_and_about)
     Box {
         TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
             Text("◐", style = MaterialTheme.typography.headlineSmall)
@@ -344,8 +352,19 @@ private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
                     },
                 )
             }
+            if (about != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.about)) },
+                    onClick = {
+                        open = false
+                        aboutOpen = true
+                    },
+                )
+            }
         }
     }
+    if (about != null && aboutOpen) AboutSheet(about, onDismiss = { aboutOpen = false })
 }
 
 @Composable

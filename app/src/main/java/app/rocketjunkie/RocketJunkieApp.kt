@@ -2,6 +2,8 @@ package app.rocketjunkie
 
 import android.app.Application
 import android.os.SystemClock
+import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.about.HttpServerVersion
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.DetailStreamsOfLaunch
 import app.rocketjunkie.alerts.LaunchAlerts
@@ -34,6 +36,8 @@ import app.rocketjunkie.telemetry.UmamiReporter
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
 import app.rocketjunkie.visibility.SightingStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Builds what the screens depend on. Tests run a subclass (Robolectric's `@Config(application = ...)`)
@@ -73,6 +77,14 @@ open class RocketJunkieApp : Application() {
 
     /** What the stores below tell the reporting about, if the user opted in. Never which Launch or where. */
     private fun recordUsage(event: UsageEvent) = errorReporting.record(event)
+
+    /** Which build this is and which the server runs, for "About". The server is asked only when that is opened. */
+    open val about: AppAbout by lazy {
+        val server = HttpServerVersion(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
+        AppAbout(AppAbout.version(BuildConfig.BUILD_DATE, BuildConfig.BUILD_ID)) {
+            withContext(Dispatchers.IO) { server.fetch() }
+        }
+    }
 
     private val settings by lazy { LaunchListSettingsStore(this) }
 

@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             null
                                         },
+                                        about = (application as RocketJunkieApp).about,
                                     )
                                 }
                             } else {
