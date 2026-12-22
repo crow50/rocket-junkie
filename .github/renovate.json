@@ -7,6 +7,11 @@
   "timezone": "America/New_York",
   "schedule": ["before 6am on monday"],
   "minimumReleaseAge": "3 days",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "description": "app/gradle.lockfile and backend/package-lock.json: a monthly pull request that refreshes transitive versions inside what the build files allow.",
+    "schedule": ["before 6am on the first day of the month"]
+  },
   "packageRules": [
     {
       "description": "The weekly train: one pull request for every non-major update, so a red check points at one change.",

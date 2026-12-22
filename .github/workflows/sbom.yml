@@ -1,22 +1,23 @@
 name: SBOM
 
 # A software bill of materials: syft reads the repository and writes CycloneDX JSON, kept as a workflow artifact.
-# It covers what has a lockfile: the Worker's npm packages (backend/package-lock.json) and the GitHub Actions the
-# workflows use. It does NOT cover the Android app's libraries: they are declared in app/build.gradle.kts and the
-# project has no Gradle lockfile, which is the only Gradle input syft reads. Turning on Gradle dependency locking
-# would close that gap.
+# It covers what has a lockfile: the Android app's libraries (app/gradle.lockfile, written by Gradle dependency
+# locking, the only Gradle input syft reads), the Worker's npm packages (backend/package-lock.json) and the GitHub
+# Actions the workflows use.
 on:
   push:
     branches:
       - main
     paths:
       - 'backend/package-lock.json'
+      - 'app/gradle.lockfile'
       - 'app/build.gradle.kts'
       - 'build.gradle.kts'
       - '.github/workflows/**'
   pull_request:
     paths:
       - 'backend/package-lock.json'
+      - 'app/gradle.lockfile'
       - 'app/build.gradle.kts'
       - 'build.gradle.kts'
       - '.github/workflows/**'
