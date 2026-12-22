@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,11 +75,14 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     var savedAs by rememberSaveable { mutableStateOf(saved?.let { formatCoordinate(it.latitude) to formatCoordinate(it.longitude) }) }
     // Non-null while the phone is looking for itself.
     var search by remember { mutableStateOf<CancellationSignal?>(null) }
+    // True once Home has been set from where the phone recently was, while a fresh fix is still awaited.
+    var refining by rememberSaveable { mutableStateOf(false) }
 
     /** A location found late must not overwrite what the user has done since. */
     fun stopSearching() {
         search?.cancel()
         search = null
+        refining = false
     }
     DisposableEffect(Unit) { onDispose { search?.cancel() } }
 
@@ -96,8 +103,18 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
         if (!isLocationSwitchedOn(context)) return fail(LocationProblem.SwitchedOff)
         val cancel = CancellationSignal()
         search = cancel
-        requestCoarseLocation(context, cancel) { found ->
+        requestCoarseLocation(
+            context,
+            cancel,
+            // The wait can be long, so a recent place is Home at once and the fresh fix refines it.
+            onEstimate = { estimate ->
+                store.setHome(estimate)
+                savedAs = formatCoordinate(estimate.latitude) to formatCoordinate(estimate.longitude)
+                refining = true
+            },
+        ) { found ->
             search = null
+            refining = false
             if (found == null) fail(LocationProblem.NoLocation) else set(found)
         }
     }
@@ -143,6 +160,17 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                 ) {
                     if (search != null) CircularProgressIndicator(modifier = Modifier.padding(end = 10.dp).size(18.dp), strokeWidth = 2.dp)
                     Text(stringResource(if (search == null) R.string.home_use_phone else R.string.home_finding))
+                }
+                if (search != null) {
+                    // Announced as it appears, for TalkBack. The wait can run to half a minute.
+                    Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            stringResource(if (refining) R.string.home_refining else R.string.home_finding_detail),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 problem?.let {
                     val text = when (it) {
