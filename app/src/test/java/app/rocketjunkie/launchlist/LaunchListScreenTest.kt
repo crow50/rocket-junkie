@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.UsageEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithContentDescription
 import app.rocketjunkie.theme.ThemeChoice
@@ -249,10 +251,23 @@ class LaunchListScreenTest {
             }
         }
         composeRule.setContent {
-            CompositionLocalProvider(LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalUriHandler provides uris, LocalUsage provides { events += it }) {
                 LaunchListScreen(state.copy(launches = launches), false, moment, LaunchListSettings(), {}, {})
             }
         }
+    }
+
+    private val events = mutableListOf<UsageEvent>()
+
+    @Test
+    fun watchingFromTheSpotlightLeavesTheAppAndIsCountedAsAnExternalStreamStart() {
+        showSpotlight(watchUrl = "https://example.test/watch")
+        assertEquals(emptyList<UsageEvent>(), events)
+
+        composeRule.onNodeWithText("Watch").performClick()
+
+        assertEquals(listOf("https://example.test/watch"), opened)
+        assertEquals(listOf(UsageEvent.StreamStartedExternal), events)
     }
 
     @Test

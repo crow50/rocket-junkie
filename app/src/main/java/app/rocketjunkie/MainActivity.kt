@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +37,7 @@ import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.telemetry.ErrorReportsOption
+import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.theme.RocketJunkieTheme
 import app.rocketjunkie.theme.ThemeStore
@@ -134,86 +136,89 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             RocketJunkieTheme(dark) {
-                // The background reaches the screen's edges; what is on it keeps clear of the bars.
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.safeDrawingPadding()) {
-                        // Few kinds of screen, so a saved stack of ids and a flag stand in for a navigation library.
-                        var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-                        // The Stream a tap on a live item of the list chose: (Launch id, Stream id).
-                        var watchStream by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
-                        // Only a visit to Home returns to a screen as it was; going to another starts it afresh.
-                        val beneathHome = rememberSaveableStateHolder()
-                        // A page already open is returned to, so following a scrub chain back and forth
-                        // does not pile up copies.
-                        fun open(id: String) {
-                            watchStream = null
-                            beneathHome.removeState(id)
-                            val at = openPages.indexOf(id)
-                            openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
-                        }
-                        fun watch(id: String, streamId: String) {
-                            open(id)
-                            watchStream = id to streamId
-                        }
-                        fun back() {
-                            openPages = ArrayList(openPages.dropLast(1))
-                            beneathHome.removeState(openPages.lastOrNull() ?: LIST)
-                        }
-                        // Set where Home is asked for; the screen beneath is returned to.
-                        var settingHome by rememberSaveable { mutableStateOf(false) }
-                        fun setHome() {
-                            settingHome = true
-                        }
-                        LaunchedEffect(alertedId) {
-                            val alerted = alertedId ?: return@LaunchedEffect
-                            settingHome = false
-                            alertedStreamId?.let { watch(alerted, it) } ?: open(alerted)
-                            alertedId = null
-                            alertedStreamId = null
-                        }
-                        val id = openPages.lastOrNull()
-                        // Which kind of screen is showing, for the usage events: never which Launch.
-                        val screen = when {
-                            settingHome -> UsageEvent.ScreenHomeSetup
-                            id == null -> UsageEvent.ScreenList
-                            watchStream?.first == id -> UsageEvent.ScreenWatch
-                            else -> UsageEvent.ScreenLaunchPage
-                        }
-                        LaunchedEffect(screen, id) { reporting.record(screen) }
-                        if (settingHome) {
-                            BackHandler { settingHome = false }
-                            HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
-                        } else if (id == null) {
-                            beneathHome.SaveableStateProvider(LIST) {
-                                LaunchListRoute(
-                                    viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme,
-                                    onTheme = {
-                                        theme = it
-                                        themes.save(it)
-                                        reporting.record(UsageEvent.ThemeChanged)
-                                    },
-                                    // No control in a build without a DSN: there would be nothing for it to do.
-                                    errorReports = if (reporting.available) {
-                                        ErrorReportsOption(enabled = reportsOn, onChange = {
-                                            reportsOn = it
-                                            reporting.setEnabled(it)
-                                            if (it) reporting.record(UsageEvent.ReportingTurnedOn)
-                                        })
-                                    } else {
-                                        null
-                                    },
-                                )
+                // Screens count what only they can see (a stream starting) through this, like everything else here: only if the user opted in.
+                CompositionLocalProvider(LocalUsage provides reporting::record) {
+                    // The background reaches the screen's edges; what is on it keeps clear of the bars.
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.safeDrawingPadding()) {
+                            // Few kinds of screen, so a saved stack of ids and a flag stand in for a navigation library.
+                            var openPages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+                            // The Stream a tap on a live item of the list chose: (Launch id, Stream id).
+                            var watchStream by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+                            // Only a visit to Home returns to a screen as it was; going to another starts it afresh.
+                            val beneathHome = rememberSaveableStateHolder()
+                            // A page already open is returned to, so following a scrub chain back and forth
+                            // does not pile up copies.
+                            fun open(id: String) {
+                                watchStream = null
+                                beneathHome.removeState(id)
+                                val at = openPages.indexOf(id)
+                                openPages = ArrayList(if (at >= 0) openPages.take(at + 1) else openPages + id)
                             }
-                        } else {
-                            BackHandler(onBack = ::back)
-                            // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
-                            key(id) {
-                                beneathHome.SaveableStateProvider(id) {
-                                    LaunchPageRoute(
-                                        pages, id, onBack = ::back, onOpenLaunch = ::open,
-                                        watchStreamId = watchStream?.takeIf { it.first == id }?.second,
-                                        onSetHome = ::setHome,
+                            fun watch(id: String, streamId: String) {
+                                open(id)
+                                watchStream = id to streamId
+                            }
+                            fun back() {
+                                openPages = ArrayList(openPages.dropLast(1))
+                                beneathHome.removeState(openPages.lastOrNull() ?: LIST)
+                            }
+                            // Set where Home is asked for; the screen beneath is returned to.
+                            var settingHome by rememberSaveable { mutableStateOf(false) }
+                            fun setHome() {
+                                settingHome = true
+                            }
+                            LaunchedEffect(alertedId) {
+                                val alerted = alertedId ?: return@LaunchedEffect
+                                settingHome = false
+                                alertedStreamId?.let { watch(alerted, it) } ?: open(alerted)
+                                alertedId = null
+                                alertedStreamId = null
+                            }
+                            val id = openPages.lastOrNull()
+                            // Which kind of screen is showing, for the usage events: never which Launch.
+                            val screen = when {
+                                settingHome -> UsageEvent.ScreenHomeSetup
+                                id == null -> UsageEvent.ScreenList
+                                watchStream?.first == id -> UsageEvent.ScreenWatch
+                                else -> UsageEvent.ScreenLaunchPage
+                            }
+                            LaunchedEffect(screen, id) { reporting.record(screen) }
+                            if (settingHome) {
+                                BackHandler { settingHome = false }
+                                HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
+                            } else if (id == null) {
+                                beneathHome.SaveableStateProvider(LIST) {
+                                    LaunchListRoute(
+                                        viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme,
+                                        onTheme = {
+                                            theme = it
+                                            themes.save(it)
+                                            reporting.record(UsageEvent.ThemeChanged)
+                                        },
+                                        // No control in a build without a DSN: there would be nothing for it to do.
+                                        errorReports = if (reporting.available) {
+                                            ErrorReportsOption(enabled = reportsOn, onChange = {
+                                                reportsOn = it
+                                                reporting.setEnabled(it)
+                                                if (it) reporting.record(UsageEvent.ReportingTurnedOn)
+                                            })
+                                        } else {
+                                            null
+                                        },
                                     )
+                                }
+                            } else {
+                                BackHandler(onBack = ::back)
+                                // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
+                                key(id) {
+                                    beneathHome.SaveableStateProvider(id) {
+                                        LaunchPageRoute(
+                                            pages, id, onBack = ::back, onOpenLaunch = ::open,
+                                            watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                            onSetHome = ::setHome,
+                                        )
+                                    }
                                 }
                             }
                         }
