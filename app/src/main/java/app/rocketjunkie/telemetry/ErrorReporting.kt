@@ -303,12 +303,12 @@ fun scrubEvent(event: SentryEvent): SentryEvent {
     // A usage event is about the app, not the phone: the model is kept for crashes only.
     device?.takeIf { usage == null }?.let {
         contexts.setDevice(
+            // No `modelId`: it is a build id of the firmware, which the sheet's "model" does not say (#96).
             Device().apply {
                 manufacturer = it.manufacturer
                 brand = it.brand
                 family = it.family
                 model = it.model
-                modelId = it.modelId
                 archs = it.archs
                 isSimulator = it.isSimulator
             },
@@ -316,10 +316,10 @@ fun scrubEvent(event: SentryEvent): SentryEvent {
     }
     os?.let {
         contexts.setOperatingSystem(
+            // No `build`: it is the full firmware build string, more than the sheet's "Android version" says (#96).
             OperatingSystem().apply {
                 name = it.name
                 version = it.version
-                build = it.build
             },
         )
     }

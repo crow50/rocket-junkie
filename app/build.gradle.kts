@@ -17,6 +17,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        // The commit this build was made from, so a crash report or a usage event can be tied to a build and "fixed
+        // in the next build" means something (#96). CI passes it with -Procketjunkie.buildId=$GITHUB_SHA; a local
+        // build has none and says "local". Letters, digits, dot, dash and underscore only, the first 12 of them,
+        // because it is written into the build as a string. `versionName` stays the user-facing version.
+        val buildId = providers.gradleProperty("rocketjunkie.buildId").getOrElse("")
+            .filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "._-" }
+            .take(12)
+            .ifEmpty { "local" }
+        buildConfigField("String", "BUILD_ID", "\"$buildId\"")
+
         // Where the app reads Launches from: the owner's deployed Worker, set in gradle.properties.
         // Override with -Procketjunkie.apiBaseUrl=https://... (or in ~/.gradle/gradle.properties),
         // for example to point a build at a fixture server. Without any, ".invalid" never resolves.

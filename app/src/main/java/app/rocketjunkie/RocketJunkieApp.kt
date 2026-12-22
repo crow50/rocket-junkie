@@ -20,6 +20,7 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.telemetry.AppVersion
 import app.rocketjunkie.telemetry.ErrorReportsStore
 import app.rocketjunkie.telemetry.CompositeReporter
 import app.rocketjunkie.telemetry.ErrorReporting
@@ -52,13 +53,14 @@ open class RocketJunkieApp : Application() {
      */
     open val errorReporting: ErrorReporting by lazy {
         val dsn = BuildConfig.SENTRY_DSN
-        val release = "app.rocketjunkie@${BuildConfig.VERSION_NAME}"
+        val version = AppVersion.of(BuildConfig.VERSION_NAME, BuildConfig.BUILD_ID)
+        val release = "app.rocketjunkie@$version"
         val environment = if (BuildConfig.DEBUG) "debug" else "release"
         val umami = UmamiConfig.of(BuildConfig.UMAMI_URL, BuildConfig.UMAMI_WEBSITE_ID)
         val reporters = buildList<Reporter> {
             if (dsn.isNotBlank()) add(SentryReporter(this@RocketJunkieApp, dsn, release, environment))
             if (umami != null) {
-                add(UmamiReporter(umami, UmamiClient.of(this@RocketJunkieApp, BuildConfig.VERSION_NAME, BuildConfig.DEBUG)))
+                add(UmamiReporter(umami, UmamiClient.of(this@RocketJunkieApp, version, BuildConfig.DEBUG)))
             }
         }
         ErrorReporting(ErrorReportsStore(this), CompositeReporter(reporters), available = reporters.isNotEmpty())

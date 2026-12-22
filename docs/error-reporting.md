@@ -47,7 +47,7 @@ Where each goes:
 | `sighting_saw`, `sighting_did_not_see`, `sighting_skipped` | The answer to "Did you see it?". Never which Launch. |
 | `theme_changed` | The theme was changed. Never to which. |
 
-Every Umami event also carries, so a bug can be matched to a phone: the **app version and build type**, **Android
+Every Umami event also carries, so a bug can be matched to a phone: the **app version** (with the commit it was built from, `0.1.0+<commit>`) and **build type**, **Android
 version and SDK level**, the phone's **make and model**, its **language** and **screen size**. They are
 the same for every phone of one model, version and language, so they are no ID. A named event carries the screen
 it happened on (`/list`, ...). GlitchTip's reminder events keep their old shape: the name, release,
@@ -67,8 +67,10 @@ grow by accident: adding an event is a change to the enum, to this table and to 
 Only these, for a crash in the app or an error in the Worker:
 
 - the exception's **class** and its **stack** (function, module, line);
-- the **release** (`app.rocketjunkie@<version>` or `rocket-junkie-backend@<commit>`) and environment;
-- for the app: the phone's **model and manufacturer**, **Android version** and app version and build.
+- the **release** (`app.rocketjunkie@<version>+<commit>`, for example `app.rocketjunkie@0.1.0+3f9c2a1b7d44`, `+local` for a local build, or `rocket-junkie-backend@<commit>`) and environment;
+- for the app: the phone's **model and manufacturer**, **Android version** and app version and build (the commit it was
+  made from). Not the firmware: the SDK also reads the full firmware build string and a build id for the model, and
+  `scrubEvent` drops both, since the switch's sheet promises the model and the Android version and nothing finer.
 
 ## What a report never holds
 

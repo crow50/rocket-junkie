@@ -72,6 +72,7 @@ jobs:
           UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
         run: |
           ./gradlew --no-daemon assembleDebug \
+            "-Procketjunkie.buildId=$GITHUB_SHA" \
             "-Procketjunkie.sentryDsn=$SENTRY_DSN" \
             "-Procketjunkie.umamiUrl=$UMAMI_URL" \
             "-Procketjunkie.umamiWebsiteId=$UMAMI_WEBSITE_ID"
@@ -98,4 +99,4 @@ jobs:
       # weeks with nothing showing it). Last, so a failure here still leaves the debug APK above. Nothing is uploaded:
       # the release APK is unsigned, so the debug APK stays the one to install.
       - name: Build release APK (runs release lint)
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon assembleRelease "-Procketjunkie.buildId=$GITHUB_SHA"
