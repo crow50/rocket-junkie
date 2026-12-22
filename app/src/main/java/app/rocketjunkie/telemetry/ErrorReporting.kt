@@ -55,7 +55,11 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     ReminderLate5To30Min("reminder_late_5_to_30_min", toGlitchTip = true),
     ReminderLateOver30Min("reminder_late_over_30_min", toGlitchTip = true),
 
-    /** The app was opened by the user (not started by an alert or a push in the background). */
+    /**
+     * A session began (#84, [AppSessions]): the screen started in a process that had not shown one, or after the app was
+     * out of sight for more than five minutes. A rotation or a quick return from another app is not one, and a
+     * push that starts the process without a screen is not one.
+     */
     AppOpened("app_opened"),
 
     /** The user has just turned the switch on, so this is the first event of a run of them. */

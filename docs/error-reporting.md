@@ -38,7 +38,7 @@ Where each goes:
 | Event | When |
 |---|---|
 | `reminder_on_time`, `reminder_late_1_to_5_min`, `reminder_late_5_to_30_min`, `reminder_late_over_30_min` | A reminder went off, and how late. Without the exact-alarm permission Android may hold one back by up to an hour ([alerts.md](alerts.md)); this is how the owner learns how often that happens on real phones. |
-| `app_opened` | The user opened the app (not a background start for an alert or a push). |
+| `app_opened` | A session began: the screen started in a process that had not shown one (a cold start, including one Android restored from saved state), or the app had been out of sight for more than 5 minutes. A rotation, a quick return from another app (the YouTube app and back) or a push that starts the process without a screen is not one. It counts sessions, so it is not the number of times the screen was created. |
 | `reporting_turned_on` | The user has just turned the switch on. |
 | `screen_list`, `screen_launch_page`, `screen_watch`, `screen_home_setup` | Which kind of screen shows. Page views in Umami (`/list`, `/launch`, `/watch`, `/home`). Never which Launch. |
 | `alert_opened`, `stream_alert_opened` | A tap on an alert, or on a "Stream is live" alert, opened the app. |
