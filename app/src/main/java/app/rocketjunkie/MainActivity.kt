@@ -102,18 +102,24 @@ class MainActivity : ComponentActivity() {
         // Visible means refreshing: on coming to the foreground, then on the refresh interval.
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
+                val app = application as RocketJunkieApp
                 when (event) {
-                    Lifecycle.Event.ON_START -> viewModel.onVisible()
-                    Lifecycle.Event.ON_STOP -> viewModel.onHidden()
+                    Lifecycle.Event.ON_START -> {
+                        viewModel.onVisible()
+                        // A session, not a creation of this screen (#84): a process restored after Android killed it
+                        // still starts one, and a return to the app after a while does too, without a new screen.
+                        if (app.appSessions.onStart()) app.errorReporting.record(UsageEvent.AppOpened)
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        viewModel.onHidden()
+                        app.appSessions.onStop()
+                    }
                     else -> Unit
                 }
             },
         )
         // Once only: a recreated screen restores its pages, including any an alert opened.
-        if (savedInstanceState == null) {
-            (application as RocketJunkieApp).errorReporting.record(UsageEvent.AppOpened)
-            takeAlert(intent)
-        }
+        if (savedInstanceState == null) takeAlert(intent)
         askForNotificationsWhenFollowing()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         // Read before the first frame, so the app never flashes the wrong theme.

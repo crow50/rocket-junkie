@@ -52,7 +52,7 @@ Events can arrive a few seconds late: wait about 4 seconds after an action befor
 | B3 | Open another Launch, then a scrub-chain link if one exists | page / page | `/launch` each time, never which Launch |
 | B4 | On a Launch page that has a Stream, tap the Watch panel | the player starts (or its error/"Open in YouTube" fallback shows) | **a way to count a stream being started** (see issue). Today: nothing |
 | B5 | On the list, tap the "Watch" button of the "Next up" card | the Launch page with the Stream selected | `/watch` page view |
-| B6 | From a playing Stream press Home, then reopen the app | picture-in-picture or paused video; app returns where it was | `app_opened` on return |
+| B6 | From a playing Stream press Home, then reopen the app | picture-in-picture or paused video; app returns where it was | no `app_opened` if back within 5 minutes (same session); `app_opened` if after more than 5 |
 | B7 | Rotate or resize is out of scope (screen locked) | | |
 
 ## C. Follow
@@ -86,7 +86,7 @@ Events can arrive a few seconds late: wait about 4 seconds after an action befor
 
 | ID | Actions | Expect | Expect events |
 |---|---|---|---|
-| F1 | Press Home, reopen the app from the launcher (warm) | back where it was | `app_opened` |
+| F1 | Press Home, reopen the app from the launcher (warm), once within 5 minutes and once after more than 5 | back where it was | none the first time (same session); `app_opened` the second |
 | F2 | Press Home, `adb shell am kill app.rocketjunkie`, reopen (cold; never force-stop, it drops alarms) | the list loads from cache, then updates | `app_opened`, `screen_list` |
 | F3 | Press Back on the list | the app closes | none |
 | F4 | Open the app after a follow with a reminder due | | `reminder_*` events only if a reminder fired |
