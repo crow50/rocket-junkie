@@ -1,12 +1,14 @@
 name: Screenshots
 
 # Review screenshots (docs/screenshots.md): the app's main screens drawn to PNGs, for a person or a Gemini review.
-# On demand only, so it costs nothing until somebody asks:  gh workflow run screenshots.yml --ref <branch>
+# On demand, so it costs nothing until somebody asks:  gh workflow run screenshots.yml --ref <branch>
+# It also checks itself: a pull request that changes this file or the screenshot test runs it, and no other does.
 on:
   workflow_dispatch:
-  # TEMPORARY: lets the first run prove it, from this branch. Removed before merge.
-  push:
-    branches: [claude/screenshots-for-review]
+  pull_request:
+    paths:
+      - ".github/workflows/screenshots.yml"
+      - "app/src/test/java/app/rocketjunkie/screenshots/**"
 
 permissions:
   contents: read

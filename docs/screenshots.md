@@ -8,13 +8,15 @@ and compare before with after. This is the repeatable set. For how the app looks
 ## Why a CI job, and why Roborazzi
 
 Drawing a screen to pixels in a JVM test needs Robolectric's *native* graphics. It has no build for Linux arm64, so it
-cannot run on blue (`~/Android/gradle-home/init.d/arm64-robolectric.gradle` forces the legacy mode there). GitHub's
+cannot run on blue (`~/Android/gradle-home/init.d/arm64-robolectric.gradle` forces the legacy mode there). Run with `-Pscreenshots` on blue and it stops with "The Robolectric native runtime is not supported on Linux (aarch64)", rather than writing blank pictures. GitHub's
 x86 runners can. [Roborazzi](https://github.com/takahirom/roborazzi) is the library that writes the PNGs from a
 Compose test; it sits on the Robolectric and Compose test setup the app already has. The alternative, `adb screencap`
 on the test phone, is real hardware but not repeatable: the status bar clock, battery and notifications change, the
 list comes from the live backend unless a fake is running, the phone is shared (the lock) and it is one screen size.
 
 ## Take them
+
+The workflow also runs by itself on a pull request that changes it or the screenshot test, and on no other.
 
 ```bash
 gh workflow run screenshots.yml --ref <branch>                      # about ten minutes
