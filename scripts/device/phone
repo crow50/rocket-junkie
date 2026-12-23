@@ -26,6 +26,15 @@ a() { adb -s "$(serial)" "$@"; }
 
 holder() { [ -r "$lock/owner" ] && cat "$lock/owner" || true; }
 
+# When the lock expires, as seconds since the epoch: its "until" line, or, for a lock made without one,
+# two hours after the lock directory was last changed.
+lock_expires() {
+  local u
+  u="$(sed -n 's/^until //p' "$lock/owner" 2>/dev/null | head -n1)"
+  if [ -n "$u" ] && date -d "$u" +%s 2>/dev/null; then return; fi
+  echo $(( $(stat -c %Y "$lock") + 7200 ))
+}
+
 # Anything that changes the phone needs the lock, held under the caller's own name.
 mine() {
   [ -n "${PHONE_OWNER:-}" ] || die "set PHONE_OWNER to your session's name"
@@ -50,13 +59,33 @@ cmd="${1:-help}"
 shift || true
 case "$cmd" in
   status)
-    if [ -d "$lock" ]; then echo "held:"; holder; else echo "free"; fi
+    if [ -d "$lock" ]; then
+      echo "held:"; holder
+      if [ "$(date +%s)" -ge "$(lock_expires)" ]; then echo "(expired: claim takes it over)"; else echo "(expires $(date -Is -d "@$(lock_expires)"))"; fi
+    else echo "free"; fi
     adb devices -l ;;
   claim)
+    # The lock is the authority. No lock: take it now, without waiting for other sessions to answer.
+    # A lock that is held and not expired: wait for it to clear or expire, never remove it.
     [ -n "${PHONE_OWNER:-}" ] || die "set PHONE_OWNER to your session's name"
+    minutes="${2:-120}"
+    case "$minutes" in ''|*[!0-9]*) die "claim \"<purpose>\" [minutes]: minutes must be a whole number" ;; esac
     mkdir -p "$(dirname "$lock")"
-    mkdir "$lock" 2>/dev/null || die "already held by: $(holder | tr '\n' ' ')"
-    printf '%s\n%s\nsince %s\n' "$PHONE_OWNER" "${1:-unstated purpose}" "$(date -Is)" > "$lock/owner" ;;
+    if [ -d "$lock" ]; then
+      if [ "$(holder | head -n1)" = "$PHONE_OWNER" ]; then
+        : # yours already: this renews it
+      elif [ "$(date +%s)" -ge "$(lock_expires)" ]; then
+        echo "phone: taking over the expired lock of: $(holder | head -n1)" >&2
+        rm -rf "$lock"
+        mkdir "$lock" 2>/dev/null || die "someone took it first: $(holder | tr '\n' ' ')"
+      else
+        die "held by: $(holder | tr '\n' ' ')(expires $(date -Is -d "@$(lock_expires)")). Wait for it to clear or expire, or ask that session"
+      fi
+    else
+      mkdir "$lock" 2>/dev/null || die "someone took it first: $(holder | tr '\n' ' ')"
+    fi
+    printf '%s\n%s\nsince %s\nuntil %s\n' "$PHONE_OWNER" "${1:-unstated purpose}" "$(date -Is)" "$(date -Is -d "+$minutes minutes")" > "$lock/owner"
+    echo "phone: yours until $(date -Is -d "+$minutes minutes"). Tell the other sessions once; do not wait for replies." ;;
   release) mine; rm -rf "$lock" ;;
   connect)
     if [ -n "${1:-}" ]; then
