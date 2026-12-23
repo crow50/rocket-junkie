@@ -16,7 +16,6 @@ import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithContentDescription
-import app.rocketjunkie.theme.ThemeChoice
 import java.util.TimeZone
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithTag
@@ -239,7 +238,6 @@ class LaunchListScreenTest {
     private fun Instant.plusSeconds(n: Long): Instant = plus(Duration.ofSeconds(n))
 
     private val opened = mutableListOf<String>()
-    private var chosen: ThemeChoice? = null
 
     /** The list without the Launch in flight or the one 30 minutes out, so Launch 13 leads. */
     private fun showSpotlight(watchUrl: String? = null) {
@@ -311,19 +309,5 @@ class LaunchListScreenTest {
         } finally {
             TimeZone.setDefault(zone)
         }
-    }
-
-    @Test
-    fun theThemeCanBeChosenFromTheList() {
-        composeRule.setContent {
-            LaunchListScreen(loaded(), false, moment, LaunchListSettings(), {}, {}, theme = ThemeChoice.SYSTEM, onTheme = { chosen = it })
-        }
-
-        composeRule.onNodeWithContentDescription("Theme").performClick()
-        composeRule.onNodeWithText("Match system").assertIsDisplayed()
-        composeRule.onNodeWithText("Light").assertIsDisplayed()
-        composeRule.onNodeWithText("Dark").performClick()
-
-        assertEquals(ThemeChoice.DARK, chosen)
     }
 }

@@ -70,6 +70,7 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     ScreenLaunchPage("screen_launch_page", page = "/launch"),
     ScreenWatch("screen_watch", page = "/watch"),
     ScreenHomeSetup("screen_home_setup", page = "/home"),
+    ScreenSettings("screen_settings", page = "/settings"),
 
     /** A tap on an alert opened a Launch's page. */
     AlertOpened("alert_opened"),

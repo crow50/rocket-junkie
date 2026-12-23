@@ -78,13 +78,16 @@ open class RocketJunkieApp : Application() {
     /** What the stores below tell the reporting about, if the user opted in. Never which Launch or where. */
     private fun recordUsage(event: UsageEvent) = errorReporting.record(event)
 
-    /** Which build this is and which the server runs, for "About". The server is asked only when that is opened. */
+    /** Which build this is and which the server runs, for Settings. The server is asked only when that is opened. */
     open val about: AppAbout by lazy {
         val server = HttpServerVersion(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
         AppAbout(AppAbout.version(BuildConfig.BUILD_DATE, BuildConfig.BUILD_ID)) {
             withContext(Dispatchers.IO) { server.fetch() }
         }
     }
+
+    /** The published privacy policy, or null in a build that was given none (or not an https one). */
+    open val privacyPolicyUrl: String? by lazy { BuildConfig.PRIVACY_POLICY_URL.takeIf { it.startsWith("https://") } }
 
     private val settings by lazy { LaunchListSettingsStore(this) }
 

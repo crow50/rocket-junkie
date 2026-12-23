@@ -34,7 +34,7 @@ Events can arrive a few seconds late: wait about 4 seconds after an action befor
 
 | ID | Actions | Expect on screen | Expect events |
 |---|---|---|---|
-| A0 | After `begin`, open the app | A "Crash reports and usage" (info) button is at the top of the list | none |
+| A0 | After `begin`, open the app | A "Settings" (gear) button is at the top of the list; Settings has the "Send crash reports and usage" switch, off | none |
 | A1 | Use the app (scroll, open a Launch, go back) with the switch never touched | normal | **none at all**: nothing is sent or queued before opt-in |
 | A2 | Tap the info button | a sheet that says what a report holds and does not, then a switch that is **off** | none |
 | A3 | Flip the switch on | switch on; sheet stays | `reporting_turned_on` (once) |

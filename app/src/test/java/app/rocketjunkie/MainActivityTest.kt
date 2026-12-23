@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.rocketjunkie.launchlist.FakeSource
 import app.rocketjunkie.launchlist.LaunchListEnvironment
 import app.rocketjunkie.launchlist.LaunchListSettings
@@ -129,8 +130,8 @@ class MainActivityTest {
     @Test
     fun choosingDarkTurnsTheAppDarkAndIsRemembered() {
         waitFor("Hour precision, Go")
-        composeRule.onNodeWithContentDescription("Theme and about").performClick()
-        composeRule.onNodeWithText("Dark").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("Dark").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertFalse("light icons are needed on the dark background", statusBarHasDarkIcons())
@@ -167,7 +168,12 @@ class MainActivityTest {
         waitFor("Hour precision, Go")
         composeRule.onNodeWithText("Followed").performClick()
 
-        composeRule.onNodeWithContentDescription("Your location").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("Your location").performClick()
+        composeRule.onNodeWithText("Use this phone's location").assertIsDisplayed()
+        // Back from the location screen is Settings, and Back again is the list.
+        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithText("About and legal").assertExists()
         composeRule.onNodeWithText("Back").performClick()
 
         composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()

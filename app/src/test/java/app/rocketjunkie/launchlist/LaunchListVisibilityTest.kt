@@ -1,6 +1,7 @@
 package app.rocketjunkie.launchlist
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -111,11 +112,10 @@ class LaunchListVisibilityTest {
     }
 
     @Test
-    fun homeCanBeChangedFromTheTopOfTheList() {
+    fun theTopOfTheListHasSettingsAndNoLocationPinOfItsOwn() {
         show(nearThePad)
 
-        composeRule.onNodeWithContentDescription("Your location").performClick()
-
-        assertEquals(1, homeSettings)
+        composeRule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Your location").assertCountEquals(0)
     }
 }
