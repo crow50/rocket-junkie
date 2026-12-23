@@ -14,17 +14,30 @@ Those are checked on a dedicated Android test phone over wireless adb, with `scr
 
 ## Sharing the phone
 
-Several agent sessions, from different projects, use the one phone. Before anything that changes it,
-ask the others whether they are on it, then take the lock under your session's name:
+Several agent sessions, from different projects, use the one phone. **The lock is the authority.** Nobody has
+to answer you before you take it, and you do not have to wait for anyone who is not holding it.
 
-```bash
-export PHONE_OWNER=<session name>
-scripts/device/phone claim "what you are testing"
-scripts/device/phone release      # as soon as you are done
-```
+1. **Look.** `scripts/device/phone status` says whether the lock is held, by whom, and when it expires.
+2. **No lock: take it now.** Do not wait for other sessions to reply.
+   ```bash
+   export PHONE_OWNER=<session name>
+   scripts/device/phone claim "what you are testing" [minutes]    # minutes defaults to 120
+   ```
+   It writes who holds the phone, what for, and **until when**, in `~/claude-workspace/.phone-lock/owner`.
+3. **Tell the others once.** List the local sessions and send one message saying what you are testing and until
+   when. Do not wait for replies: a session that had the phone would already hold the lock.
+4. **A lock is held: wait.** Do not remove it. It clears when the holder runs `release`, or it **expires** at its
+   `until` time (a lock made without one expires two hours after it was made). `claim` takes over an expired lock
+   and says so. If you need the phone sooner, ask the holder.
+5. **Keep it only as long as you need it.** Running `claim` again as the holder extends the time. Run
+   `scripts/device/phone release` as soon as you are done, and tell anyone who is waiting.
 
-The lock is the directory `~/claude-workspace/.phone-lock` (holder in `owner`), taken with `mkdir`, so a
-project without this script can use it too. Never remove another session's lock: ask that session.
+The lock is the directory `~/claude-workspace/.phone-lock`, taken with `mkdir`, so a project without this script
+can use it too: after `mkdir`, write four lines into `owner`: the holder's name, what for, `since <time>` and
+`until <time>` (ISO 8601). Never remove another session's lock before it has expired.
+
+Why: on 2026-12-22 a session waited for every other session to answer before it took the phone, two never did,
+and it missed the launch it was there to test. A lock that is free is free.
 
 ## Rules
 
