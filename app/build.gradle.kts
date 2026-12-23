@@ -113,6 +113,18 @@ tasks.withType<Test>().configureEach {
         layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath,
     )
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+
+    // Review screenshots (docs/screenshots.md). Only with -Pscreenshots, and then only those tests: they need
+    // Robolectric's native graphics, which has no build for Linux arm64, so a plain test run leaves them out.
+    // Without Roborazzi's record switch the capture calls do nothing, so a run never writes pictures by accident.
+    if (providers.gradleProperty("screenshots").isPresent) {
+        include("app/rocketjunkie/screenshots/**")
+        systemProperty("roborazzi.test.record", "true")
+        val label = providers.gradleProperty("screenshots.label").getOrElse("latest")
+        systemProperty("screenshots.dir", rootProject.layout.projectDirectory.dir("screenshots/$label").asFile.absolutePath)
+    } else {
+        exclude("app/rocketjunkie/screenshots/**")
+    }
 }
 
 // Push (issue #17, docs/push.md): the Google services plugin turns app/google-services.json, the owner's
@@ -145,6 +157,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.compose.ui:ui-test-junit4") // version from the Compose BOM
+    // Review screenshots: renders the real screens to PNGs in the Robolectric tests (docs/screenshots.md).
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
