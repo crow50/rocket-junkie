@@ -20,23 +20,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,15 +60,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
-import app.rocketjunkie.about.AboutSheet
-import app.rocketjunkie.about.AppAbout
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.LocalUsage
@@ -84,9 +78,6 @@ import app.rocketjunkie.theme.SectionLabel
 import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
-import app.rocketjunkie.telemetry.ErrorReportsButton
-import app.rocketjunkie.telemetry.ErrorReportsOption
-import app.rocketjunkie.theme.ThemeChoice
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
 import app.rocketjunkie.visibility.VisibilityConfig
 import app.rocketjunkie.visibility.launchToAskAbout
@@ -129,10 +120,7 @@ fun LaunchListRoute(
     onOpen: (String) -> Unit,
     onWatch: (launchId: String, streamId: String) -> Unit,
     onSetHome: () -> Unit,
-    theme: ThemeChoice,
-    onTheme: (ThemeChoice) -> Unit,
-    errorReports: ErrorReportsOption? = null,
-    about: AppAbout? = null,
+    onSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
@@ -160,10 +148,7 @@ fun LaunchListRoute(
         onRefresh = viewModel::refresh,
         onOpen = onOpen,
         onWatch = onWatch,
-        theme = theme,
-        onTheme = onTheme,
-        errorReports = errorReports,
-        about = about,
+        onSettings = onSettings,
         followed = followed,
         onFollow = follows::set,
         home = home,
@@ -237,12 +222,8 @@ fun LaunchListScreen(
     settings: LaunchListSettings,
     onRefresh: () -> Unit,
     onOpen: (String) -> Unit,
-    theme: ThemeChoice = ThemeChoice.SYSTEM,
-    onTheme: (ThemeChoice) -> Unit = {},
-    /** The opt-in for crash reports; null in a build that cannot send them, which shows no control. */
-    errorReports: ErrorReportsOption? = null,
-    /** The build and server versions, behind "About" in the theme menu; null shows no such entry. */
-    about: AppAbout? = null,
+    /** Opens Settings, from the gear at the top. */
+    onSettings: () -> Unit = {},
     /** A live item of the strip: the Launch's page, with this Stream chosen to watch. */
     onWatch: (launchId: String, streamId: String) -> Unit = { launchId, _ -> onOpen(launchId) },
     /** The ids of the followed Launches. */
@@ -276,9 +257,7 @@ fun LaunchListScreen(
                     modifier = Modifier.weight(1f),
                 )
                 onAllowExactReminders?.let { ExactRemindersButton(it) }
-                HomeButton(onSetHome)
-                errorReports?.let { ErrorReportsButton(it) }
-                ThemeButton(theme, onTheme, about)
+                SettingsButton(onSettings)
             }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 when (state) {
@@ -320,51 +299,11 @@ private fun ExactRemindersButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeButton(onSetHome: () -> Unit) {
-    val description = stringResource(R.string.home_button)
-    IconButton(onClick = onSetHome) {
-        Icon(Icons.Outlined.LocationOn, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
+private fun SettingsButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.settings)
+    IconButton(onClick = onClick) {
+        Icon(Icons.Outlined.Settings, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
     }
-}
-
-@Composable
-private fun ThemeButton(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit, about: AppAbout?) {
-    var open by remember { mutableStateOf(false) }
-    var aboutOpen by rememberSaveable { mutableStateOf(false) }
-    val description = stringResource(if (about == null) R.string.theme else R.string.theme_and_about)
-    Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
-            Text("◐", style = MaterialTheme.typography.headlineSmall)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            ThemeChoice.entries.forEach { choice ->
-                val name = when (choice) {
-                    ThemeChoice.SYSTEM -> R.string.theme_system
-                    ThemeChoice.LIGHT -> R.string.theme_light
-                    ThemeChoice.DARK -> R.string.theme_dark
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(name)) },
-                    trailingIcon = if (choice == theme) ({ Text("✓") }) else null,
-                    onClick = {
-                        open = false
-                        onTheme(choice)
-                    },
-                )
-            }
-            if (about != null) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.about)) },
-                    onClick = {
-                        open = false
-                        aboutOpen = true
-                    },
-                )
-            }
-        }
-    }
-    if (about != null && aboutOpen) AboutSheet(about, onDismiss = { aboutOpen = false })
 }
 
 @Composable

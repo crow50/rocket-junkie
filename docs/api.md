@@ -8,7 +8,7 @@ Launch Library 2 (LL2), with each item's Provenance and how fresh the data is. T
 | --- | --- |
 | `GET /launches` | The upcoming Launches, in Target time order, with `dataAsOf` |
 | `GET /launches/:id` | One Launch by its id, with `dataAsOf` |
-| `GET /health` | `{"version": "<commit>"}`, or `dev`. Not part of this contract; the app shows it under About, and copes without it |
+| `GET /health` | `{"version": "<commit>"}`, or `dev`. Not part of this contract; the app shows it in Settings, and copes without it |
 
 Each route answers only `GET` and takes no query parameters. The [security baseline](security.md)
 applies to every route: HTTPS only, at most 60 requests per client per minute, no CORS, and these

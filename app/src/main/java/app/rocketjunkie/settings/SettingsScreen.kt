@@ -1,0 +1,192 @@
+package app.rocketjunkie.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.rocketjunkie.R
+import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.launchpage.openWebPage
+import app.rocketjunkie.telemetry.ErrorReportsOption
+import app.rocketjunkie.theme.ThemeChoice
+
+/** Where the launch data comes from. */
+private const val SPACE_DEVS_URL = "https://thespacedevs.com"
+
+private class ServerAnswer(val commit: String?)
+
+/**
+ * The one place for what the user can change and what they can look up: location, theme, what the app
+ * sends, the legal and info links, and which build this is.
+ */
+@Composable
+fun SettingsScreen(
+    locationSaved: Boolean,
+    onLocation: () -> Unit,
+    theme: ThemeChoice,
+    onTheme: (ThemeChoice) -> Unit,
+    /** The opt-in for crash reports; null in a build that cannot send them, which shows no control. */
+    errorReports: ErrorReportsOption?,
+    about: AppAbout,
+    /** Null until the owner has published a policy; the row then says so and leads nowhere. */
+    privacyPolicyUrl: String?,
+    onBack: () -> Unit,
+) {
+    val uris = LocalUriHandler.current
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.back)) }
+            Text(
+                stringResource(R.string.settings),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
+            )
+
+            Section(R.string.settings_location)
+            Entry(
+                title = stringResource(R.string.home_title),
+                detail = stringResource(if (locationSaved) R.string.home_saved else R.string.settings_location_not_set),
+                onClick = onLocation,
+            )
+
+            Section(R.string.theme)
+            ThemeChoice.entries.forEach { choice ->
+                val name = when (choice) {
+                    ThemeChoice.SYSTEM -> R.string.theme_system
+                    ThemeChoice.LIGHT -> R.string.theme_light
+                    ThemeChoice.DARK -> R.string.theme_dark
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .selectable(selected = choice == theme, role = Role.RadioButton, onClick = { onTheme(choice) })
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 20.dp),
+                ) {
+                    RadioButton(selected = choice == theme, onClick = null)
+                    Text(stringResource(name))
+                }
+            }
+
+            errorReports?.let { ErrorReportsSection(it) }
+
+            Section(R.string.settings_about)
+            Entry(
+                title = stringResource(R.string.privacy_policy),
+                detail = if (privacyPolicyUrl == null) stringResource(R.string.privacy_policy_unpublished) else null,
+                onClick = privacyPolicyUrl?.let { url -> { uris.openWebPage(url) } },
+            )
+            Entry(title = stringResource(R.string.launch_data_source), detail = null, onClick = { uris.openWebPage(SPACE_DEVS_URL) })
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Versions(about)
+        }
+    }
+}
+
+/** The switch first, so it is never below the fold, and the detail folded away under it (#93). */
+@Composable
+private fun ErrorReportsSection(option: ErrorReportsOption) {
+    var detail by rememberSaveable { mutableStateOf(false) }
+    Section(R.string.error_reports_title)
+    // One control for the whole row, so TalkBack reads the label with the switch.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(value = option.enabled, role = Role.Switch, onValueChange = option.onChange)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.error_reports_switch), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.error_reports_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = option.enabled, onCheckedChange = null)
+    }
+    TextButton(onClick = { detail = !detail }, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text(stringResource(if (detail) R.string.error_reports_detail_hide else R.string.error_reports_detail_show))
+    }
+    if (detail) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.error_reports_includes))
+            Text(stringResource(R.string.error_reports_usage))
+            Text(stringResource(R.string.error_reports_excludes))
+        }
+    }
+}
+
+@Composable
+private fun Versions(about: AppAbout) {
+    // Null while asking.
+    val server by produceState<ServerAnswer?>(null, about) { value = ServerAnswer(about.serverVersion()) }
+    val answer = server
+    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.about_version, about.version), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            when {
+                answer == null -> stringResource(R.string.about_server_checking)
+                answer.commit == null -> stringResource(R.string.about_server_unknown)
+                else -> stringResource(R.string.about_server, answer.commit)
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Section(title: Int) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
+/** A row that leads somewhere, or only states something while [onClick] is null. */
+@Composable
+private fun Entry(title: String, detail: String?, onClick: (() -> Unit)?) {
+    val press = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {}
+    Column(
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().then(press).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}

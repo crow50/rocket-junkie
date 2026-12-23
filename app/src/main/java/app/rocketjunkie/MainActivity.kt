@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
+import app.rocketjunkie.settings.SettingsScreen
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
@@ -54,6 +56,9 @@ class MainActivity : ComponentActivity() {
 
         /** The list's key among the screens whose state is held; no Launch id is empty. */
         private const val LIST = ""
+
+        /** The same for Settings; no Launch id is a word. */
+        private const val SETTINGS = "settings"
     }
 
     private val viewModel: LaunchListViewModel by viewModels {
@@ -174,9 +179,15 @@ class MainActivity : ComponentActivity() {
                             fun setHome() {
                                 settingHome = true
                             }
+                            var inSettings by rememberSaveable { mutableStateOf(false) }
+                            fun leaveSettings() {
+                                inSettings = false
+                                beneathHome.removeState(SETTINGS)
+                            }
                             LaunchedEffect(alertedId) {
                                 val alerted = alertedId ?: return@LaunchedEffect
                                 settingHome = false
+                                leaveSettings()
                                 alertedStreamId?.let { watch(alerted, it) } ?: open(alerted)
                                 alertedId = null
                                 alertedStreamId = null
@@ -185,6 +196,7 @@ class MainActivity : ComponentActivity() {
                             // Which kind of screen is showing, for the usage events: never which Launch.
                             val screen = when {
                                 settingHome -> UsageEvent.ScreenHomeSetup
+                                inSettings -> UsageEvent.ScreenSettings
                                 id == null -> UsageEvent.ScreenList
                                 watchStream?.first == id -> UsageEvent.ScreenWatch
                                 else -> UsageEvent.ScreenLaunchPage
@@ -193,10 +205,15 @@ class MainActivity : ComponentActivity() {
                             if (settingHome) {
                                 BackHandler { settingHome = false }
                                 HomeRoute((application as RocketJunkieApp).homeStore, onDone = { settingHome = false })
-                            } else if (id == null) {
-                                beneathHome.SaveableStateProvider(LIST) {
-                                    LaunchListRoute(
-                                        viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome, theme = theme,
+                            } else if (inSettings) {
+                                BackHandler(onBack = ::leaveSettings)
+                                beneathHome.SaveableStateProvider(SETTINGS) {
+                                    val app = application as RocketJunkieApp
+                                    val home by app.homeStore.updates.collectAsState()
+                                    SettingsScreen(
+                                        locationSaved = home != null,
+                                        onLocation = ::setHome,
+                                        theme = theme,
                                         onTheme = {
                                             theme = it
                                             themes.save(it)
@@ -212,7 +229,16 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             null
                                         },
-                                        about = (application as RocketJunkieApp).about,
+                                        about = app.about,
+                                        privacyPolicyUrl = app.privacyPolicyUrl,
+                                        onBack = ::leaveSettings,
+                                    )
+                                }
+                            } else if (id == null) {
+                                beneathHome.SaveableStateProvider(LIST) {
+                                    LaunchListRoute(
+                                        viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome,
+                                        onSettings = { inSettings = true },
                                     )
                                 }
                             } else {

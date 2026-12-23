@@ -38,6 +38,10 @@ android {
         val apiBaseUrl = providers.gradleProperty("rocketjunkie.apiBaseUrl").getOrElse("https://api.rocketjunkie.invalid")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
 
+        // The published privacy policy that Settings links to. Empty until there is one (#26): the row then says so.
+        val privacyPolicyUrl = providers.gradleProperty("rocketjunkie.privacyPolicyUrl").getOrElse("")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
+
         // Put on every push topic, like the backend's PUSH_TOPIC_PREFIX, so a test build only hears a test deploy.
         val pushTopicPrefix = providers.gradleProperty("rocketjunkie.pushTopicPrefix").getOrElse("")
         buildConfigField("String", "PUSH_TOPIC_PREFIX", "\"$pushTopicPrefix\"")

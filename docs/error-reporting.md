@@ -9,7 +9,7 @@ GlitchTip (a Sentry-compatible receiver), never to a third party. The app also s
 |---|---|---|
 | SDK | `io.sentry:sentry-android-core` | `@sentry/cloudflare` |
 | GlitchTip project | `rocket-junkie-android` | `rocket-junkie-worker` |
-| Who turns it on | the user, with the switch under the **Crash reports and usage** button at the top of the list. Off by default. | the owner, by setting the `SENTRY_DSN` Worker secret |
+| Who turns it on | the user, with the switch in **Settings**, under **Crash reports and usage**. Off by default. | the owner, by setting the `SENTRY_DSN` Worker secret |
 | Where the DSN is kept | a Gradle property, `rocketjunkie.sentryDsn`, outside the repository | a Worker secret |
 | Without a DSN | no crash reports (the app still has a switch if it has an Umami address, below) | nothing is sent |
 
@@ -40,7 +40,7 @@ Where each goes:
 | `reminder_on_time`, `reminder_late_1_to_5_min`, `reminder_late_5_to_30_min`, `reminder_late_over_30_min` | A reminder went off, and how late. Without the exact-alarm permission Android may hold one back by up to an hour ([alerts.md](alerts.md)); this is how the owner learns how often that happens on real phones. |
 | `app_opened` | A session began: the screen started in a process that had not shown one (a cold start, including one Android restored from saved state), or the app had been out of sight for more than 5 minutes. A rotation, a quick return from another app (the YouTube app and back) or a push that starts the process without a screen is not one. It counts sessions, so it is not the number of times the screen was created. |
 | `reporting_turned_on` | The user has just turned the switch on. |
-| `screen_list`, `screen_launch_page`, `screen_watch`, `screen_home_setup` | Which kind of screen shows. Page views in Umami (`/list`, `/launch`, `/watch`, `/home`). Never which Launch. |
+| `screen_list`, `screen_launch_page`, `screen_watch`, `screen_home_setup`, `screen_settings` | Which kind of screen shows. Page views in Umami (`/list`, `/launch`, `/watch`, `/home`, `/settings`). Never which Launch. |
 | `alert_opened`, `stream_alert_opened` | A tap on an alert, or on a "Stream is live" alert, opened the app. |
 | `stream_started_in_app` | The in-app player was asked to play a Stream: a tap on the Watch panel or on another Stream, or a page that opened already playing one (a live item of the strip, a "Stream is live" alert; counted once). |
 | `stream_started_external` | A Stream was opened outside the app (the YouTube app or a browser): the Watch button on the Next up card, or a Stream the app cannot play itself. |
