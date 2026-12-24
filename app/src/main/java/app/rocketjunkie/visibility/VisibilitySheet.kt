@@ -27,7 +27,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.launchlist.PadWeather
 import app.rocketjunkie.launchlist.currentLocale
+import androidx.compose.runtime.remember
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import app.rocketjunkie.launchpage.RocketFormat
 
 /** What went into an estimate: the distance, the sun, the sky and the rule that settled it. */
@@ -38,6 +43,7 @@ internal fun VisibilitySheet(
     onChangeHome: () -> Unit,
     onResetTuning: () -> Unit,
     onDismiss: () -> Unit,
+    padWeather: PadWeather? = null,
 ) {
     // The same units as the rest of the app.
     val format = RocketFormat(currentLocale())
@@ -74,6 +80,7 @@ internal fun VisibilitySheet(
                     )
                 }
             }
+            padWeather?.let { PadWeatherNote(it) }
             val tuned = estimate.config.tunedPercent
             if (tuned != 0) {
                 Text(
@@ -97,6 +104,32 @@ internal fun VisibilitySheet(
             TextButton(onClick = onChangeHome, contentPadding = PaddingValues(vertical = 8.dp)) {
                 Text(stringResource(R.string.visibility_change_home))
             }
+        }
+    }
+}
+
+/**
+ * The forecast cloud over the Pad (#16), with where it came from. It is not an input to the estimate:
+ * it is the weather at the launch site, and a viewer far away has their own sky.
+ */
+@Composable
+private fun PadWeatherNote(weather: PadWeather) {
+    val zone = ZoneId.systemDefault()
+    val time = remember(weather, zone) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(weather.forecastFor.atZone(zone))
+    }
+    Column(modifier = Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) {}) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.visibility_pad_sky), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.visibility_sky_percent, weather.skyCoverPercent), fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            stringResource(R.string.visibility_pad_sky_detail, weather.source, time),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        weather.credit?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

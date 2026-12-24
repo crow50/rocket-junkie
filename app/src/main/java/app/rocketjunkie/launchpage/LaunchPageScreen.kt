@@ -243,7 +243,7 @@ private fun LoadedPage(
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
             sightingQuestion?.let { SightingQuestionCard(it) }
-            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning) }
+            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning, padWeather = launch.padWeather) }
             ScrubBanners(
                 state = state,
                 display = display,

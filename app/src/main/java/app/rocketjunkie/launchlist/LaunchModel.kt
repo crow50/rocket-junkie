@@ -57,6 +57,20 @@ enum class LaunchState {
     }
 }
 
+/**
+ * The forecast sky cover over the Pad at the Launch's Target time (#16), fetched by our Worker from a
+ * weather service. It is the weather at the Pad, not over the viewer.
+ */
+data class PadWeather(
+    val skyCoverPercent: Int,
+    /** The forecast hour it is for. */
+    val forecastFor: Instant,
+    /** The service it came from, for example "National Weather Service". */
+    val source: String,
+    /** Text the service asks to be shown with it (MET Norway's CC BY 4.0), or null. */
+    val credit: String?,
+)
+
 /** One Launch as the read API returns it, with only what the list screen uses. */
 data class ApiLaunch(
     val id: String,
@@ -86,6 +100,8 @@ data class ApiLaunch(
     val liveStreamId: String? = null,
     /** The id of the scrubbed try this one follows, if any. */
     val previousLaunchId: String? = null,
+    /** The forecast cloud over the Pad at the Target time, when the Worker has one. */
+    val padWeather: PadWeather? = null,
 )
 
 /** `GET /launches`: the Launches plus how fresh they are. */
