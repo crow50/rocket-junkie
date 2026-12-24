@@ -25,6 +25,8 @@
     <string name="visibility_sky">Cloud cover</string>
     <string name="visibility_sky_percent">%1$d%%</string>
     <string name="visibility_sky_unknown">Not known yet</string>
+    <string name="visibility_pad_sky">Cloud over the pad</string>
+    <string name="visibility_pad_sky_detail">Forecast by %1$s for %2$s. This is the weather at the launch site, not over you, and it does not change the estimate above.</string>
     <string name="visibility_rule_overcast">Too cloudy: more than %1$d%% of the sky is expected to be covered.</string>
     <string name="visibility_rule_near_dark_clear">Within %1$s, after dark, under a mostly clear sky.</string>
     <string name="visibility_rule_near_dark_sky_unknown">Within %1$s and after dark. Cloud cover could raise or lower this.</string>

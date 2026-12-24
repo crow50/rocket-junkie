@@ -45,6 +45,23 @@ class LaunchListJsonTest {
     }
 
     @Test
+    fun readsThePadsForecastCloudWhenTheApiGivesOneAndIgnoresOneItCannotRead() {
+        fun weather(json: String) = LaunchListJson.parse(
+            """{"dataAsOf":null,"launches":[{"id":"x","name":"X","weather":$json}]}""",
+            NOW,
+        ).launches.single().padWeather
+
+        assertEquals(
+            PadWeather(56, Instant.parse("2026-12-14T06:00:00Z"), "MET Norway", "Weather data from MET Norway, CC BY 4.0"),
+            weather("""{"skyCoverPercent":55.6,"forecastFor":"2026-12-14T06:00:00.000Z","source":"MET Norway","credit":"Weather data from MET Norway, CC BY 4.0"}"""),
+        )
+        assertNull(weather("null"))
+        assertNull(weather("""{"skyCoverPercent":120,"forecastFor":"2026-12-14T06:00:00Z","source":"X"}"""))
+        assertNull(weather("""{"skyCoverPercent":10,"forecastFor":"soon","source":"X"}"""))
+        assertNull(weather("""{"skyCoverPercent":10,"forecastFor":"2026-12-14T06:00:00Z"}"""))
+    }
+
+    @Test
     fun readsThePadsPositionWhenBothCoordinatesAreGiven() {
         assertEquals(GeoPoint(28.56194122, -80.57735736), launch("1").padPosition)
     }

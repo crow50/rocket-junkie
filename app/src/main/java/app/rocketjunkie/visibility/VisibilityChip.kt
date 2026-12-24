@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.launchlist.PadWeather
 
 /** Test tags for the parts of Visibility a test needs to find. */
 object VisibilityTags {
@@ -102,6 +103,8 @@ fun ExplainedVisibilityChip(
     modifier: Modifier = Modifier,
     /** Puts the distances back to their starting values; offered while they are tuned. */
     onResetTuning: () -> Unit = {},
+    /** The forecast cloud over the Pad, shown in the sheet apart from the estimate; null when there is none. */
+    padWeather: PadWeather? = null,
 ) {
     var explaining by rememberSaveable { mutableStateOf(false) }
     Box(
@@ -126,6 +129,7 @@ fun ExplainedVisibilityChip(
                 onResetTuning()
             },
             onDismiss = { explaining = false },
+            padWeather = padWeather,
         )
     }
 }

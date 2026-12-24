@@ -71,6 +71,20 @@ object LaunchListJson {
             watchUrl = watchUrl(o, phone),
             liveStreamId = liveStreamId(o, phone),
             previousLaunchId = text(o, "previousLaunchId"),
+            padWeather = padWeather(o),
+        )
+    }
+
+    /** The API's `weather`, or null when there is none or it is not readable. */
+    private fun padWeather(o: JSONObject): PadWeather? {
+        val w = o.optJSONObject("weather") ?: return null
+        val sky = w.optDouble("skyCoverPercent", Double.NaN)
+        if (sky.isNaN() || sky < 0 || sky > 100) return null
+        return PadWeather(
+            skyCoverPercent = Math.round(sky).toInt(),
+            forecastFor = instant(w, "forecastFor") ?: return null,
+            source = text(w, "source") ?: return null,
+            credit = text(w, "credit"),
         )
     }
 

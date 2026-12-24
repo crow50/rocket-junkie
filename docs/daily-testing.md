@@ -14,7 +14,8 @@ with "Run workflow". Updating over the installed one keeps your data.
 - **Location (#95):** Settings > Location > Enter coordinates. Latitude, Longitude and Save all stay on screen
   with the keyboard up; typing the second number and pressing its action key saves and goes back. (Samsung's keyboard
   calls that key "Next"; it saves.)
-- **Visibility chip:** set Home; the chip on a Launch says Likely, Possible or Unlikely; tap it for the numbers.
+- **Visibility chip:** set Home; the chip on a Launch says Likely, Possible or Unlikely; tap it for the numbers. Once the Worker has a
+  forecast it also shows "Cloud over the pad" with its source (and MET Norway's credit outside the US).
 - **Follow:** star a Launch; the reminders come at 24 h, 1 h and 10 min before.
 - **Did you see it? (#20):** about five minutes after a followed, Likely or Possible Launch lifts off, a card asks. It is
   on the list and on the Launch page, and one answer clears both. Didn't asks why; only "Too far or too low" tunes the
@@ -26,7 +27,9 @@ with "Run workflow". Updating over the installed one keeps your data.
 
 ## Not built yet
 
-- Cloud cover for Home (#16): the Visibility sheet says "Not known yet", so Likely is capped at Possible.
+- Cloud cover over you (#16): the Visibility sheet still says "Not known yet" for your own sky, so Likely is capped at Possible.
+  The forecast cloud over the launch pad is shown beside it (from the Worker, once it has fetched one); it does not change the
+  estimate. Landing sites, and the opt-in for weather at your own location, are not built.
 - Quiet hours and battery-saver measurements for alerts (#39); alerts for events, date changes and stream-live
   reminders as follows (#116); alerts only when the app is in the background (#106).
 - "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
