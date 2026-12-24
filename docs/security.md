@@ -84,6 +84,10 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   GlitchTip by class and stack only: no message, request, URL, header, IP, user agent, location or `cf` data,
   with every `dataCollection` category off. Enforced by test (`test/telemetry.test.ts`); see
   [error-reporting.md](error-reporting.md).
+- [x] **Weather services see the Worker, not a phone.** The Worker calls the National Weather Service and MET Norway with
+  the public coordinates of a Pad and a User-Agent that names the app and the owner's contact URL (both services ask for
+  it). Nothing about a user or a phone goes with it (#16; the opt-in weather at the user's own location is a later,
+  separate switch). The privacy policy names both services ([#26](https://github.com/crow50/rocket-junkie/issues/26)).
 - [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
   the anonymous usage events ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
   reports and usage" button is the privacy notice until then. Ticketed in

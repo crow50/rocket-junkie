@@ -28,6 +28,10 @@
     "LL2_BASE_URL": "https://ll.thespacedevs.com",
     "LL2_API_VERSION": "2.3.0",
     "LL2_DETAIL_LEVEL": "normal",
+    // Forecast sky cover at the pads of upcoming Launches (issue #16). "off" stops the fetches; the rest are the defaults.
+    "WEATHER_FORECASTS": "on",
+    "WEATHER_DAYS": "7",
+    "WEATHER_PADS_PER_TICK": "3",
     "LL2_WINDOW_DAYS": "90",
     "LL2_CALLS_PER_HOUR": "15",
     "LL2_HOT_INTERVAL_MINUTES": "5",

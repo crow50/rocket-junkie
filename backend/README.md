@@ -224,6 +224,17 @@ When the new target is not one we keep (coarser than Month, or beyond the window
 created when LL2 next offers one. Nothing is inferred from silence, from LL2's free-text update notes,
 or reversed later. L and M are starting guesses; the owner tunes them after watching real scrubs.
 
+### Pad weather
+
+Each tick first reads one row (`poll_state.weather_next_due`); only when it is due does the Worker look for pads of upcoming
+Launches (live tries, within `WEATHER_DAYS`) whose forecast is missing or expired, at most `WEATHER_PADS_PER_TICK` of them.
+`src/weather/` holds the two clients: the National Weather Service (the point, then its forecast grid's `skyCover`) for a pad in
+the US, MET Norway's Locationforecast (`cloud_area_fraction`) otherwise or when the Service does not cover the place. Both
+are called with the pad's public coordinates (cut to four decimals) and a `User-Agent` of `APP_NAME/VERSION (CONTACT_URL)`, retry
+once on a 5xx, and have their `Expires` honoured (kept between 15 minutes and 6 hours). A forecast is stored in `pad_weather`
+as hourly points; a failed fetch keeps the old one and tries again in 15 minutes. The read API's `weather` is the point nearest the
+Target time (docs/api.md). No phone, and nothing about a user, is involved.
+
 ### Settings
 
 All settings are vars in `wrangler.jsonc`, except the API key (`LL2_API_KEY`) and the FCM service account
@@ -254,6 +265,9 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `LL2_STREAM_LAST_TYPES` | `Recap` | Types ranked last |
 | `LL2_STREAM_LAST_PUBLISHERS` | `The Space Devs` | Publishers ranked last, matched exactly |
 | `LL2_STREAM_PRIORITY` | `higher-first` | Which way LL2's priority runs: `higher-first` or `lower-first`. Unconfirmed until real captures. |
+| `WEATHER_FORECASTS` | `on` | `off` stops the forecast fetches (issue #16). They also stop while `CONTACT_URL` is empty. |
+| `WEATHER_DAYS` | `7` | Pads of Launches within this many days get a forecast |
+| `WEATHER_PADS_PER_TICK` | `3` | Forecasts fetched in one tick, so a tick stays within the Worker's subrequest limit |
 | `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
 
 When the budget runs short, Stream lookups that can wait give way first, then sweeps, then the other
