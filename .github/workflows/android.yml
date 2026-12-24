@@ -3,6 +3,7 @@ name: Android
 # Pull requests that touch the app or its build, and by hand ("Run workflow", any branch). Not on a push: a branch with
 # an open pull request would build twice, and nothing here deploys. A change to the backend or to documentation alone
 # skips it. The APK to install is the artifact of the newest green run on a pull request (README.md).
+# Starting it by hand with the API needs a token with the `workflow` scope; a pull request that touches this file also builds.
 on:
   pull_request:
     paths:

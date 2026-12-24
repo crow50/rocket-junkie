@@ -1,0 +1,39 @@
+# Daily use: what to try, and what is not built yet
+
+For the owner's own phone. File what you find as a GitHub issue (what you did, what you expected, what happened,
+and the build shown under Settings > About). The scripted device runs are in [device-testing.md](device-testing.md).
+
+## Install
+
+Install the debug APK from the newest green Android run on a pull request (README.md), or from a run started by hand
+with "Run workflow". Updating over the installed one keeps your data.
+
+## Try each day
+
+- **List:** pull to refresh; the "Updated" line is recent. Followed, Next up and Recent make sense for today.
+- **Location (#95):** Settings > Location > Enter coordinates. Latitude, Longitude and Save all stay on screen
+  with the keyboard up; typing the second number and pressing its action key saves and goes back. (Samsung's keyboard
+  calls that key "Next"; it saves.)
+- **Visibility chip:** set Home; the chip on a Launch says Likely, Possible or Unlikely; tap it for the numbers.
+- **Follow:** star a Launch; the reminders come at 24 h, 1 h and 10 min before.
+- **Did you see it? (#20):** about five minutes after a followed, Likely or Possible Launch lifts off, a card asks. It is
+  on the list and on the Launch page, and one answer clears both. Didn't asks why; only "Too far or too low" tunes the
+  distances. Note how long after liftoff it actually appears.
+- **Watch (#7):** the Stream picker lists your phone's language first; the Next up and Live now Watch buttons open the
+  same Stream as the picker's first.
+- **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
+- **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
+
+## Not built yet
+
+- Cloud cover for Home (#16): the Visibility sheet says "Not known yet", so Likely is capped at Possible.
+- Quiet hours and battery-saver measurements for alerts (#39); alerts for events, date changes and stream-live
+  reminders as follows (#116); alerts only when the app is in the background (#106).
+- "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
+- Events such as spacewalks and dockings (#28, #29), pictures (#30, #31), and the Launch page's planned timeline (#107)
+  and reworked Landing card and Read up (#98, waiting on your answers there).
+- A flight tracker (#55), a start-to-finish stage tracking (#117), and Launches matched to third-party streams (#9).
+- Ads and the Supporter pack (#21, #22), the privacy policy and store listing (#26), the Play release (#27).
+- More usage counts (#87, waiting on your decision) and a separate Umami site for debug builds (#88).
+- Not fixed: the `phone tap` near the bottom edge (second half of #86), Remove Home having no confirm (#89), the wait
+  for the phone's location (#92), and the notification-permission explanation (#91).
