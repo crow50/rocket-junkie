@@ -8,13 +8,23 @@ import java.time.Instant
 /** The user's answer to "Did you see it?" for a Launch they followed. */
 enum class SightingAnswer { Saw, DidNot, Skipped }
 
-/** One answer, for one Launch. Kept only on this phone and never sent to our server. */
-data class Sighting(val launchId: String, val answer: SightingAnswer)
+/**
+ * Why a Launch was not seen, asked after "Didn't" (#20). Only [TooFar] says the distance estimate was
+ * wrong; with no sky cover data, clouds and not looking say nothing about distance.
+ */
+enum class SightingReason { TooFar, Clouds, NotLooking }
+
+/**
+ * One answer, for one Launch. Kept only on this phone and never sent to our server. A [reason] is
+ * only given with [SightingAnswer.DidNot]; answers saved before the reason was asked have none.
+ */
+data class Sighting(val launchId: String, val answer: SightingAnswer, val reason: SightingReason? = null)
 
 /**
  * How answers move the Visibility distances (issue #20). Each "Saw it" widens both distances, each
- * "Didn't" narrows them, by [STEP_PERCENT] of their starting values, and they never go further than
- * [LIMIT_PERCENT] from it either way. Skipping changes nothing. Sky cover and the sun's thresholds
+ * "Didn't, too far or too low" narrows them, by [STEP_PERCENT] of their starting values, and they never
+ * go further than [LIMIT_PERCENT] from it either way. Skipping changes nothing, and neither does "Didn't"
+ * because of clouds or because nobody was looking. An older "Didn't" with no reason still narrows. Sky cover and the sun's thresholds
  * stay as they started.
  */
 object VisibilityTuning {
@@ -28,7 +38,10 @@ object VisibilityTuning {
         for (sighting in sightings) {
             val step = when (sighting.answer) {
                 SightingAnswer.Saw -> STEP_PERCENT
-                SightingAnswer.DidNot -> -STEP_PERCENT
+                SightingAnswer.DidNot -> when (sighting.reason) {
+                    null, SightingReason.TooFar -> -STEP_PERCENT
+                    SightingReason.Clouds, SightingReason.NotLooking -> 0
+                }
                 SightingAnswer.Skipped -> 0
             }
             percent = (percent + step).coerceIn(-LIMIT_PERCENT, LIMIT_PERCENT)
@@ -44,8 +57,8 @@ object VisibilityTuning {
 }
 
 /**
- * The Launch to ask "Did you see it?" about, or null. Only a Launch the user follows that has flown
- * (not a scrub, not Date TBD or Time TBD), once its Target time plus [askAfter] has passed and until
+ * The Launch to ask "Did you see it?" about, or null. Only a Launch the user follows that has lifted off
+ * (In flight, or flown with an outcome; not a scrub, not Date TBD or Time TBD), once its Target time plus [askAfter] has passed and until
  * it is no longer recent ([recentFor], when the list drops it), that was Likely or Possible to be seen
  * from Home by the thresholds in [config], and that has not been answered before. When there are
  * several, the most recent.
@@ -63,7 +76,7 @@ fun launchToAskAbout(
     if (home == null) return null
     val answered = sightings.mapTo(HashSet()) { it.launchId }
     return launches
-        .filter { it.id in followed && it.id !in answered && it.state.hasFlown() && !it.dateTbd && !it.timeTbd }
+        .filter { it.id in followed && it.id !in answered && it.state.hasLiftedOff() && !it.dateTbd && !it.timeTbd }
         .filter { launch ->
             val target = launch.targetTime ?: return@filter false
             val pad = launch.padPosition ?: return@filter false
@@ -75,4 +88,4 @@ fun launchToAskAbout(
         .maxByOrNull { it.targetTime!! }
 }
 
-private fun LaunchState.hasFlown() = this == LaunchState.SUCCESS || this == LaunchState.FAILURE
+private fun LaunchState.hasLiftedOff() = this == LaunchState.IN_FLIGHT || this == LaunchState.SUCCESS || this == LaunchState.FAILURE

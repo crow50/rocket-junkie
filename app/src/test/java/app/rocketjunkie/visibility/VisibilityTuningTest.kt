@@ -40,6 +40,17 @@ class VisibilityTuningTest {
         assertEquals(-5, config.tunedPercent)
     }
 
+    private fun tunedWithReasons(vararg reason: SightingReason?) =
+        VisibilityTuning.config(reason.mapIndexed { i, r -> Sighting("launch-$i", DidNot, r) })
+
+    @Test
+    fun didNotBecauseItWasTooFarNarrowsButCloudsAndNotLookingChangeNothing() {
+        assertEquals(-5, tunedWithReasons(SightingReason.TooFar).tunedPercent)
+        assertEquals(VisibilityConfig.Default, tunedWithReasons(SightingReason.Clouds, SightingReason.NotLooking))
+        // An answer saved before the reason was asked still narrows.
+        assertEquals(-5, tunedWithReasons(null).tunedPercent)
+    }
+
     @Test
     fun skippingChangesNothing() {
         assertEquals(VisibilityConfig.Default, tuned(Skipped, Skipped))
