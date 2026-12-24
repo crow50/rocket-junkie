@@ -8,9 +8,16 @@ import android.os.CancellationSignal
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +49,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -62,6 +72,7 @@ private enum class LocationProblem { NoPermission, SwitchedOff, NoLocation }
  * Where the user sets Home: from the phone's approximate location, or by typing it. Home is written
  * to [store] and nowhere else. [onDone] is called once Home is set, or on Back.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -90,6 +101,21 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
         stopSearching()
         store.setHome(point)
         onDone()
+    }
+
+    /** Saves what was typed, or says it is not a place. Used by Save and by the keyboard's Done key. */
+    fun saveTyped() {
+        val point = parsePoint(latitude, longitude)
+        if (point == null) invalid = true else set(point)
+    }
+
+    // While a coordinate field has focus, keep Save in view above the keyboard (#95). The scroll
+    // area only knows the keyboard's height through imePadding, so this waits for it to settle.
+    var fieldFocused by remember { mutableStateOf(false) }
+    val saveInView = remember { BringIntoViewRequester() }
+    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(fieldFocused, keyboardHeight, invalid) {
+        if (fieldFocused && keyboardHeight > 0) saveInView.bringIntoView()
     }
 
     fun fail(why: LocationProblem) {
@@ -124,7 +150,7 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
             TextButton(onClick = onDone, modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(stringResource(R.string.back))
             }
@@ -193,21 +219,25 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                     }
                 } else {
                     Text(stringResource(R.string.home_coordinates_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CoordinateField(stringResource(R.string.home_latitude), latitude, ImeAction.Next) {
+                    CoordinateField(
+                        stringResource(R.string.home_latitude), latitude, ImeAction.Next,
+                        onFocus = { fieldFocused = it },
+                    ) {
                         latitude = it
                         invalid = false
                     }
-                    CoordinateField(stringResource(R.string.home_longitude), longitude, ImeAction.Done) {
+                    CoordinateField(
+                        stringResource(R.string.home_longitude), longitude, ImeAction.Done,
+                        onFocus = { fieldFocused = it },
+                        onDone = ::saveTyped,
+                    ) {
                         longitude = it
                         invalid = false
                     }
                     if (invalid) Text(stringResource(R.string.home_invalid), color = MaterialTheme.colorScheme.error)
                     Button(
-                        onClick = {
-                            val point = parsePoint(latitude, longitude)
-                            if (point == null) invalid = true else set(point)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = ::saveTyped,
+                        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(saveInView),
                     ) { Text(stringResource(R.string.home_save)) }
                 }
             }
@@ -244,7 +274,14 @@ private fun splitPair(text: String): Pair<String, String>? =
 private val PAIR = Regex("""(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)""")
 
 @Composable
-private fun CoordinateField(label: String, value: String, ime: ImeAction, onChange: (String) -> Unit) {
+private fun CoordinateField(
+    label: String,
+    value: String,
+    ime: ImeAction,
+    onFocus: (Boolean) -> Unit,
+    onDone: () -> Unit = {},
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -252,7 +289,9 @@ private fun CoordinateField(label: String, value: String, ime: ImeAction, onChan
         singleLine = true,
         // Not the number pad: on many keyboards it has no minus sign, which half the world needs.
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ime),
-        modifier = Modifier.fillMaxWidth(),
+        // Next moves on by default; Done on the last field saves, so nobody has to find the button.
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) },
     )
 }
 
