@@ -1,0 +1,57 @@
+name: Screenshots
+
+# Review screenshots (docs/screenshots.md): the app's main screens drawn to PNGs, for a person or a Gemini review.
+# On demand, so it costs nothing until somebody asks:  gh workflow run screenshots.yml --ref <branch>
+# It also checks itself: a pull request that changes this file or the screenshot test runs it, and no other does.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/screenshots.yml"
+      - "app/src/test/java/app/rocketjunkie/screenshots/**"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    steps:
+      # This repository uses the SHA-256 git object format; see android.yml for why this is by hand.
+      - name: Check out (SHA-256 repository)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git -c protocol.version=2 -c "http.extraheader=AUTHORIZATION: basic $auth" \
+            fetch --no-tags --prune --depth=1 origin "+$GITHUB_SHA:refs/remotes/origin/ci"
+          git checkout --detach refs/remotes/origin/ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Draw the screens
+        run: ./gradlew --no-daemon testDebugUnitTest -Pscreenshots -Pscreenshots.label=latest
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/latest
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore

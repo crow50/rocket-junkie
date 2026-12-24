@@ -7,3 +7,6 @@ local.properties
 captures/
 .cxx/
 .kotlin/
+
+# Review screenshots (docs/screenshots.md)
+/screenshots/
