@@ -91,7 +91,8 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
-                        .selectable(selected = choice == theme, role = Role.RadioButton, onClick = { onTheme(choice) })
+                        .selectable(selected = choice == theme, role = Role.RadioButton, // Picking what is already chosen changes nothing, so it is not reported as a change (#83).
+                        onClick = { if (choice != theme) onTheme(choice) })
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 20.dp),
                 ) {

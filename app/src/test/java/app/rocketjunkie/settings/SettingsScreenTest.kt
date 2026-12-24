@@ -15,6 +15,7 @@ import app.rocketjunkie.about.AppAbout
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.theme.ThemeChoice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,15 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Dark").performScrollTo().performClick()
 
         assertEquals(ThemeChoice.DARK, chosen)
+    }
+
+    @Test
+    fun pickingTheThemeAlreadyChosenIsNotAChange() {
+        show()
+
+        composeRule.onNodeWithText("Match system").performScrollTo().performClick()
+
+        assertNull(chosen)
     }
 
     @Test
