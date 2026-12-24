@@ -76,6 +76,7 @@ countdown, using the flags below.
       "windowEnd": "2026-12-12T07:45:00Z",
       "rocket": "Falcon 9 Block 5",
       "rocketDetail": null,
+      "weather": null,
       "agency": "SpaceX",
       "mission": "Starlink Group 12-1",
       "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
@@ -181,6 +182,7 @@ countdown, using the flags below.
       "windowEnd": "2026-12-20T00:00:00Z",
       "rocket": "Electron",
       "rocketDetail": null,
+      "weather": null,
       "agency": "Rocket Lab",
       "mission": "Synthetic Payload A",
       "missionDescription": "A test payload.",
@@ -219,6 +221,7 @@ countdown, using the flags below.
       "windowEnd": "2027-01-15T00:00:00Z",
       "rocket": "Falcon Heavy",
       "rocketDetail": null,
+      "weather": null,
       "agency": "SpaceX",
       "mission": null,
       "missionDescription": null,
@@ -272,6 +275,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "windowEnd": "2026-12-12T07:45:00Z",
     "rocket": "Falcon 9 Block 5",
     "rocketDetail": null,
+    "weather": null,
     "agency": "SpaceX",
     "mission": "Starlink Group 12-1",
     "missionDescription": "A batch of satellites for the Starlink mega-constellation.",
@@ -385,6 +389,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `agency` | string or null | The launch service provider's name. |
 | `mission`, `missionDescription` | string or null | The mission's name and description. |
 | `pad` | object or null | The Pad: `name`, `latitude`, `longitude` (degrees; either may be null). |
+| `weather` | object or null | The forecast sky cover at the Pad for the Target time (see [Weather](#weather)). `null` when there is no forecast, the time is not known to the hour, or the forecast does not reach it. |
 | `streams` | array | Streams attached to the Launch (see below). Empty if none. |
 | `references` | array | References attached to the Launch (see below). Empty if none. |
 | `scrub` | object or null | Set when this try was inferred Scrubbed (see [Scrubbed tries](#scrubbed-tries)); otherwise `null`. |
@@ -393,6 +398,24 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `provenance` | object | Where the Launch's fields came from (see below). |
 
 A field that does not apply to a Launch is `null`; fields are never left out.
+
+### Weather
+
+The Worker fetches forecast sky cover for the Pads of upcoming Launches ([#16](https://github.com/crow50/rocket-junkie/issues/16)): from the
+National Weather Service for a Pad in the US, from MET Norway for any other (or one the Service does not cover). It uses
+the Pad's public coordinates, so the services see the Worker's address and a launch site, never a phone or its user.
+A forecast is kept until the service's own `Expires` (kept between 15 minutes and 6 hours); a failed fetch keeps the old
+one and is tried again in 15 minutes. `weather` carries the forecast hour nearest the Target time, if it is within 90 minutes:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `skyCoverPercent` | number | Forecast sky cover over the Pad, 0 to 100. |
+| `forecastFor` | string | The forecast hour it is for, ISO 8601 UTC. |
+| `source` | string | `National Weather Service` or `MET Norway`. |
+| `credit` | string or null | Text to show with it. MET Norway asks for credit under CC BY 4.0; the Service asks for none. |
+| `provenance` | object | Always Asserted, by `source`, `method` `forecast`; `retrievedAt` is when the Worker fetched it. |
+
+It is the weather at the Pad, not over the viewer: a viewer far away has their own sky.
 
 ### Date TBD and Time TBD
 

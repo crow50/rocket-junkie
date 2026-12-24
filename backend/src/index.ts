@@ -6,6 +6,7 @@ import { runTick } from "./ll2/poller";
 import { ACTIVITY, errorClass, metricsFor } from "./metrics";
 import { parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
+import { refreshWeather, weatherSettings } from "./weather/refresh";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
@@ -121,6 +122,13 @@ export const createHandler = () => ({
     const send: typeof fetch = (input, init) => fetch(input, init);
     // Push (issue #17) is off without the FCM_SERVICE_ACCOUNT secret, and a bad one never stops polling.
     const publish = pushPublisher(env as unknown as Record<string, unknown>, send, () => Date.now());
+    // Forecast sky cover at the pads of upcoming Launches (#16). Its own step: a failure here never stops polling.
+    ctx.waitUntil(
+      refreshWeather({ db: env.DB, settings: weatherSettings(env as unknown as Record<string, unknown>), fetch: send, now: () => Date.now() }).catch((err) => {
+        metrics.record({ activity: ACTIVITY.error, used: "weather", outcome: errorClass(err) });
+        reportError(err);
+      }),
+    );
     ctx.waitUntil(
       runTick({ db: env.DB, settings, fetch: send, now: () => Date.now(), publish, metrics }).catch(async (err) => {
         metrics.record({ activity: ACTIVITY.error, used: "scheduled", outcome: errorClass(err) });

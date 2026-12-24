@@ -4,6 +4,7 @@
 
 import { targetTimeTbd } from "../ll2/precision";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
+import { skyCoverAt } from "../weather/forecast";
 
 interface LaunchRow extends ProvenanceRow {
   id: number;
@@ -22,6 +23,11 @@ interface LaunchRow extends ProvenanceRow {
   pad_name: string | null;
   pad_latitude: number | null;
   pad_longitude: number | null;
+  w_source: string | null;
+  w_source_url: string | null;
+  w_retrieved_at: string | null;
+  /** A JSON array of [epochSeconds, percent]. */
+  w_series: string | null;
 }
 
 // The live Launch for a source identifier is the latest one sharing it (ADR-0004).
@@ -245,6 +251,33 @@ async function rocketDetails(db: D1Database, scope: Scope) {
   );
 }
 
+/**
+ * The forecast sky cover at the pad for this Launch's Target time (#16): the forecast hour nearest the
+ * time, from the pad's stored forecast. Null for a Launch without a precise time, or one the forecast
+ * does not reach. Always Asserted by the weather service, which the object names.
+ */
+function weatherJson(r: LaunchRow) {
+  if (r.w_series === null || r.w_source === null || r.target_time === null) return null;
+  const { dateTbd, timeTbd } = targetTimeTbd(r.target_time, r.target_time_precision);
+  if (dateTbd || timeTbd) return null;
+  const sky = skyCoverAt(JSON.parse(r.w_series) as Array<[number, number]>, Date.parse(r.target_time));
+  if (sky === null) return null;
+  return {
+    skyCoverPercent: sky.percent,
+    forecastFor: new Date(sky.at).toISOString(),
+    source: r.w_source,
+    // MET Norway's terms require credit (CC BY 4.0).
+    credit: r.w_source === "MET Norway" ? "Weather data from MET Norway, CC BY 4.0" : null,
+    provenance: {
+      class: "Asserted",
+      agent: { kind: "source", name: r.w_source, version: null },
+      method: "forecast",
+      retrievedAt: r.w_retrieved_at,
+      sourceUrl: r.w_source_url,
+    },
+  };
+}
+
 interface Related {
   rocketDetail: Awaited<ReturnType<typeof rocketDetails>>;
   streams: Map<number, StreamRow[]>;
@@ -280,6 +313,8 @@ function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links
     mission: r.mission_name,
     missionDescription: r.mission_description,
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
+    // The pad's forecast sky cover at the Target time, from the Worker's own fetch (#16); null when there is none.
+    weather: weatherJson(r),
     // A Scrubbed try is frozen with the flag it had; its webcast is over.
     streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1 && !scrubs.has(r.id)),
     references: references.get(r.id) ?? [],
@@ -297,10 +332,13 @@ function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links
 async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
   const { results } = await db
     .prepare(
-      `SELECT l.*, p.name AS pad_name, p.latitude AS pad_latitude, p.longitude AS pad_longitude, ${PROVENANCE_COLUMNS("e")}
+      `SELECT l.*, p.name AS pad_name, p.latitude AS pad_latitude, p.longitude AS pad_longitude,
+         w.source AS w_source, w.source_url AS w_source_url, w.retrieved_at AS w_retrieved_at, w.series AS w_series,
+         ${PROVENANCE_COLUMNS("e")}
        FROM launch l
        JOIN prov_entity e ON e.id = l.entity_id ${PROVENANCE_JOINS("e")}
        LEFT JOIN pad p ON p.id = l.pad_id
+       LEFT JOIN pad_weather w ON w.pad_id = l.pad_id
        WHERE l.id IN (${scope.sql}) AND e.class != 'Unverified'
        ORDER BY l.target_time, l.id`,
     )
