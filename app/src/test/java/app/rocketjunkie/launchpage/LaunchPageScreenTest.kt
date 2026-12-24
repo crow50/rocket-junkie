@@ -18,6 +18,8 @@ import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.NOW
+import app.rocketjunkie.launchlist.SightingQuestion
+import app.rocketjunkie.visibility.SightingAnswer
 import app.rocketjunkie.launchlist.fixture
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,7 +72,7 @@ class LaunchPageScreenTest {
         )
     }
 
-    private fun show(state: LaunchPageState) = composeRule.setContent {
+    private fun show(state: LaunchPageState, sightingQuestion: SightingQuestion? = null) = composeRule.setContent {
         val uris = object : UriHandler {
             override fun openUri(uri: String) {
                 opened += uri
@@ -84,6 +86,7 @@ class LaunchPageScreenTest {
                 onBack = {},
                 onRetry = {},
                 onOpenLaunch = { openedLaunches += it },
+                sightingQuestion = sightingQuestion,
             )
         }
     }
@@ -113,6 +116,18 @@ class LaunchPageScreenTest {
             "Synthetic Mission One", "A synthetic batch of test satellites.",
             "Updated 5 min ago",
         )
+    }
+
+    @Test
+    fun theLaunchPageAsksDidYouSeeItWhenTheRouteHasAQuestionAndAnswersThroughTheSameCard() {
+        val answered = mutableListOf<SightingAnswer>()
+        val state = page()
+        show(state, SightingQuestion(state.detail.launch) { answer, _ -> answered += answer })
+
+        composeRule.onNodeWithText("Did you see ${state.detail.launch.name}?").assertExists()
+        composeRule.onNodeWithText("Saw it").performClick()
+
+        assertEquals(listOf(SightingAnswer.Saw), answered)
     }
 
     @Test

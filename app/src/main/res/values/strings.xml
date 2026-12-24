@@ -41,6 +41,10 @@
     <string name="sighting_saw">Saw it</string>
     <string name="sighting_did_not">Didn\'t</string>
     <string name="sighting_skip">Skip</string>
+    <string name="sighting_why">What got in the way?</string>
+    <string name="sighting_why_clouds">Clouds</string>
+    <string name="sighting_why_too_far">Too far or too low</string>
+    <string name="sighting_why_not_looking">Wasn\'t looking</string>
     <!-- The location button at the top of the list reads as this to a screen reader. -->
     <string name="home_button">Your location</string>
 

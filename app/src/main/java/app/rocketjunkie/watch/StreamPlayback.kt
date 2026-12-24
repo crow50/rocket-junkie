@@ -4,6 +4,7 @@ import app.rocketjunkie.launchpage.ApiStream
 import app.rocketjunkie.launchpage.ProvenanceClass
 import java.net.URI
 import java.net.URLDecoder
+import java.util.Locale
 
 /** How a Stream is watched. */
 sealed interface Playback {
@@ -55,8 +56,12 @@ object StreamPlayback {
         return if (id != null) Playback.Embedded(id) else Playback.OpenLink(stream.url)
     }
 
-    /** The Streams to offer, in the API's ranking: hidden ones left out, none reordered. */
-    fun picker(streams: List<ApiStream>): List<PickerEntry> = streams.filterNot { it.hidden }.map { stream ->
+    /**
+     * The Streams to offer: hidden ones left out, in the API's ranking with the phone's language
+     * put first (see [StreamLanguage]). The first entry is the default Stream.
+     */
+    fun picker(streams: List<ApiStream>, phone: List<Locale> = StreamLanguage.phoneLanguages()): List<PickerEntry> =
+        StreamLanguage.order(streams.filterNot { it.hidden }, phone) { it.language }.map { stream ->
         val label = when {
             stream.provenance.type == ProvenanceClass.DERIVED -> StreamLabel.ThirdPartyMatchedByUs
             stream.ll2Type != null -> StreamLabel.Ll2Type(stream.ll2Type)

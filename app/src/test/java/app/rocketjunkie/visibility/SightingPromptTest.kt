@@ -1,6 +1,7 @@
 package app.rocketjunkie.visibility
 
 import app.rocketjunkie.launchlist.ApiLaunch
+import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.parsedFixture
 import java.time.Duration
@@ -21,7 +22,7 @@ class SightingPromptTest {
     private val nearThePad = GeoPoint(28.4, -80.6)
     private val farFromThePad = GeoPoint(40.7, -74.0) // New York, about 1,500 km away
     private val launches = parsedFixture().launches
-    private val askAfter = Duration.ofMinutes(30)
+    private val askAfter = Duration.ofMinutes(5)
     private val recentFor = Duration.ofHours(24)
 
     private fun ask(
@@ -46,8 +47,8 @@ class SightingPromptTest {
     fun waitsUntilTheTargetTimePlusTheDelay() {
         val target = launches.first { it.id == "9" }.targetTime!!
 
-        assertNull(ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(29))))
-        assertEquals("9", ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(30))))
+        assertNull(ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(4))))
+        assertEquals("9", ask(followed = setOf("9"), now = target.plus(Duration.ofMinutes(5))))
     }
 
     /** The list drops a flown Launch after its recent period, so the question goes with it. */
@@ -59,6 +60,20 @@ class SightingPromptTest {
         assertNull(ask(followed = setOf("9"), now = target.plus(Duration.ofHours(25))))
         // 17 flew on the 10th, and is followed.
         assertNull(ask(followed = setOf("17")))
+    }
+
+    /** The status can still say "In flight" minutes after liftoff, which is when the viewer is looking (#20). */
+    @Test
+    fun asksWhileTheLaunchIsStillInFlightButNeverWhileItIsGoOnHoldOrScrubbed() {
+        val inFlight = launches.first { it.id == "8" }
+        val target = inFlight.targetTime!!
+        val later = target.plus(Duration.ofMinutes(6))
+
+        assertEquals("8", ask(followed = setOf("8"), now = later))
+        assertNull(ask(followed = setOf("8"), now = target.plus(Duration.ofMinutes(4))))
+        for (state in listOf(LaunchState.GO, LaunchState.HOLD, LaunchState.SCRUBBED)) {
+            assertNull(state.name, ask(followed = setOf("8"), now = later, from = listOf(inFlight.copy(state = state))))
+        }
     }
 
     @Test
@@ -86,8 +101,8 @@ class SightingPromptTest {
 
     @Test
     fun neverAsksAboutATryThatDidNotHappenOrHasNotYet() {
-        // 11 was scrubbed; 1 and 8 have not flown or are in flight.
-        assertNull(ask(followed = setOf("11", "1", "8", "13")))
+        // 11 was scrubbed; 1 and 13 have not lifted off (an In flight one is asked about, see below).
+        assertNull(ask(followed = setOf("11", "1", "13")))
     }
 
     @Test

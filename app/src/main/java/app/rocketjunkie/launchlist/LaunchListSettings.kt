@@ -13,8 +13,8 @@ data class LaunchListSettings(
     val recentFor: Duration = Duration.ofHours(24),
     /** How many of the next Launches the "Live now / Next up" strip shows after the live ones. */
     val stripNextUp: Int = LiveStrip.DEFAULT_NEXT_COUNT,
-    /** How long after a followed Launch's Target time the list asks "Did you see it?" (issue #20). */
-    val askAfter: Duration = Duration.ofMinutes(30),
+    /** How long after a followed Launch's Target time the app asks "Did you see it?" (issue #20): minutes, while the viewer is still looking. */
+    val askAfter: Duration = Duration.ofMinutes(5),
     /** How long before the Target time each reminder for a followed Launch comes; none turns them off. */
     val reminderPoints: List<Duration> = listOf(Duration.ofHours(24), Duration.ofHours(1), Duration.ofMinutes(10)),
 )

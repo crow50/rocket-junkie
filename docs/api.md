@@ -461,6 +461,11 @@ only unhidden ones keeps the order.
 
 The type order, the sort-last types and publishers, and the priority direction are backend settings.
 
+The phone then puts its own language first: Streams whose `language` is the phone's first language, then
+its second, then those with no language, then the rest, keeping the API's order inside each group. The
+backend cannot do this, because the copies it serves are shared and the phone's language is never sent to
+it. The API's order and fields do not change.
+
 #### References from LL2
 
 The poller attaches the pages LL2 asserts about a Launch and what it involves ([#10](https://github.com/crow50/rocket-junkie/issues/10)).

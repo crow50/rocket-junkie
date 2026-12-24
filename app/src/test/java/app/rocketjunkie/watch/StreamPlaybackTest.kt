@@ -5,17 +5,19 @@ import app.rocketjunkie.launchpage.Provenance
 import app.rocketjunkie.launchpage.ProvenanceClass
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Locale
 
 class StreamPlaybackTest {
     private fun stream(
         url: String,
         kind: String? = "youtube",
         id: String = "s",
+        language: String? = null,
         ll2Type: String? = null,
         hidden: Boolean = false,
         provenance: ProvenanceClass = ProvenanceClass.ASSERTED,
     ) = ApiStream(
-        id = id, url = url, title = null, publisher = null, language = null, ll2Type = ll2Type, playbackKind = kind,
+        id = id, url = url, title = null, publisher = null, language = language, ll2Type = ll2Type, playbackKind = kind,
         hidden = hidden, live = false,
         provenance = Provenance(provenance, "Launch Library 2", null, null, null, null, emptyList()),
     )
@@ -97,5 +99,73 @@ class StreamPlaybackTest {
         val matched = stream("https://youtu.be/bbbbbbbbbbb", ll2Type = "Official Webcast", provenance = ProvenanceClass.DERIVED)
 
         assertEquals(StreamLabel.ThirdPartyMatchedByUs, StreamPlayback.picker(listOf(matched)).single().label)
+    }
+
+    // The shapes below are copied from the real captures of 2026-12-19 (see test/streams-real.test.ts),
+    // with the API's ranking as given.
+    private val ariane62 = listOf(
+        stream("https://youtu.be/aaaaaaaaaaa", id = "arianespace-fr", language = "French", ll2Type = "Official Webcast"),
+        stream("https://youtu.be/bbbbbbbbbbb", id = "esa-en", language = "English", ll2Type = "Official Webcast"),
+        stream("https://youtu.be/ccccccccccc", id = "arianespace-en", language = "English", ll2Type = "Official Webcast"),
+    )
+    private val english = listOf(Locale.ENGLISH)
+    private val french = listOf(Locale.FRENCH)
+
+    private fun ids(streams: List<ApiStream>, phone: List<Locale>) = StreamPlayback.picker(streams, phone).map { it.stream.id }
+
+    @Test
+    fun anEnglishPhoneListsTheEnglishStreamsFirstAndAFrenchPhoneTheFrenchOne() {
+        assertEquals(listOf("esa-en", "arianespace-en", "arianespace-fr"), ids(ariane62, english))
+        assertEquals(listOf("arianespace-fr", "esa-en", "arianespace-en"), ids(ariane62, french))
+    }
+
+    @Test
+    fun aPhoneWithTwoPreferredLanguagesOrdersByThatList() {
+        val long12 = listOf(
+            stream("https://youtu.be/ddddddddddd", id = "cn", language = "Chinese"),
+            stream("https://youtu.be/eeeeeeeeeee", id = "en", language = "English"),
+            stream("https://youtu.be/fffffffffff", id = "fr", language = "French"),
+        )
+        assertEquals(listOf("fr", "en", "cn"), ids(long12, listOf(Locale.FRENCH, Locale.ENGLISH)))
+        assertEquals(listOf("en", "fr", "cn"), ids(long12, listOf(Locale.ENGLISH, Locale.FRENCH)))
+    }
+
+    @Test
+    fun aStreamWithNoLanguageFollowsTheMatchingOnesAndComesBeforeTheOthers() {
+        // Amazon Leo's shape: the English streams carry a language, one extra stream carries none.
+        val streams = listOf(
+            stream("https://youtu.be/aaaaaaaaaaa", id = "fr", language = "French"),
+            stream("https://youtu.be/bbbbbbbbbbb", id = "none"),
+            stream("https://youtu.be/ccccccccccc", id = "en", language = "English"),
+            stream("https://youtu.be/ddddddddddd", id = "blank", language = "  "),
+        )
+        assertEquals(listOf("en", "none", "blank", "fr"), ids(streams, english))
+    }
+
+    @Test
+    fun aLanguageNameNoDeviceLanguageMatchesSortsWithTheRestAndMatchingIgnoresCase() {
+        val streams = listOf(
+            stream("https://youtu.be/aaaaaaaaaaa", id = "klingon", language = "Klingon"),
+            stream("https://youtu.be/bbbbbbbbbbb", id = "en", language = "english"),
+            stream("https://youtu.be/ccccccccccc", id = "fr", language = "French"),
+        )
+        assertEquals(listOf("en", "klingon", "fr"), ids(streams, english))
+    }
+
+    @Test
+    fun insideALanguageTheApisOrderIsKeptAndHiddenStreamsStayHidden() {
+        val streams = listOf(
+            stream("https://youtu.be/aaaaaaaaaaa", id = "1", language = "English"),
+            stream("https://x.com/a/status/1", kind = "open_link", id = "x", language = "English", hidden = true),
+            stream("https://youtu.be/bbbbbbbbbbb", id = "2", language = "French"),
+            stream("https://youtu.be/ccccccccccc", id = "3", language = "English"),
+        )
+        assertEquals(listOf("1", "3", "2"), ids(streams, english))
+    }
+
+    @Test
+    fun theDefaultStreamIsTheFirstEntryWhateverTheLanguage() {
+        assertEquals("arianespace-fr", StreamPlayback.picker(ariane62, french).first().stream.id)
+        assertEquals("esa-en", StreamPlayback.picker(ariane62, english).first().stream.id)
     }
 }

@@ -4,30 +4,19 @@ name: SBOM
 # It covers what has a lockfile: the Android app's libraries (app/gradle.lockfile, written by Gradle dependency
 # locking, the only Gradle input syft reads), the Worker's npm packages (backend/package-lock.json) and the GitHub
 # Actions the workflows use.
+#
+# It runs every Sunday, when a release is published and by hand. It does not run on a push or a pull request: a
+# lockfile change is covered by the next weekly run, and the weekly artifact is the record.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'backend/package-lock.json'
-      - 'app/gradle.lockfile'
-      - 'app/build.gradle.kts'
-      - 'build.gradle.kts'
-      - '.github/workflows/**'
-  pull_request:
-    paths:
-      - 'backend/package-lock.json'
-      - 'app/gradle.lockfile'
-      - 'app/build.gradle.kts'
-      - 'build.gradle.kts'
-      - '.github/workflows/**'
+  schedule:
+    - cron: '7 5 * * 0' # Sundays, 05:07 UTC
   release:
     types: [published]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
