@@ -1,14 +1,18 @@
 name: Gitleaks
 
-# Secret scan on every push and pull request. Findings fail the run. It is not wired to code scanning, which a
-# private repository does not have, so the report is the workflow artifact the action keeps.
+# A quick secret scan of each pull request's commits, and a full-history scan every Sunday. It never runs on a push,
+# so a branch with an open pull request is scanned once, not twice. Findings fail the run. It is not wired to code
+# scanning, which a private repository does not have, so the report is the workflow artifact the action keeps.
+# Documentation-only pull requests are scanned too: a secret can sit in a Markdown file.
 on:
-  push:
   pull_request:
+  schedule:
+    - cron: '37 4 * * 0' # Sundays, 04:37 UTC: the whole history
   workflow_dispatch: # on demand, scans the whole history
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new commit on a pull request cancels the older scan; the weekly and on-demand runs never cancel each other.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -23,7 +27,7 @@ jobs:
       # This repository uses the SHA-256 git object format; actions/checkout needs v6.0.3 or newer for that.
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          fetch-depth: 0 # the action walks the commits of the push or pull request, so it needs their history
+          fetch-depth: 0 # the action walks the commits of the pull request, or the whole history on a schedule
           persist-credentials: false
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
