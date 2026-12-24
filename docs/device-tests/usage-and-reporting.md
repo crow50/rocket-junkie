@@ -117,7 +117,7 @@ To read an event without printing the IP, take `IssueEvent.data` in the GlitchTi
 |---|---|---|
 | K1 | Location, "Enter coordinates instead", tap Latitude | Latitude and Longitude and Save all stay visible above the keyboard |
 | K2 | Type 28.56, press the keyboard's action key | focus moves to Longitude, which is fully visible |
-| K3 | Type -80.58, press the action key on Longitude | it says "Done" and saves (or focuses Save) |
+| K3 | Type -80.58, press the action key on Longitude | it saves and goes back to the list (the app asks for Done; Samsung's keyboard still labels the key "Next") |
 
 ## Not run by an agent
 
