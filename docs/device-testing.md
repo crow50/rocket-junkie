@@ -58,7 +58,7 @@ scripts/device/phone begin               # saves the app's data, then clears it
 scripts/device/phone end                 # puts the data back
 ```
 
-`ui`, `tap "<text>"`, `shot <name>` (into `app/build/device/`), `alarms`, `notifications` and `log` drive
+`ui`, `tap "<text>"` (it scrolls the list up first when the label's centre is in the bottom 8% of the screen, where a tap can miss), `shot <name>` (into `app/build/device/`), `alarms`, `notifications` and `log` drive
 and observe. Run `scripts/device/phone help` for the list.
 
 ## Alerts

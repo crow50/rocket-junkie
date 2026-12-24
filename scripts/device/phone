@@ -143,6 +143,16 @@ case "$cmd" in
     mine
     at="$(screen | awk -F'\t' -v want="${1:?label}" '$2 == want { print $1; exit }')"
     [ -n "$at" ] || die "no '$1' on screen"
+    # A label whose centre is in the bottom gesture area can be missed (#86): scroll the list up a little first.
+    # The height comes from `wm size` ("Physical size: 1080x2340"); the area is the bottom 8%.
+    height="$(a shell wm size | awk -F'[x ]' '/Physical size/ { print $NF; exit }')"
+    if [ -n "$height" ] && [ "${at##* }" -gt $((height * 92 / 100)) ]; then
+      a shell input swipe 540 $((height * 70 / 100)) 540 $((height * 45 / 100)) 300
+      sleep 1
+      at="$(screen | awk -F'\t' -v want="$1" '$2 == want { print $1; exit }')"
+      [ -n "$at" ] || die "no '$1' on screen after scrolling it clear of the gesture area"
+      [ "${at##* }" -le $((height * 92 / 100)) ] || echo "phone: '$1' is still in the gesture area; the tap may miss" >&2
+    fi
     # shellcheck disable=SC2086
     a shell input tap $at ;;
   shot)
