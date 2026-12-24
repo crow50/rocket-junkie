@@ -13,6 +13,7 @@ import app.rocketjunkie.MainActivity
 import app.rocketjunkie.R
 import app.rocketjunkie.RocketJunkieApp
 import app.rocketjunkie.telemetry.UsageEvent
+import org.json.JSONObject
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
@@ -21,13 +22,15 @@ import java.util.Locale
 
 /**
  * Shows alerts as Android notifications, one channel per alert type. Reminders are alarms that go
- * off near their time, exactly only with the user's permission, and are shown by [ReminderReceiver]. Quiet hours and surviving a reboot are #39.
+ * off near their time, exactly only with the user's permission, and are shown by [ReminderReceiver].
  */
 class NotificationAlertScheduler(
     private val context: Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val clock: Clock = Clock.systemUTC(),
     private val exactAlarms: ExactAlarmSetup = AndroidExactAlarmSetup(context),
+    /** Holds alerts inside the user's quiet hours (#39); none when null, as in a screen or test that has no such rule. */
+    private val quietHours: QuietHoursGate? = null,
 ) : AlertScheduler {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -98,13 +101,92 @@ class NotificationAlertScheduler(
         }
     }
 
-    internal fun showReminder(launchId: String, launchName: String, lead: Duration) {
+    /**
+     * [dueAt] is when the reminder was due (0 when not known). One that quiet hours would hold past the
+     * Target time is dropped: "T-10 min" after liftoff would only be noise.
+     */
+    internal fun showReminder(launchId: String, launchName: String, lead: Duration, dueAt: Long = 0) {
         val text = if (lead.toMinutes() % 60 == 0L) "T-${lead.toHours()} h" else "T-${lead.toMinutes()} min"
+        val until = quietHours?.heldUntil(launchId, clock.instant())
+        if (until != null && dueAt > 0 && until.toEpochMilli() > dueAt + lead.toMillis()) return
         show(launchId, launchName, REMINDER_CHANNEL, text)
     }
 
     /** [streamId] is the Stream a tap opens Watch on; without one a tap opens the Launch page. */
     private fun show(launchId: String, launchName: String, channel: String, text: String, streamId: String? = null) {
+        val until = quietHours?.heldUntil(launchId, clock.instant())
+        if (until != null) {
+            hold(HeldAlert(launchId, launchName, channel, text, streamId, until.toEpochMilli()))
+            return
+        }
+        display(launchId, launchName, channel, text, streamId)
+    }
+
+    /** What is waiting for quiet hours to end, kept so a restart does not lose it. */
+    internal data class HeldAlert(
+        val launchId: String,
+        val launchName: String,
+        val channel: String,
+        val text: String,
+        val streamId: String?,
+        val showAt: Long,
+    ) {
+        val key get() = "$launchId|$channel|${text.hashCode()}"
+    }
+
+    private val held = context.getSharedPreferences("held_alerts", Context.MODE_PRIVATE)
+
+    private fun hold(alert: HeldAlert) {
+        held.edit().putString(alert.key, JSONObject()
+            .put("launchId", alert.launchId).put("launchName", alert.launchName).put("channel", alert.channel)
+            .put("text", alert.text).put("streamId", alert.streamId ?: JSONObject.NULL).put("showAt", alert.showAt)
+            .toString()).apply()
+        setHeldAlarm(alert)
+    }
+
+    private fun setHeldAlarm(alert: HeldAlert) {
+        val intent = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, HeldAlertReceiver::class.java)
+                .setData(Uri.parse("rocketjunkie://held/${Uri.encode(alert.key)}"))
+                .putExtra(EXTRA_HELD_KEY, alert.key),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        setAlarm(alert.showAt, intent, exactAlarms.canSetExactAlarms())
+    }
+
+    /** Shows the held alert [key] now, once its alarm has gone off. */
+    internal fun showHeld(key: String) {
+        val json = held.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        held.edit().remove(key).apply()
+        display(
+            json.getString("launchId"), json.getString("launchName"), json.getString("channel"),
+            json.getString("text"), if (json.isNull("streamId")) null else json.getString("streamId"),
+        )
+    }
+
+    /**
+     * Sets the alarms of held alerts again, after a restart or an update removed them. One whose time has
+     * passed is shown now.
+     */
+    fun rearmHeld() {
+        val now = clock.millis()
+        for ((key, value) in held.all) {
+            val json = (value as? String)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            if (json == null) {
+                held.edit().remove(key).apply()
+                continue
+            }
+            val alert = HeldAlert(
+                json.getString("launchId"), json.getString("launchName"), json.getString("channel"), json.getString("text"),
+                if (json.isNull("streamId")) null else json.getString("streamId"), json.getLong("showAt"),
+            )
+            if (alert.showAt <= now) showHeld(key) else setHeldAlarm(alert)
+        }
+    }
+
+    private fun display(launchId: String, launchName: String, channel: String, text: String, streamId: String?) {
         ensureChannels()
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -166,6 +248,7 @@ class NotificationAlertScheduler(
         internal const val EXTRA_LAUNCH_NAME = "app.rocketjunkie.alerts.LAUNCH_NAME"
         internal const val EXTRA_LEAD_SECONDS = "app.rocketjunkie.alerts.LEAD_SECONDS"
         internal const val EXTRA_DUE_AT = "app.rocketjunkie.alerts.DUE_AT"
+        internal const val EXTRA_HELD_KEY = "app.rocketjunkie.alerts.HELD_KEY"
 
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
     }
@@ -180,10 +263,19 @@ class ReminderReceiver : BroadcastReceiver() {
             val lateness = Duration.ofMillis(System.currentTimeMillis() - dueAt)
             (context.applicationContext as? RocketJunkieApp)?.errorReporting?.record(UsageEvent.forReminder(lateness))
         }
-        NotificationAlertScheduler(context).showReminder(
+        val app = context.applicationContext as? RocketJunkieApp
+        NotificationAlertScheduler(context, quietHours = app?.quietHoursGate).showReminder(
             launchId = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_ID) ?: return,
             launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return,
             lead = Duration.ofSeconds(intent.getLongExtra(NotificationAlertScheduler.EXTRA_LEAD_SECONDS, 0)),
+            dueAt = dueAt,
         )
+    }
+}
+
+/** Shows an alert that quiet hours held, when the window ends. */
+class HeldAlertReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        NotificationAlertScheduler(context).showHeld(intent.getStringExtra(NotificationAlertScheduler.EXTRA_HELD_KEY) ?: return)
     }
 }

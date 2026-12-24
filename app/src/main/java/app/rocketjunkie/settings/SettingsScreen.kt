@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,7 +36,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
 import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.alerts.QuietHoursSettings
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.theme.ThemeChoice
@@ -61,6 +69,8 @@ fun SettingsScreen(
     /** Null until the owner has published a policy; the row then says so and leads nowhere. */
     privacyPolicyUrl: String?,
     onBack: () -> Unit,
+    /** Quiet hours for alerts (#39); null shows no control. */
+    quietHours: QuietHoursOption? = null,
 ) {
     val uris = LocalUriHandler.current
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -101,6 +111,8 @@ fun SettingsScreen(
                 }
             }
 
+            quietHours?.let { QuietHoursSection(it) }
+
             errorReports?.let { ErrorReportsSection(it) }
 
             Section(R.string.settings_about)
@@ -113,6 +125,69 @@ fun SettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Versions(about)
         }
+    }
+}
+
+/** The user's quiet hours and what changes them. */
+class QuietHoursOption(val settings: QuietHoursSettings, val onChange: (QuietHoursSettings) -> Unit)
+
+/** A switch for the window, its two times, and a switch for the Visible override (#39). */
+@Composable
+private fun QuietHoursSection(option: QuietHoursOption) {
+    val settings = option.settings
+    val context = LocalContext.current
+    val clock = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
+    fun pick(current: LocalTime, onPicked: (LocalTime) -> Unit) {
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> onPicked(LocalTime.of(hour, minute)) },
+            current.hour,
+            current.minute,
+            DateFormat.is24HourFormat(context),
+        ).show()
+    }
+    Section(R.string.quiet_hours_title)
+    SwitchRow(
+        title = stringResource(R.string.quiet_hours_switch),
+        detail = stringResource(R.string.quiet_hours_body),
+        checked = settings.enabled,
+        onChange = { option.onChange(settings.copy(enabled = it)) },
+    )
+    if (settings.enabled) {
+        Entry(
+            title = stringResource(R.string.quiet_hours_from),
+            detail = settings.start.format(clock),
+            onClick = { pick(settings.start) { option.onChange(settings.copy(start = it)) } },
+        )
+        Entry(
+            title = stringResource(R.string.quiet_hours_until),
+            detail = settings.end.format(clock),
+            onClick = { pick(settings.end) { option.onChange(settings.copy(end = it)) } },
+        )
+        SwitchRow(
+            title = stringResource(R.string.quiet_hours_override),
+            detail = stringResource(R.string.quiet_hours_override_body),
+            checked = settings.visibleOverride,
+            onChange = { option.onChange(settings.copy(visibleOverride = it)) },
+        )
+    }
+}
+
+/** One control for the whole row, so TalkBack reads the label with the switch. */
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -9,14 +9,19 @@ import app.rocketjunkie.alerts.DetailStreamsOfLaunch
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.NotificationAlertScheduler
 import app.rocketjunkie.alerts.PushMessages
+import app.rocketjunkie.alerts.QuietHoursGate
+import app.rocketjunkie.alerts.QuietHoursStore
+import app.rocketjunkie.alerts.SharedPreferencesQuietHoursStore
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.alerts.SharedPreferencesStreamLedger
 import app.rocketjunkie.alerts.StreamAlerts
 import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.follow.visibilityAtHome
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
 import app.rocketjunkie.home.HomeStore
 import app.rocketjunkie.launchlist.HttpLaunchSource
 import app.rocketjunkie.launchlist.LaunchListEnvironment
+import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListSettingsStore
 import app.rocketjunkie.launchlist.SharedPreferencesLaunchCache
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
@@ -35,6 +40,7 @@ import app.rocketjunkie.telemetry.UmamiConfig
 import app.rocketjunkie.telemetry.UmamiReporter
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
+import app.rocketjunkie.visibility.Visibility
 import app.rocketjunkie.visibility.SightingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,8 +110,21 @@ open class RocketJunkieApp : Application() {
     }
 
     private val exactAlarms by lazy { AndroidExactAlarmSetup(this) }
+
+    /** The user's quiet hours, and the rule that holds an alert inside them unless the Launch is Likely or Possible to be seen (#39). */
+    val quietHoursStore: QuietHoursStore by lazy { SharedPreferencesQuietHoursStore(this) }
+    val quietHoursGate by lazy {
+        QuietHoursGate(quietHoursStore) { launchId ->
+            // What the phone last read of the list, from Home, with the thresholds the user's answers have tuned.
+            val cached = SharedPreferencesLaunchCache(this).load() ?: return@QuietHoursGate false
+            val launch = runCatching { LaunchListJson.parse(cached.body, cached.freshness.serverTime) }.getOrNull()
+                ?.launches?.firstOrNull { it.id == launchId } ?: return@QuietHoursGate false
+            val seen = visibilityAtHome(launch, homeStore.home(), sightings.config.value)
+            seen == Visibility.Likely || seen == Visibility.Possible
+        }
+    }
     private val alerts by lazy {
-        LaunchAlerts(follows, NotificationAlertScheduler(this, exactAlarms = exactAlarms), SharedPreferencesLaunchMemory(this)) {
+        LaunchAlerts(follows, NotificationAlertScheduler(this, exactAlarms = exactAlarms, quietHours = quietHoursGate), SharedPreferencesLaunchMemory(this)) {
             settings.settings().reminderPoints
         }
     }
@@ -117,15 +136,14 @@ open class RocketJunkieApp : Application() {
     open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts) }
 
     /**
-     * "Stream is live" and "Stream ended" alerts (#19). Quiet hours and the Visible override are #39, so
-     * nothing is quiet yet.
+     * "Stream is live" and "Stream ended" alerts (#19). They follow the same quiet hours and Visible override as the rest.
      */
     private val streamAlerts by lazy {
         StreamAlerts(
             follows,
             DetailStreamsOfLaunch(source),
             SharedPreferencesStreamLedger(this),
-            NotificationAlertScheduler(this, exactAlarms = exactAlarms),
+            NotificationAlertScheduler(this, exactAlarms = exactAlarms, quietHours = quietHoursGate),
         )
     }
 

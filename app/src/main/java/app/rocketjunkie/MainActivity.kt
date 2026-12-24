@@ -37,6 +37,7 @@ import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
 import app.rocketjunkie.launchpage.LaunchPageRoute
+import app.rocketjunkie.settings.QuietHoursOption
 import app.rocketjunkie.settings.SettingsScreen
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var theme by remember { mutableStateOf(themes.choice()) }
             var reportsOn by remember { mutableStateOf(reporting.enabled) }
+            var quietHours by remember { mutableStateOf((application as RocketJunkieApp).quietHoursStore.settings()) }
             val dark = theme.isDark(isSystemInDarkTheme())
             // Android 15 draws every app under the system bars. Do the same on older versions, with
             // bar icons that show against the theme's background.
@@ -232,6 +234,10 @@ class MainActivity : ComponentActivity() {
                                         about = app.about,
                                         privacyPolicyUrl = app.privacyPolicyUrl,
                                         onBack = ::leaveSettings,
+                                        quietHours = QuietHoursOption(quietHours) {
+                                            quietHours = it
+                                            app.quietHoursStore.save(it)
+                                        },
                                     )
                                 }
                             } else if (id == null) {
