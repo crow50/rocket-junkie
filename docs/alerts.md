@@ -47,10 +47,36 @@ From Android's documentation, not measured here: force-stopping the app removes 
 opened again, and some makers' "sleeping apps" or battery settings can stop alarms the system would
 otherwise deliver. Neither is something the app can undo.
 
+## Quiet hours
+
+Settings > Quiet hours. On by default, 22:00 to 07:00 in the phone's own time zone (a traveller gets their own night),
+with the two times changeable. An alert that would come in the window is held and shown when the window ends:
+
+- **Status, Target time and Stream-live alerts** are held: the app sets an alarm for the end of the window and shows
+  the alert then. A restart does not lose it (see below).
+- **A reminder** that would come in the window is held too, unless the window ends after liftoff: "T-10 min" at 07:00
+  for a launch at 03:00 would only be noise, so it is dropped.
+- **The Visible override** (on by default, its own switch): a Launch that is Likely or Possible to be seen from Home,
+  by what the phone last read of the list and the thresholds the user's answers have tuned, alerts at once.
+- Stream-live alerts follow the same rule (the proposal in #39; nothing else was decided).
+
+## After a restart
+
+A restart, and an update of the app, remove every alarm the app set. `BootReceiver` (BOOT_COMPLETED and
+MY_PACKAGE_REPLACED) sets every followed Launch's reminders again from what was last heard of it, as the exact-alarm
+permission receiver does, and sets the alarms of held alerts again; a held alert whose time has passed is shown at once.
+Force-stopping the app still removes its alarms until it is opened (Android's rule, above).
+
+Checked on the Samsung SM-S928U1 (Android 17) with the fake backend: with the window around now and the override off,
+a status change posted nothing and set one alarm for the end of the window (`HeldAlertReceiver`); with the override on
+and Home near the pad ("Possibly visible"), the same change posted at once. After `am force-stop` (no alarms left), a
+BOOT_COMPLETED broadcast to the app (`am broadcast -f 0x20 -a android.intent.action.BOOT_COMPLETED -p app.rocketjunkie`)
+put the reminder and the held-alert alarms back. A real restart was not done: it changes the phone's wireless debugging
+port, which only its owner can read.
+
 ## Not done yet (#39)
 
-- Quiet hours and the Visible override.
-- Alarms do not survive a reboot until the app is opened again.
 - Battery saver and app standby limits are not yet measured. Test plan: follow a Launch due in 15 minutes,
   turn on battery saver (or `adb shell am set-standby-bucket app.rocketjunkie restricted`), put the phone
   down with the screen off, and compare the arrival time with `scripts/device/phone alarms`.
+- A second phone from another maker, and a real restart of the test phone.
