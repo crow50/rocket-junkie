@@ -1,11 +1,13 @@
 package app.rocketjunkie.launchlist
 
 import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.watch.StreamLanguage
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
 /** Reads the body of `GET /launches` (docs/api.md). Unknown fields are ignored. */
 object LaunchListJson {
@@ -14,21 +16,29 @@ object LaunchListJson {
      * the server's `Date` header if there was one, otherwise the phone's clock.
      * @throws JSONException when the body is not a Launch list at all.
      */
-    fun parse(body: String, fallbackServerTime: Instant): LaunchListResponse {
+    fun parse(
+        body: String,
+        fallbackServerTime: Instant,
+        phone: List<Locale> = StreamLanguage.phoneLanguages(),
+    ): LaunchListResponse {
         val root = JSONObject(body)
         val serverTime = instant(root, "serverTime") ?: fallbackServerTime
         val array = root.getJSONArray("launches")
         val launches = buildList {
             for (i in 0 until array.length()) {
                 // One unreadable Launch must not hide the rest of the list.
-                launch(array.optJSONObject(i) ?: continue, serverTime)?.let(::add)
+                launch(array.optJSONObject(i) ?: continue, serverTime, phone)?.let(::add)
             }
         }
         return LaunchListResponse(dataAsOf = instant(root, "dataAsOf"), serverTime = serverTime, launches = launches)
     }
 
     /** One Launch object, as it appears in the list and under `launch` in the detail response. */
-    internal fun launch(o: JSONObject, serverTime: Instant): ApiLaunch? {
+    internal fun launch(
+        o: JSONObject,
+        serverTime: Instant,
+        phone: List<Locale> = StreamLanguage.phoneLanguages(),
+    ): ApiLaunch? {
         val id = text(o, "id") ?: return null
         val name = text(o, "name") ?: return null
         val status = text(o, "status")
@@ -58,8 +68,8 @@ object LaunchListJson {
             padPosition = pad?.let(::position),
             state = state,
             overdue = overdue,
-            watchUrl = watchUrl(o),
-            liveStreamId = liveStreamId(o),
+            watchUrl = watchUrl(o, phone),
+            liveStreamId = liveStreamId(o, phone),
             previousLaunchId = text(o, "previousLaunchId"),
         )
     }
@@ -72,26 +82,31 @@ object LaunchListJson {
         return if (latitude.isNaN() || longitude.isNaN()) null else GeoPoint(latitude, longitude)
     }
 
-    /** The Streams that may be shown, in the API's ranking: not hidden, and Asserted or Derived (never Unverified). */
-    private fun showableStreams(o: JSONObject): Sequence<JSONObject> {
+    /**
+     * The Streams that may be shown: not hidden, and Asserted or Derived (never Unverified). In the
+     * API's ranking with the phone's language first, the same order the Launch page's picker uses.
+     */
+    private fun showableStreams(o: JSONObject, phone: List<Locale>): Sequence<JSONObject> {
         val streams = o.optJSONArray("streams") ?: return emptySequence()
-        return (0 until streams.length()).asSequence()
+        val showable = (0 until streams.length())
             .mapNotNull { streams.optJSONObject(it) }
             .filter { stream ->
                 val provenance = stream.optJSONObject("provenance")?.let { text(it, "class") }
                 !stream.optBoolean("hidden") && (provenance == "Asserted" || provenance == "Derived")
             }
+        return StreamLanguage.order(showable, phone) { text(it, "language") }.asSequence()
     }
 
-    /** The first Stream, in the API's ranking, that may be shown. */
-    private fun watchUrl(o: JSONObject): String? = showableStreams(o).firstNotNullOfOrNull { text(it, "url") }
+    /** The first Stream, in that order, that may be shown. */
+    private fun watchUrl(o: JSONObject, phone: List<Locale>): String? =
+        showableStreams(o, phone).firstNotNullOfOrNull { text(it, "url") }
 
     /**
      * The id of the first showable Stream that is live and plays in the app. The API's `live` is
      * already false when LL2 says the webcast is off and on a scrubbed try (docs/api.md), so it is
      * trusted as given (ADR-0006).
      */
-    private fun liveStreamId(o: JSONObject): String? = showableStreams(o)
+    private fun liveStreamId(o: JSONObject, phone: List<Locale>): String? = showableStreams(o, phone)
         .filter { text(it, "playbackKind") == "youtube" && it.optBoolean("live") }
         .firstNotNullOfOrNull { text(it, "id") }
 
