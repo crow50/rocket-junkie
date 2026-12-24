@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.alerts.QuietHoursSettings
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.theme.ThemeChoice
 import org.junit.Assert.assertEquals
@@ -36,6 +37,7 @@ class SettingsScreenTest {
         reports: ErrorReportsOption? = ErrorReportsOption(enabled = false) { changes += it },
         serverCommit: String? = "a359154",
         privacyPolicyUrl: String? = null,
+        quietHours: QuietHoursOption? = null,
     ) = composeRule.setContent {
         SettingsScreen(
             locationSaved = false,
@@ -46,6 +48,7 @@ class SettingsScreenTest {
             about = AppAbout("2026-12-22 (3f9c2a1)") { serverCommit },
             privacyPolicyUrl = privacyPolicyUrl,
             onBack = {},
+            quietHours = quietHours,
         )
     }
 
@@ -66,6 +69,29 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Match system").performScrollTo().performClick()
 
         assertNull(chosen)
+    }
+
+    @Test
+    fun quietHoursShowTheWindowAndTheirTwoSwitchesAndReportEachChange() {
+        val changed = mutableListOf<QuietHoursSettings>()
+        show(quietHours = QuietHoursOption(QuietHoursSettings()) { changed += it })
+
+        composeRule.onNodeWithText("Quiet hours").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("From").assertIsDisplayed()
+        composeRule.onNodeWithText("Until").assertIsDisplayed()
+        composeRule.onNodeWithText("Still alert for launches I could see").performScrollTo().performClick()
+        composeRule.onNodeWithText("Hold alerts at night").performScrollTo().performClick()
+
+        assertEquals(listOf(QuietHoursSettings(visibleOverride = false), QuietHoursSettings(enabled = false)), changed)
+    }
+
+    @Test
+    fun switchedOffQuietHoursHideTheWindowAndTheOverride() {
+        show(quietHours = QuietHoursOption(QuietHoursSettings(enabled = false)) {})
+
+        composeRule.onNodeWithText("Hold alerts at night").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("From").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Still alert for launches I could see").assertCountEquals(0)
     }
 
     @Test
