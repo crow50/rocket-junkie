@@ -8,7 +8,7 @@ The app is native Kotlin with Jetpack Compose (see [ADR-0001](docs/adr/0001-andr
 
 Every push to GitHub builds an installable debug APK. You do not need Android Studio or a computer to try it.
 
-1. **Find the latest successful build.** On your phone, open the repository on GitHub, tap **Actions**, then the **Android** workflow. Pick the newest run with a green check mark. (A red cross means the build or tests failed, so there is no APK worth installing.)
+1. **Find the latest successful build.** On your phone, open the repository on GitHub, tap **Actions**, then the **Android** workflow. Pick the newest run with a green check mark. (Builds start on a pull request that changes the app, or by hand: **Run workflow**, pick a branch. A branch with no pull request is not built on its own. See [`docs/ci.md`](docs/ci.md).) (A red cross means the build or tests failed, so there is no APK worth installing.)
 2. **Download the artifact.** Scroll to **Artifacts** at the bottom of the run page and tap **rocket-junkie-debug-apk**. You must be logged in to GitHub, or the download will fail. It downloads as a **zip file**, not an APK.
 3. **Unzip it on the phone.** Open the **Files** app (or **Files by Google**), go to **Downloads**, tap the zip, and choose **Extract**. Inside is `app-debug.apk`.
 4. **Allow installs from that app.** Tap `app-debug.apk`. Android will say it blocks installs from this source. Tap **Settings** and switch on **Allow from this source** for the app you opened the file with (your browser or file manager), then go back. You only do this once per app. If you also see a Play Protect warning, choose **Install anyway**.

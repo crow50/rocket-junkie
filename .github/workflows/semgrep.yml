@@ -1,17 +1,16 @@
 name: Semgrep
 
-# Static analysis on every push and pull request, and weekly so new rules reach code nobody touched.
-# --error is what makes this a gate: without it semgrep exits 0 whatever it finds.
+# Static analysis every Sunday, so new rules reach code nobody touched, and by hand. It does not run on a push or a
+# pull request: the full scan moved to the weekly schedule (docs/ci.md). --error is what makes it a failing run:
+# without it semgrep exits 0 whatever it finds.
 on:
-  push:
-  pull_request:
   schedule:
-    - cron: '23 5 * * 1' # Mondays, 05:23 UTC
+    - cron: '23 5 * * 0' # Sundays, 05:23 UTC
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

@@ -1,11 +1,23 @@
 name: Backend
 
+# Pull requests that touch the backend, and by hand. Not on a push (it would run twice for a branch with a pull
+# request) and not on main: the Worker is deployed by Cloudflare's Git integration (docs/cloudflare.md), not from here.
+# A change to the app or to documentation alone skips it.
 on:
-  push:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docs/api.md' # two backend tests check the examples in it
+      - '.github/workflows/backend.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  # A new commit on a pull request cancels the older run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
