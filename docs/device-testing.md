@@ -42,6 +42,7 @@ and it missed the launch it was there to test. A lock that is free is free.
 ## Rules
 
 - The phone locks itself after 30 seconds: run `scripts/device/phone wake` before a step that needs the screen.
+  `wake` swipes only while the lock screen is showing, so it is safe to call before every step.
   Do not change its screen timeout or any other setting; if a step needs one, note the old value first and put it back.
 - Keep to the app under test. Add no accounts to the phone.
 - Location stays off unless the owner agrees; do not accept Google's location accuracy for them.
