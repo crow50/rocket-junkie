@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.rocketjunkie.visibility.SightingAnswer
+import app.rocketjunkie.visibility.SightingReason
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,7 @@ class SightingQuestionScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val answers = mutableListOf<SightingAnswer>()
+    private val answers = mutableListOf<Pair<SightingAnswer, SightingReason?>>()
 
     private fun show(question: Boolean) = composeRule.setContent {
         val parsed = parsedFixture()
@@ -30,7 +31,7 @@ class SightingQuestionScreenTest {
             settings = LaunchListSettings(),
             onRefresh = {},
             onOpen = {},
-            sightingQuestion = if (question) SightingQuestion(parsed.launches.first { it.id == "9" }) { answers += it } else null,
+            sightingQuestion = if (question) SightingQuestion(parsed.launches.first { it.id == "9" }) { answer, reason -> answers += answer to reason } else null,
         )
     }
 
@@ -49,10 +50,50 @@ class SightingQuestionScreenTest {
         show(question = true)
 
         composeRule.onNodeWithText("Saw it").performClick()
-        composeRule.onNodeWithText("Didn't").performClick()
+
+        assertEquals(listOf(SightingAnswer.Saw to null), answers)
+    }
+
+    @Test
+    fun skipReportsSkippedWithNoReason() {
+        show(question = true)
+
         composeRule.onNodeWithText("Skip").performClick()
 
-        assertEquals(listOf(SightingAnswer.Saw, SightingAnswer.DidNot, SightingAnswer.Skipped), answers)
+        assertEquals(listOf(SightingAnswer.Skipped to null), answers)
+    }
+
+    @Test
+    fun didntAsksWhyAndReportsNothingUntilOneIsChosen() {
+        show(question = true)
+
+        composeRule.onNodeWithText("Didn't").performClick()
+
+        assertEquals(emptyList<Any>(), answers)
+        composeRule.onNodeWithText("What got in the way?").assertIsDisplayed()
+        composeRule.onNodeWithText("Clouds").assertIsDisplayed()
+        composeRule.onNodeWithText("Too far or too low").assertIsDisplayed()
+        composeRule.onNodeWithText("Wasn't looking").assertIsDisplayed()
+    }
+
+    @Test
+    fun eachReasonIsReportedWithDidnt() {
+        show(question = true)
+
+        // The card in this test is not removed by an answer, so the three choices can be tapped in turn.
+        composeRule.onNodeWithText("Didn't").performClick()
+        composeRule.onNodeWithText("Clouds").performClick()
+        composeRule.onNodeWithText("Too far or too low").performClick()
+        composeRule.onNodeWithText("Wasn't looking").performClick()
+
+        assertEquals(
+            listOf(
+                SightingAnswer.DidNot to SightingReason.Clouds,
+                SightingAnswer.DidNot to SightingReason.TooFar,
+                SightingAnswer.DidNot to SightingReason.NotLooking,
+            ),
+            answers,
+        )
     }
 
     @Test

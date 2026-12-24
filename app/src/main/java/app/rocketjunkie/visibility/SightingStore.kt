@@ -46,10 +46,10 @@ class SightingStore(
     /** The Visibility thresholds as the answers have tuned them. */
     val config: StateFlow<VisibilityConfig> = _config.asStateFlow()
 
-    /** Records the answer for [launchId]. A Launch is answered once; a second answer is ignored. */
-    fun answer(launchId: String, answer: SightingAnswer): Unit = synchronized(lock) {
+    /** Records the answer for [launchId], and why when it was "Didn't". A Launch is answered once; a second answer is ignored. */
+    fun answer(launchId: String, answer: SightingAnswer, reason: SightingReason? = null): Unit = synchronized(lock) {
         if (_sightings.value.any { it.launchId == launchId }) return
-        update(_sightings.value + Sighting(launchId, answer))
+        update(_sightings.value + Sighting(launchId, answer, reason.takeIf { answer == SightingAnswer.DidNot }))
         onEvent(
             when (answer) {
                 SightingAnswer.Saw -> UsageEvent.SightingSaw
@@ -82,13 +82,14 @@ class SharedPreferencesSightingPersistence(context: Context) : SightingPersisten
         return (0 until array.length()).mapNotNull { i ->
             val pair = array.optJSONArray(i) ?: return@mapNotNull null
             val answer = SightingAnswer.entries.firstOrNull { it.name == pair.optString(1) } ?: return@mapNotNull null
-            pair.optString(0).takeIf { it.isNotEmpty() }?.let { Sighting(it, answer) }
+            val reason = SightingReason.entries.firstOrNull { it.name == pair.optString(2) }
+            pair.optString(0).takeIf { it.isNotEmpty() }?.let { Sighting(it, answer, reason) }
         }
     }
 
     override fun save(sightings: List<Sighting>) {
         val array = JSONArray()
-        sightings.forEach { array.put(JSONArray().put(it.launchId).put(it.answer.name)) }
+        sightings.forEach { array.put(JSONArray().put(it.launchId).put(it.answer.name).put(it.reason?.name ?: "")) }
         prefs.edit().putString(ANSWERS, array.toString()).apply()
     }
 

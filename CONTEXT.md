@@ -70,7 +70,7 @@ The app's estimate (Likely, Possible, or Unlikely) that a Launch can be seen wit
 _Avoid_: See, viewable
 
 **Sighting**:
-The user's answer to "Did you see it?" about a Launch they followed that has flown and was Likely or Possible to be seen: Saw it, Didn't, or Skip. Asked once per Launch, a while after its Target time. Kept only on the device, never sent to our server. Each Saw it or Didn't tunes the two distances of Visibility by a small step, within 30% of where they started; Skip changes nothing. The Visibility explanation says when the distances were tuned and by how much, and the user can reset them.
+The user's answer to "Did you see it?" about a Launch they followed that has lifted off (In flight, or flown) and was Likely or Possible to be seen: Saw it, Didn't, or Skip. Asked once per Launch, five minutes after its Target time, on the list and on the Launch page. Didn't asks one more thing, why: Clouds, Too far or too low, or Wasn't looking. Kept only on the device, never sent to our server. Each Saw it, and each Didn't that says too far or too low, tunes the two distances of Visibility by a small step, within 30% of where they started; Skip, Clouds and Wasn't looking change nothing. The Visibility explanation says when the distances were tuned and by how much, and the user can reset them.
 
 **Supporter**:
 An individual who has bought the one-time "Remove ads (supports development)" purchase and so sees no ads. Everyone else who uses the app is on the free, ad-supported path.

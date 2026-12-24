@@ -18,10 +18,12 @@ import app.rocketjunkie.launchlist.Clocks
 import app.rocketjunkie.launchlist.LaunchCache
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.Moment
+import app.rocketjunkie.launchlist.SightingQuestion
 import app.rocketjunkie.launchlist.rememberMoment
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.InMemorySightingPersistence
 import app.rocketjunkie.visibility.SightingStore
+import app.rocketjunkie.visibility.launchToAskAbout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,9 +86,18 @@ fun LaunchPageRoute(
     val followed by environment.follows.followed.collectAsState()
     val home by environment.home.collectAsState()
     val tuned by environment.sightings.config.collectAsState()
+    val answers by environment.sightings.sightings.collectAsState()
+    val moment = rememberMoment(environment)
+    // The same question as the list's, asked here too: this is where the viewer is while watching the stream.
+    // Looked at again each minute, as on the list. One answer clears both.
+    val question = remember(state, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
+        (state as? LaunchPageState.Loaded)?.detail?.launch
+            ?.let { launchToAskAbout(listOf(it), followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned) }
+            ?.let { launch -> SightingQuestion(launch) { answer, reason -> environment.sightings.answer(launch.id, answer, reason) } }
+    }
     LaunchPageScreen(
         state = state,
-        moment = rememberMoment(environment),
+        moment = moment,
         settings = settings,
         onBack = onBack,
         onRetry = { scope.launch { controller.refresh() } },
@@ -98,5 +109,6 @@ fun LaunchPageRoute(
         onSetHome = onSetHome,
         visibilityConfig = tuned,
         onResetTuning = environment.sightings::reset,
+        sightingQuestion = question,
     )
 }

@@ -43,13 +43,16 @@ class SightingsInTheAppTest {
 
     @Test
     fun asksAboutTheFollowedLaunchThatFlewAndTunesTheDistancesFromTheAnswer() {
+        // "In flight" lifted off five minutes before the fixture's now, so it is asked about first (#20).
+        waitFor("Did you see In flight?")
+        composeRule.onNodeWithText("Skip").performClick()
         waitFor("Did you see Recent success?")
         val requestsBefore = SightingsApp.source.etagsSent.size
 
         composeRule.onNodeWithText("Saw it").performClick()
 
         composeRule.onAllNodesWithText("Did you see", substring = true).assertCountEquals(0)
-        assertEquals(listOf(Sighting("9", SightingAnswer.Saw)), SightingsApp.sightings.sightings.value)
+        assertEquals(listOf(Sighting("8", SightingAnswer.Skipped), Sighting("9", SightingAnswer.Saw)), SightingsApp.sightings.sightings.value)
         assertEquals(5, SightingsApp.sightings.config.value.tunedPercent)
         // The answer stays on the phone: no request went out for it.
         assertEquals(requestsBefore, SightingsApp.source.etagsSent.size)
@@ -57,6 +60,7 @@ class SightingsInTheAppTest {
 
     @Test
     fun aLaunchAnsweredBeforeIsNotAskedAboutAgain() {
+        SightingsApp.sightings.answer("8", SightingAnswer.Skipped)
         SightingsApp.sightings.answer("9", SightingAnswer.DidNot)
 
         waitFor("Hour precision, Go")

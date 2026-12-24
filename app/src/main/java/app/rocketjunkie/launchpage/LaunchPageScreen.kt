@@ -60,6 +60,8 @@ import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.LaunchTiming
+import app.rocketjunkie.launchlist.SightingQuestion
+import app.rocketjunkie.launchlist.SightingQuestionCard
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.RowTiming
 import app.rocketjunkie.launchlist.StatusBanners
@@ -116,6 +118,8 @@ fun LaunchPageScreen(
     /** The Visibility thresholds as the user's answers have tuned them. */
     visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
     onResetTuning: () -> Unit = {},
+    /** "Did you see it?" for this Launch, when it is time to ask; the same question as at the top of the list. */
+    sightingQuestion: SightingQuestion? = null,
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -153,7 +157,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning, sightingQuestion)
             }
         }
     }
@@ -171,6 +175,7 @@ private fun LoadedPage(
     onSetHome: () -> Unit,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
+    sightingQuestion: SightingQuestion?,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -237,6 +242,7 @@ private fun LoadedPage(
             // Which Launch this is, before anything about it.
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
+            sightingQuestion?.let { SightingQuestionCard(it) }
             visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning) }
             ScrubBanners(
                 state = state,

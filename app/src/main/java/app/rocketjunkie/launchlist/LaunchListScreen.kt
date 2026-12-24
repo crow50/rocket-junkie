@@ -138,7 +138,7 @@ fun LaunchListRoute(
     val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
         loaded?.let {
             launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned)
-        }?.let { launch -> SightingQuestion(launch) { sightings.answer(launch.id, it) } }
+        }?.let { launch -> SightingQuestion(launch) { answer, reason -> sightings.answer(launch.id, answer, reason) } }
     }
     LaunchListScreen(
         state = state,

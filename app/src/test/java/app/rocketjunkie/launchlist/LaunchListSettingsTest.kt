@@ -35,9 +35,9 @@ class LaunchListSettingsTest {
     }
 
     @Test
-    fun theListAsksDidYouSeeItHalfAnHourAfterLiftoffUnlessChanged() {
+    fun theAppAsksDidYouSeeItFiveMinutesAfterLiftoffUnlessChanged() {
         val store = LaunchListSettingsStore(context)
-        assertEquals(Duration.ofMinutes(30), store.settings().askAfter)
+        assertEquals(Duration.ofMinutes(5), store.settings().askAfter)
 
         store.save(LaunchListSettings(askAfter = Duration.ofHours(2)))
 

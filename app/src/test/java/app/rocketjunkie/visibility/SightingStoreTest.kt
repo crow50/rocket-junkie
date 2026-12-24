@@ -53,6 +53,20 @@ class SightingStoreTest {
     }
 
     @Test
+    fun theReasonForNotSeeingItSurvivesARestartAndOnlyDidntHasOne() {
+        val store = store()
+        store.answer("launch-1", SightingAnswer.DidNot, SightingReason.Clouds)
+        store.answer("launch-2", SightingAnswer.Saw, SightingReason.TooFar)
+
+        assertEquals(
+            listOf(Sighting("launch-1", SightingAnswer.DidNot, SightingReason.Clouds), Sighting("launch-2", SightingAnswer.Saw)),
+            store().sightings.value,
+        )
+        // Clouds moved no distance.
+        assertEquals(5, store().config.value.tunedPercent)
+    }
+
+    @Test
     fun aLaunchCanOnlyBeAnsweredOnce() {
         val store = store()
 
