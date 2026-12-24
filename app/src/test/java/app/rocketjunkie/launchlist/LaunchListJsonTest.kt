@@ -10,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import java.util.Locale
 
 /** Seam: reading `GET /launches` (docs/api.md) into what the screen uses. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +28,20 @@ class LaunchListJsonTest {
         assertEquals("Space Launch Complex 40", first.padName)
         assertEquals("Go for Launch", first.status)
         assertEquals(LaunchState.GO, first.state)
+    }
+
+    @Test
+    fun theStripsWatchLinkAndLiveStreamAgreeWithThePickersDefaultForThePhonesLanguage() {
+        // Ariane 62's shape: the API ranks the French stream first.
+        fun stream(id: String, language: String) =
+            """{"id":"$id","url":"https://youtu.be/$id","language":"$language","playbackKind":"youtube","live":true,"hidden":false,"provenance":{"class":"Asserted"}}"""
+        val body = """{"dataAsOf":null,"launches":[{"id":"x","name":"X","streams":[${stream("fr", "French")},${stream("en", "English")}]}]}"""
+        fun parsed(phone: Locale) = LaunchListJson.parse(body, NOW, listOf(phone)).launches.single()
+
+        assertEquals("https://youtu.be/en", parsed(Locale.ENGLISH).watchUrl)
+        assertEquals("en", parsed(Locale.ENGLISH).liveStreamId)
+        assertEquals("https://youtu.be/fr", parsed(Locale.FRENCH).watchUrl)
+        assertEquals("fr", parsed(Locale.FRENCH).liveStreamId)
     }
 
     @Test

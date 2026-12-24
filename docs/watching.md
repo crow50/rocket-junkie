@@ -20,8 +20,19 @@ revisions listed on the revision-history page (1 June and 4 May) concern analyti
 
 `StreamPlayback.of` decides. A Stream plays in the app when the API marks it `youtube` and a video id can be read
 from a YouTube address (`watch?v=`, `youtu.be/`, `/live/`, `/embed/`). Anything else opens outside the app, as before.
-Streams marked hidden (links to X) are never offered. The picker keeps the API's ranking. Picking another Stream
-makes it the one at the top; the same WebView is asked for the new video, not rebuilt.
+Streams marked hidden (links to X) are never offered. The picker keeps the API's ranking, with the phone's language
+put first (below). Picking another Stream makes it the one at the top; the same WebView is asked for the new video,
+not rebuilt.
+
+### The phone's language first
+
+`StreamLanguage.order` reorders the API's ranking on the phone (#7). Groups, in order: Streams whose `language` is the
+phone's first preferred language, then its second, and so on; then Streams with no language; then all the rest. Inside
+a group the API's order is kept. LL2 gives the language as an English name ("English", "French"); it is matched,
+ignoring case, with each device language's English display name, so a name that matches nothing counts as "the rest".
+The same order feeds the Launch page's picker and the Watch link and live Stream of the Next up and Live now strip, so
+the Stream that opens from either is the same one. The phone's languages are read on the device for this and sent to
+no server (the opt-in usage events carry the phone's language as before, see error-reporting.md).
 
 A Stream is labelled with LL2's own type name when LL2 gave one, and "Third-party · matched by us" when we matched it.
 We never call a Stream official ourselves.
