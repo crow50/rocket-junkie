@@ -55,7 +55,7 @@ export interface Ll2Launch {
 type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
-const id = (v: unknown): string | null =>
+export const id = (v: unknown): string | null =>
   typeof v === "number" && Number.isFinite(v) ? String(v) : str(v);
 const time = (v: unknown): string | null | undefined => {
   if (v === null || v === undefined) return null;
