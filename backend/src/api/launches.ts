@@ -37,13 +37,34 @@ const LIVE = "l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)"
 /** Which Launches a read covers: SQL usable as `launch.id IN (...)`, with its bound values. */
 interface Scope {
   sql: string;
-  binds: number[];
+  binds: Array<number | string>;
 }
 /** The Launches `GET /launches` lists: live and still upcoming as far as the poller knows. */
 const UPCOMING: Scope = {
   sql: `SELECT l.id FROM launch l JOIN launch_poll_state s ON s.launch_id = l.id WHERE s.upcoming = 1 AND ${LIVE}`,
   binds: [],
 };
+
+/**
+ * LL2 status ids that mean a try has an outcome (Success, Failure, Partial Failure, Payload Deployed); the same
+ * four the poller plans by (FINAL_STATUS_IDS in ll2/schedule.ts).
+ */
+const OUTCOME_STATUS_IDS = "'3', '4', '7', '9'";
+
+/**
+ * Launches that flew (the live try with an outcome) or were scrubbed (any try we inferred Scrubbed) whose Target
+ * time is at or after `cutoff`, an ISO time (#47). The list keeps them beside the upcoming ones so the app can show
+ * Recent and ask "Did you see it?" without waiting for the poller to learn the Launch has ended. A body is a stored
+ * copy, so the poller bumps the read version when one ages out (ll2/recent.ts).
+ */
+export const recentScope = (cutoff: string): Scope => ({
+  sql: `SELECT l.id FROM launch l WHERE l.target_time IS NOT NULL AND l.target_time >= ?
+    AND ((l.status_source_id IN (${OUTCOME_STATUS_IDS}) AND ${LIVE})
+      OR EXISTS (SELECT 1 FROM fact f WHERE f.subject_type = 'launch' AND f.subject_id = l.id AND f.key = 'status' AND f.value = 'Scrubbed'))`,
+  binds: [cutoff],
+});
+
+const either = (a: Scope, b: Scope): Scope => ({ sql: `${a.sql} UNION ${b.sql}`, binds: [...a.binds, ...b.binds] });
 
 interface ProvenanceRow {
   p_class: string;
@@ -360,8 +381,12 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
   return results.map((r) => toJson(r, related, ranking));
 }
 
-/** The `launches` of `GET /launches`: the live, upcoming Launches in Target time order. */
-export const upcomingLaunches = (db: D1Database, ranking: StreamRanking) => launches(db, UPCOMING, ranking);
+/**
+ * The `launches` of `GET /launches`: the live, upcoming Launches, and the recent ones (#47) when [recentCutoff] is
+ * given, in Target time order.
+ */
+export const upcomingLaunches = (db: D1Database, ranking: StreamRanking, recentCutoff?: string) =>
+  launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentScope(recentCutoff)), ranking);
 
 /** The `launch` of `GET /launches/:id`, or null when there is no such Launch. */
 export async function launchById(db: D1Database, id: number, ranking: StreamRanking) {

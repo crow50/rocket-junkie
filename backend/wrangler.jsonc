@@ -32,6 +32,8 @@
     "WEATHER_FORECASTS": "on",
     "WEATHER_DAYS": "7",
     "WEATHER_PADS_PER_TICK": "3",
+    // How long a Launch that flew or was scrubbed stays in the list after its Target time (issue #47).
+    "LL2_RECENT_HORIZON_HOURS": "48",
     "LL2_WINDOW_DAYS": "90",
     "LL2_CALLS_PER_HOUR": "15",
     "LL2_HOT_INTERVAL_MINUTES": "5",
