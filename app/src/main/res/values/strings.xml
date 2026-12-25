@@ -110,6 +110,14 @@
     <string name="follow_label">Follow</string>
     <string name="following_label">Following</string>
     <string name="filter_followed">Followed</string>
+    <string name="filter_launches">Launches</string>
+    <string name="filter_events">Events</string>
+    <string name="filter_press_events">Press events</string>
+    <string name="event_type_eva">Spacewalk</string>
+    <string name="event_underway">Under way</string>
+    <string name="event_live">Live now</string>
+    <string name="event_stream_not_posted">Stream not yet posted</string>
+    <string name="event_open_launch">Launch</string>
     <string name="list_none_followed">You are not following any launches yet</string>
 
     <!-- "Why am I seeing this?" (issue #12). The owner should check this wording on real data. -->

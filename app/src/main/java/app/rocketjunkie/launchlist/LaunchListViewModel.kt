@@ -7,6 +7,8 @@ import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.follow.visibilitiesAtHome
+import app.rocketjunkie.events.EventsStore
+import app.rocketjunkie.events.EventSource
 import app.rocketjunkie.weather.SkyForecast
 import app.rocketjunkie.weather.SkyFetcher
 import app.rocketjunkie.weather.OwnSky
@@ -57,6 +59,8 @@ class LaunchListEnvironment(
     val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
     /** "Weather where you are": the user's opt-in, and the forecast it fetched for Home. Off, and fetching nothing, unless the app wires it. */
     val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
+    /** The Events (#28) that sit beside the Launches in the list. None unless the app wires a source. */
+    val events: EventsStore = EventsStore(EventSource { FetchResult.Unavailable(offline = false) }),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -81,6 +85,7 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
     init {
         viewModelScope.launch {
             controller.restore()
+            environment.events.restore()
             loadSettings()
         }
         // Each list that arrives, and each change of Home, may make Launches worth following.
@@ -133,6 +138,8 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
             while (true) {
                 loadSettings()
                 controller.refresh()
+                // Events are best effort and come with the list; a failure says nothing here.
+                environment.events.refresh()
                 // Only fetches when opted in and what is held has expired or is for another place.
                 environment.ownSky.refresh(environment.home.value)
                 delay(_settings.value.refreshEvery.toMillis())

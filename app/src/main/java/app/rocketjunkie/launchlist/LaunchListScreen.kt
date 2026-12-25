@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -67,6 +68,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import app.rocketjunkie.events.EventListing
+import app.rocketjunkie.events.EventRow
+import app.rocketjunkie.events.ListEntries
+import app.rocketjunkie.events.ListEntry
+import app.rocketjunkie.events.EventFilter
+import app.rocketjunkie.events.ApiEvent
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.LocalUsage
@@ -95,6 +104,7 @@ import kotlinx.coroutines.delay
 /** Test tags for the parts of the list a test needs to find. */
 object LaunchListTags {
     const val ROW_PREFIX = "launch-row-"
+    const val EVENT_ROW_PREFIX = "event-row-"
 
     /** The "Live now / Next up" strip, and its items by Launch id. */
     const val STRIP = "strip"
@@ -135,6 +145,8 @@ fun LaunchListRoute(
     val answers by sightings.sightings.collectAsState()
     val tuned by sightings.config.collectAsState()
     val sky by viewModel.environment.ownSky.forecast.collectAsState()
+    val events by viewModel.environment.events.events.collectAsState()
+    val uris = LocalUriHandler.current
     val loaded = state as? LaunchListState.Loaded
     // Looked at again each minute, which is as fine as the delay it waits for.
     val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
@@ -159,6 +171,12 @@ fun LaunchListRoute(
         sightingQuestion = question,
         visibilityConfig = tuned,
         skyForecast = sky,
+        events = events,
+        // An Event with a Stream opens the Stream (the Event page, #29, brings the in-app player); one with only a Launch opens that.
+        onOpenEvent = { event ->
+            val stream = event.visibleStreams.firstOrNull()
+            if (stream != null) uris.openWebPage(stream.url) else event.launchIds.firstOrNull()?.let(onOpen)
+        },
         onResetTuning = sightings::reset,
         onAllowExactReminders = exactReminders?.openSettings,
     )
@@ -254,6 +272,10 @@ fun LaunchListScreen(
     onResetTuning: () -> Unit = {},
     /** The forecast for Home when the user opted in to "Weather where you are"; null otherwise. */
     skyForecast: SkyForecast? = null,
+    /** The Events (#28), which the Launches and Events chips narrow the list to. */
+    events: List<ApiEvent> = emptyList(),
+    /** A tap on an Event row that has something to open. */
+    onOpenEvent: (ApiEvent) -> Unit = {},
 ) {
     // What the user meets when the backend or the connection is down (#87), counted when it appears, not on each redraw.
     val usage = LocalUsage.current
@@ -296,7 +318,7 @@ fun LaunchListScreen(
                     }
                     is LaunchListState.Loaded -> LoadedList(
                         state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders,
-                        sightingQuestion, visibilityConfig, onResetTuning, skyForecast,
+                        sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
                     )
                 }
             }
@@ -328,6 +350,7 @@ private fun SettingsButton(onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LoadedList(
     state: LaunchListState.Loaded,
@@ -344,15 +367,26 @@ private fun LoadedList(
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
     skyForecast: SkyForecast?,
+    events: List<ApiEvent>,
+    onOpenEvent: (ApiEvent) -> Unit,
+    onOpenLaunch: (String) -> Unit,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
+    // The chips (#28): neither Launches nor Events on shows both. They are kept while the screen is open, like Followed.
+    var launchesOnly by rememberSaveable { mutableStateOf(false) }
+    var eventsOnly by rememberSaveable { mutableStateOf(false) }
+    var pressToo by rememberSaveable { mutableStateOf(false) }
+    val filter = EventFilter(launches = launchesOnly, events = eventsOnly, press = pressToo, followedOnly = followedOnly)
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
     val zone = ZoneId.systemDefault()
     val display = remember(locale, zone) { TimeDisplay(locale, zone) }
-    val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor, followedOnly, followed) {
+    val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly) {
         val shown = if (followedOnly) state.launches.filter { it.id in followed } else state.launches
-        LaunchTiming.rows(shown, moment.wall, settings.recentFor)
+        if (filter.showLaunches) LaunchTiming.rows(shown, moment.wall, settings.recentFor) else emptyList()
+    }
+    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, launchesOnly, eventsOnly, pressToo) {
+        EventListing.rows(events, filter, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
     val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
@@ -373,17 +407,44 @@ private fun LoadedList(
             item(key = "set-home") { SetHomePrompt(onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
         }
         item(key = "filter") {
-            FilterChip(
-                selected = followedOnly,
-                onClick = { followedOnly = !followedOnly },
-                label = { Text(stringResource(R.string.filter_followed)) },
-                // Ticked while on: the fill alone does not say that the list is filtered.
-                leadingIcon = if (followedOnly) ({ Text("✓") }) else null,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            // Chips that can wrap on a narrow screen or a large font. Each is ticked while on: the fill alone does not say that the list is filtered.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                FilterChip(
+                    selected = followedOnly,
+                    onClick = { followedOnly = !followedOnly },
+                    label = { Text(stringResource(R.string.filter_followed)) },
+                    leadingIcon = if (followedOnly) ({ Text("✓") }) else null,
+                )
+                // Chips for Events appear once there are some to filter by.
+                if (events.isNotEmpty()) {
+                    FilterChip(
+                        selected = launchesOnly,
+                        onClick = { launchesOnly = !launchesOnly },
+                        label = { Text(stringResource(R.string.filter_launches)) },
+                        leadingIcon = if (launchesOnly) ({ Text("✓") }) else null,
+                    )
+                    FilterChip(
+                        selected = eventsOnly,
+                        onClick = {
+                            eventsOnly = !eventsOnly
+                            if (!eventsOnly) pressToo = false
+                        },
+                        label = { Text(stringResource(R.string.filter_events)) },
+                        leadingIcon = if (eventsOnly) ({ Text("✓") }) else null,
+                    )
+                    if (eventsOnly) {
+                        FilterChip(
+                            selected = pressToo,
+                            onClick = { pressToo = !pressToo },
+                            label = { Text(stringResource(R.string.filter_press_events)) },
+                            leadingIcon = if (pressToo) ({ Text("✓") }) else null,
+                        )
+                    }
+                }
+            }
         }
         // Before the first poll the status line already says "Waiting for first update".
-        if (rows.isEmpty() && (state.freshness.dataAsOf != null || followedOnly)) {
+        if (rows.isEmpty() && eventRows.isEmpty() && (state.freshness.dataAsOf != null || followedOnly)) {
             item(key = "empty") {
                 Text(
                     text = stringResource(if (followedOnly) R.string.list_none_followed else R.string.list_empty),
@@ -394,15 +455,22 @@ private fun LoadedList(
         }
         for (group in LaunchGroup.entries) {
             val members = rows.filter { it.group == group }
-            if (members.isEmpty()) continue
+            val happenings = eventRows.filter { it.group == group }
+            if (members.isEmpty() && happenings.isEmpty()) continue
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
                 item(key = spotlight.launch.id) {
                     SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome, onResetTuning, skyForecast)
                 }
             }
-            items(members.filter { it != spotlight }, key = { it.launch.id }) {
-                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome, onResetTuning, skyForecast)
+            // Launches and Events together, ordered by time (latest first in Recent), as one list.
+            val entries = ListEntries.merge(members.filter { it != spotlight }, happenings, reverse = group == LaunchGroup.RECENT)
+            items(entries, key = { it.key }) { entry ->
+                when (entry) {
+                    is ListEntry.OfLaunch ->
+                        LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimate(entry.row), onSetHome, onResetTuning, skyForecast)
+                    is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch)
+                }
             }
         }
     }
@@ -571,6 +639,79 @@ private fun LaunchRowView(
     }
 }
 
+/** The label a type goes by in the list: "Spacewalk" for LL2's "EVA", the rest as given. */
+@Composable
+private fun eventTypeLabel(typeName: String?): String? = when (typeName) {
+    null -> null
+    "EVA" -> stringResource(R.string.event_type_eva)
+    else -> typeName
+}
+
+/**
+ * An Event's row (#28): the day, its type and name, the timing, and whether there is a Stream. Tapping opens its
+ * Stream, or its Launch when it has no Stream; one with neither is not tappable. With both, "Launch" opens the Launch.
+ */
+@Composable
+private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiEvent) -> Unit, onOpenLaunch: (String) -> Unit) {
+    val event = row.event
+    val stream = event.visibleStreams.firstOrNull()
+    val launchId = event.launchIds.firstOrNull()
+    val tappable = stream != null || launchId != null
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (tappable) Modifier.clickable { onOpenEvent(event) } else Modifier)
+                    .semantics(mergeDescendants = true) { testTag = LaunchListTags.EVENT_ROW_PREFIX + event.id }
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (stream != null && launchId != null) 0.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EventDateTile(event, display)
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    eventTypeLabel(event.typeName)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                    Text(event.name, style = MaterialTheme.typography.titleMedium)
+                    event.location?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    RowTimingText(row.timing, display)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (event.webcastLive) Text(stringResource(R.string.event_live), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        if (stream != null) {
+                            Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
+                        } else if (row.group != LaunchGroup.RECENT) {
+                            Text(stringResource(R.string.event_stream_not_posted), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            // Beside the row's own tap target, so it opens the Launch while the row opens the Stream.
+            if (stream != null && launchId != null) {
+                TextButton(onClick = { onOpenLaunch(launchId) }, modifier = Modifier.padding(end = 4.dp)) { Text(stringResource(R.string.event_open_launch)) }
+            }
+        }
+    }
+}
+
+/** The day, at a glance, as for a Launch. "TBD" where the day is not known. */
+@Composable
+private fun EventDateTile(event: ApiEvent, display: TimeDisplay) {
+    val date = event.date
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.width(56.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+            if (event.dateTbd || date == null) {
+                Text(stringResource(R.string.tile_tbd), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            } else {
+                val (month, day) = display.tile(date, coarse = event.timeTbd)
+                Text(month, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(day, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
 /** The status in a row: its colour as a dot, the words, and whether there is a Stream. */
 @Composable
 private fun RowStatus(launch: ApiLaunch) {
@@ -672,6 +813,7 @@ internal fun TimingText(timing: RowTiming, display: TimeDisplay) {
         )
         RowTiming.Overdue -> Text(stringResource(R.string.timing_overdue), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
         RowTiming.AwaitingUpdate -> Text(stringResource(R.string.timing_awaiting_update), style = MaterialTheme.typography.titleSmall)
+        RowTiming.Underway -> Text(stringResource(R.string.event_underway), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         RowTiming.StatusOnly -> Unit
     }
 }
