@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.telemetry.CountOnce
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.launchlist.PadWeather
 import app.rocketjunkie.launchlist.currentLocale
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ internal fun VisibilitySheet(
 ) {
     // The same units as the rest of the app.
     val format = RocketFormat(currentLocale())
+    CountOnce(UsageEvent.VisibilitySheetOpened)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(

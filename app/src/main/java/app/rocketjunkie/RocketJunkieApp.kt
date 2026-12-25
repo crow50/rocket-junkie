@@ -133,7 +133,7 @@ open class RocketJunkieApp : Application() {
      * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
      * hands each message to this.
      */
-    open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts) }
+    open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts) { recordUsage(UsageEvent.PushReceived) } }
 
     /**
      * "Stream is live" and "Stream ended" alerts (#19). They follow the same quiet hours and Visible override as the rest.

@@ -176,9 +176,15 @@ private fun rememberExactReminders(setup: ExactAlarmSetup?, following: Boolean):
     var allowed by remember { mutableStateOf(setup.canSetExactAlarms()) }
     var dismissed by remember { mutableStateOf(setup.promptDismissed) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val usage = LocalUsage.current
     DisposableEffect(lifecycle, setup) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) allowed = setup.canSetExactAlarms()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val was = allowed
+                allowed = setup.canSetExactAlarms()
+                // Coming back from the system switch with it now on: counted once, when it turns on.
+                if (!was && allowed) usage(UsageEvent.ExactAlarmsTurnedOn)
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -244,6 +250,17 @@ fun LaunchListScreen(
     /** Puts the tuned distances back to their starting values. */
     onResetTuning: () -> Unit = {},
 ) {
+    // What the user meets when the backend or the connection is down (#87), counted when it appears, not on each redraw.
+    val usage = LocalUsage.current
+    val problem = when (state) {
+        is LaunchListState.Failed -> if (state.offline) UsageEvent.ListOffline else UsageEvent.ListFailed
+        is LaunchListState.Loaded -> if (state.offline) UsageEvent.ListOffline else if (state.refreshFailed) UsageEvent.ListFailed else null
+        LaunchListState.Loading -> null
+    }
+    LaunchedEffect(problem) { problem?.let(usage) }
+    val stale = state is LaunchListState.Loaded &&
+        (state.freshness.age(moment.elapsedMillis, moment.wall)?.let { it > settings.staleAfter } ?: false)
+    LaunchedEffect(stale) { if (stale) usage(UsageEvent.ListStale) }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(

@@ -55,6 +55,18 @@ class UsageEventsFromTheAppTest {
     }
 
     @Test
+    fun aWaitForThePhonesLocationIsCountedByHowLongItWas() {
+        fun bucket(seconds: Long) = UsageEvent.forPhoneLocationWait(java.time.Duration.ofSeconds(seconds))
+
+        assertEquals(UsageEvent.HomeSetPhoneUnder5s, bucket(0))
+        assertEquals(UsageEvent.HomeSetPhoneUnder5s, bucket(4))
+        assertEquals(UsageEvent.HomeSetPhone5To15s, bucket(5))
+        assertEquals(UsageEvent.HomeSetPhone15To30s, bucket(15))
+        assertEquals(UsageEvent.HomeSetPhoneOver30s, bucket(30))
+        assertEquals(UsageEvent.HomeSetPhoneOver30s, bucket(600))
+    }
+
+    @Test
     fun eachKindOfAnswerToDidYouSeeItIsCountedOncePerLaunch() {
         val sightings = SightingStore(InMemorySightingPersistence(), record)
 

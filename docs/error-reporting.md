@@ -52,6 +52,16 @@ Where each goes:
 | `home_set`, `home_cleared` | Home was set or cleared. Never where. |
 | `sighting_saw`, `sighting_did_not_see`, `sighting_skipped` | The answer to "Did you see it?". Never which Launch. |
 | `theme_changed` | The theme was changed. Never to which. |
+| `notifications_allowed`, `notifications_denied` | The answer to the system's question about notifications, asked once when something is first followed. The alerts funnel: a follow with the answer "denied" can never remind (#87). |
+| `exact_alarms_turned_on` | The user came back from the system switch with exact alarms now on, so reminders stop being late by default ([alerts.md](alerts.md)). Counted once, when it turns on. |
+| `home_set_typed`, `home_set_phone_under_5s`, `home_set_phone_5_to_15s`, `home_set_phone_15_to_30s`, `home_set_phone_over_30s` | How Home was set, besides `home_set`: typed, or from the phone's location and how long the wait for it was ([#92](https://github.com/crow50/rocket-junkie/issues/92)). Never where. A search that finds nothing counts nothing. |
+| `list_offline`, `list_failed`, `list_stale` | The list showed no connection (the screen or the banner), an error (the screen or "Couldn't refresh"), or the stale-data warning. Counted when it appears, not on each redraw. |
+| `push_received` | A push data message about a Launch arrived and could be read. The other half of "did my alert come". Never which Launch. |
+| `provenance_sheet_opened`, `visibility_sheet_opened` | "Why am I seeing this?" or the Visibility explanation was opened. Once per opening. |
+
+When reporting is switched on, the screen already showing is counted right after `reporting_turned_on`, so a session is not missing its start (#87).
+
+Left out on purpose, for now: refreshes, reference links opened, scrub-chain taps and picking another Stream. Left out for good: anything with a Launch id, a Stream or video id, coordinates or search text.
 
 Every Umami event also carries, so a bug can be matched to a phone: the **app version** (with the commit it was built from, `0.1.0+<commit>`) and **build type**, **Android
 version and SDK level**, the phone's **make and model**, its **language** and **screen size**. They are

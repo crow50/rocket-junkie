@@ -31,6 +31,19 @@ class PushMessagesTest {
     }
 
     @Test
+    fun aReadableMessageIsCountedAsReceivedAndOneThatCannotBeReadIsNot() {
+        var received = 0
+        val counting = PushMessages(alerts) { received++ }
+
+        counting.onMessage(message())
+        counting.onMessage(mapOf("type" to "launch-update", "launchId" to "7")) // no name or status
+        counting.onMessage(mapOf("type" to "something-else"))
+        counting.onMessage(message(status = "On Hold"))
+
+        assertEquals(2, received)
+    }
+
+    @Test
     fun aMessageIsRememberedAsNewerThanAListReadBeforeIt() {
         alerts.sync(listOf(LaunchUpdate("7", "Falcon 9", "Go for Launch", Instant.parse("2027-03-05T12:00:00Z"), "Minute")), asOf = Instant.EPOCH)
         push.onMessage(message(time = "2027-03-06T12:00:00Z"))

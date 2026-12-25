@@ -67,9 +67,15 @@ data class LaunchUpdate(
  * message that says a webcast went live or ended (docs/push.md) also goes to [streamAlerts], which reads
  * the Launch's Streams, since the message does not name one.
  */
-class PushMessages(private val alerts: LaunchAlerts, private val streamAlerts: StreamAlerts? = null) {
+class PushMessages(
+    private val alerts: LaunchAlerts,
+    private val streamAlerts: StreamAlerts? = null,
+    /** Told that a readable message arrived (counted if the user opted in), never which Launch. */
+    private val onReceived: () -> Unit = {},
+) {
     fun onMessage(data: Map<String, String>) {
         val update = LaunchUpdate.fromDataMessage(data) ?: return
+        onReceived()
         alerts.onPush(update)
         val kinds = data["change"].orEmpty().split(',')
         if ("stream-live" in kinds || "stream-ended" in kinds) streamAlerts?.onStreamChange(update.launchId, update.name)
