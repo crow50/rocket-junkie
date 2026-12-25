@@ -125,6 +125,10 @@ class NotificationAlertSchedulerTest {
         val alarm = shadowOf(alarms).scheduledAlarms.single()
         assertEquals(Instant.parse("2027-03-05T11:50:00Z").toEpochMilli(), alarm.triggerAtMs)
 
+        // The alarm goes through the app's own receiver, which holds alerts in quiet hours by the real clock
+        // (22:00 to 07:00 by default). This test is about the reminder, not the hour it runs at, so quiet hours are off.
+        (context.applicationContext as app.rocketjunkie.RocketJunkieApp).quietHoursStore.save(QuietHoursSettings(enabled = false))
+
         // Robolectric 4.14 exposes the alarm's PendingIntent only through this deprecated field; its suggested
         // replacement (auto-scheduling alarms and moving the clock) would test a different thing.
         @Suppress("DEPRECATION")
