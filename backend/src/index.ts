@@ -4,7 +4,7 @@ import { launchById, upcomingLaunches } from "./api/launches";
 import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
 import { ACTIVITY, errorClass, metricsFor } from "./metrics";
-import { parseSettings, parseStreamRanking } from "./ll2/settings";
+import { parseRecentHorizonHours, parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
 import { refreshWeather, weatherSettings } from "./weather/refresh";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
@@ -26,7 +26,8 @@ function matchRoute(pathname: string): { route: Route; id?: number } {
 }
 
 /** What a stored body depends on besides the data: the deploy, and the settings that shape the Streams. */
-const readConfig = (env: Cloudflare.Env, ranking: unknown) => JSON.stringify([env.VERSION || "dev", ranking]);
+const readConfig = (env: Cloudflare.Env, ranking: unknown) =>
+  JSON.stringify([env.VERSION || "dev", ranking, parseRecentHorizonHours(env as unknown as Record<string, unknown>)]);
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -65,7 +66,11 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
       return cachedJson(request, env.DB, {
         route,
         config: readConfig(env, ranking()),
-        build: async () => JSON.stringify(await upcomingLaunches(env.DB, ranking())),
+        // The cutoff is the clock at build time; the poller bumps the read version when a recent Launch ages out (#47).
+        build: async () => {
+          const horizon = parseRecentHorizonHours(env as unknown as Record<string, unknown>) * 3_600_000;
+          return JSON.stringify(await upcomingLaunches(env.DB, ranking(), new Date(Date.now() - horizon).toISOString()));
+        },
         wrap: (dataAsOf, launches) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"launches":${launches}}`,
       });
     case "/launches/:id":

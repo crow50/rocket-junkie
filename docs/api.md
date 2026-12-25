@@ -52,7 +52,14 @@ Lists the Launches the poller holds as upcoming. LL2's upcoming feed keeps a Lau
 after liftoff, so a Launch can be listed with an outcome such as `Launch Successful`. It leaves the
 list once the poller learns it has ended (ADR-0005). Each Launch is listed once: where several tries
 share an LL2 record, only the latest try is listed
-([ADR-0004](adr/0004-provenance-on-attachments-and-limited-history.md)).
+([ADR-0004](adr/0004-provenance-on-attachments-and-limited-history.md)), with one exception below.
+
+**Recent Launches** ([#47](https://github.com/crow50/rocket-junkie/issues/47)) stay in the list beside the upcoming
+ones, so a client can show them as Recent without waiting for the poller to learn they have ended: a Launch whose latest
+try has an outcome (`success` or `failure`), and any try we inferred Scrubbed, even though a later try has replaced it
+(that later try's `previousLaunchId` points back to it), as long as its `targetTime` is within the horizon, 48 hours
+by default (`LL2_RECENT_HORIZON_HOURS`, backend/README.md). A stored body does not change with the clock, so the
+poller wakes when the next one ages out and makes the stored copies out of date once; a poll that changes nothing does not.
 
 Launches are ordered by Target time, then by id. Date TBD and Time TBD Launches are in the same
 list, at their placeholder Target time. The app shows Date TBD Launches separately, with no

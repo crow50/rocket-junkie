@@ -50,6 +50,8 @@ export interface Settings {
   scrubLeadMinutes: number;
   /** Scrub inference (#6), M: a move is a scrub only if it lands this far beyond the window end. */
   scrubMarginMinutes: number;
+  /** #47: a Launch that has flown or been scrubbed stays in the list this long after its Target time. */
+  recentHorizonHours: number;
   /** Streams (#7): how long before liftoff each of the two milestone lookups is made. */
   streamEarlyLookupMinutes: number;
   streamLateLookupMinutes: number;
@@ -116,6 +118,11 @@ function baseUrl(env: Env): string {
   return url.origin;
 }
 
+/** How long after its Target time a flown or scrubbed Launch stays in the list (#47), in hours. Default 48. */
+export function parseRecentHorizonHours(env: Env): number {
+  return wholeNumber(env, "LL2_RECENT_HORIZON_HOURS", 48);
+}
+
 export function parseSettings(env: Env): Settings {
   const detailLevel = text(env, "LL2_DETAIL_LEVEL", "normal");
   if (!(DETAIL_LEVELS as readonly string[]).includes(detailLevel)) {
@@ -126,6 +133,7 @@ export function parseSettings(env: Env): Settings {
   const key = typeof env.LL2_API_KEY === "string" ? env.LL2_API_KEY.trim() : "";
   return {
     baseUrl: baseUrl(env),
+    recentHorizonHours: parseRecentHorizonHours(env),
     apiVersion,
     detailLevel: detailLevel as DetailLevel,
     windowDays: positive(env, "LL2_WINDOW_DAYS", 90),

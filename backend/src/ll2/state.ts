@@ -17,6 +17,8 @@ export interface PollState {
   sweepPages: number;
   /** A time, as ISO text, before which a tick finds nothing to do (see `wake.ts`). */
   nextDueAt: string | null;
+  /** #47: when the poller last looked for recent Launches that aged out of the list. */
+  recentCheckedAt: string | null;
 }
 
 const KEYS: Record<keyof PollState, string> = {
@@ -28,6 +30,7 @@ const KEYS: Record<keyof PollState, string> = {
   consecutiveFailures: "consecutive_failures",
   sweepPages: "sweep_pages",
   nextDueAt: "next_due_at",
+  recentCheckedAt: "recent_checked_at",
 };
 
 export async function getPollState(db: D1Database): Promise<PollState> {
@@ -43,6 +46,7 @@ export async function getPollState(db: D1Database): Promise<PollState> {
     consecutiveFailures: Number(get("consecutiveFailures") ?? 0),
     sweepPages: Number(get("sweepPages") ?? 1),
     nextDueAt: get("nextDueAt"),
+    recentCheckedAt: get("recentCheckedAt"),
   };
 }
 

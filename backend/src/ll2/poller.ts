@@ -10,6 +10,7 @@ import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedu
 import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
+import { bumpReadVersion, recentAgeing } from "./recent";
 import { nextDueAt } from "./wake";
 import { mergeChanges, type Publish } from "../push/publisher";
 import type { ChangeKind } from "../push/changes";
@@ -38,7 +39,7 @@ const MAX_BACKOFF = 60 * MINUTE;
 const TICK_LEASE = 10 * MINUTE;
 /** D1 queries per Worker invocation on the Free plan, and the queries `storeNextDue` makes. */
 const FREE_PLAN_QUERIES = 50;
-const NEXT_DUE_QUERIES = 6;
+const NEXT_DUE_QUERIES = 8;
 
 export interface PollerDeps {
   db: D1Database;
@@ -456,5 +457,10 @@ async function storeNextDue(deps: PollerDeps): Promise<void> {
     launches: await upcomingLaunches(db),
     candidates: await streamLookupCandidates(db),
   });
-  await setPollState(db, { nextDueAt: iso(wake) });
+  // A flown or scrubbed Launch that has aged out of the list since the last look makes the stored copies out of
+  // date, once. The next one to age out is a time to wake at, so an otherwise idle poller does not sleep past it.
+  const ageing = await recentAgeing(db, now, ms(state.recentCheckedAt), settings.recentHorizonHours);
+  if (ageing.crossed > 0) await bumpReadVersion(db);
+  const nextLeaves = ageing.nextLeavesAt !== null && ageing.nextLeavesAt > now ? Math.max(ageing.nextLeavesAt, now + 60_000) : null;
+  await setPollState(db, { nextDueAt: iso(nextLeaves === null ? wake : Math.min(wake, nextLeaves)), recentCheckedAt: iso(now) });
 }

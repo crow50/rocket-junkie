@@ -259,6 +259,7 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `LL2_SCRUB_MARGIN_MINUTES` | `360` | Scrub inference, M: a move is a scrub only if the new target is more than this beyond the stored window end |
 | `LL2_REFERENCE_LINK_TYPES` | `Official Page` | Comma-separated LL2 types of a Launch's `info_urls` entries that become References |
 | `REFERENCE_SOCIAL_HOSTS` | social media and video hosts, as in `wrangler.jsonc` | Comma-separated hosts, with their subdomains, never made References |
+| `LL2_RECENT_HORIZON_HOURS` | `48` | How long a Launch that flew or was scrubbed stays in the list after its Target time (#47). A whole number of hours. |
 | `LL2_STREAM_EARLY_LOOKUP_MINUTES` | `1440` | Streams: how long before liftoff the early lookup is made |
 | `LL2_STREAM_LATE_LOOKUP_MINUTES` | `60` | Streams: how long before liftoff the late lookup is made |
 | `LL2_STREAM_TYPE_ORDER` | *(the eight LL2 types)* | Comma-separated LL2 type names, best first |
