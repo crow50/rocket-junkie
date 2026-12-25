@@ -2,6 +2,7 @@
 // fixed number of queries, whatever the number of Launches: D1 caps queries per Worker
 // invocation (50 on the free plan), so nothing here queries once per Launch.
 
+import { launchState, overdueAfter } from "../launch-state";
 import { targetTimeTbd } from "../ll2/precision";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
 import { skyCoverAt } from "../weather/forecast";
@@ -296,11 +297,16 @@ function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean)
 }
 
 function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links }: Related, ranking: StreamRanking) {
+  // One mapping for every client (#47); a scrub we inferred wins over what LL2 says.
+  const state = launchState(r.status, scrubs.has(r.id));
   return {
     id: String(r.id),
     name: r.name,
     status: r.status,
     statusAbbrev: r.status_abbrev,
+    state,
+    // When the Launch becomes overdue; the phone compares it with the server's time (the body is a stored copy).
+    overdueAfter: overdueAfter(state, r.target_time, r.target_time_precision, r.window_end),
     targetTime: r.target_time,
     targetTimePrecision: r.target_time_precision,
     ...targetTimeTbd(r.target_time, r.target_time_precision),

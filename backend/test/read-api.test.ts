@@ -96,6 +96,27 @@ describe("GET /launches", () => {
     });
   });
 
+  it("gives every Launch its state and the instant it becomes overdue (#47)", async () => {
+    await poll(upcoming);
+
+    const body = (await (await get("/launches")).json()) as { launches: Array<{ name: string; status: string; state: string; overdueAfter: string | null; windowEnd: string | null }> };
+
+    const states = Object.fromEntries(body.launches.map((l) => [l.name, l.state]));
+    expect(states["Falcon 9 Block 5 | Starlink Group 12-1"]).toBe("go");
+    expect(states["Falcon 9 Block 5 | Synthetic Success"]).toBe("success");
+    expect(states["Vulcan VC4S | Synthetic Failure"]).toBe("failure");
+    expect(states["Falcon 9 Block 5 | Synthetic In Flight"]).toBe("in-flight");
+    // A status LL2 gives that we have not seen is unknown, and its name is served as given.
+    const unseen = body.launches.find((l) => l.name === "Falcon 9 Block 5 | Synthetic Unknown Status")!;
+    expect(unseen.state).toBe("unknown");
+    expect(unseen.status).not.toBe("");
+    // Every Launch carries both, and an outcome never becomes overdue.
+    expect(body.launches.every((l) => typeof l.state === "string" && "overdueAfter" in l)).toBe(true);
+    expect(body.launches.filter((l) => ["success", "failure", "in-flight"].includes(l.state)).every((l) => l.overdueAfter === null)).toBe(true);
+    const go = body.launches.find((l) => l.name === "Falcon 9 Block 5 | Starlink Group 12-1")!;
+    expect(go.overdueAfter).toBe(new Date(go.windowEnd!).toISOString());
+  });
+
   it("reports dataAsOf as the start of the last successful poll", async () => {
     await poll(upcoming, T0); // the first tick is a sweep
     expect(((await (await get("/launches")).json()) as { dataAsOf: unknown }).dataAsOf).toBe("2026-12-10T12:00:00.000Z");

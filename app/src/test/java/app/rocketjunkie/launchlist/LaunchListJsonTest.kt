@@ -62,6 +62,19 @@ class LaunchListJsonTest {
     }
 
     @Test
+    fun theApisOverdueAfterDecidesOverdueAgainstTheServersTime() {
+        fun overdue(after: String, server: String) = LaunchListJson.parse(
+            """{"dataAsOf":null,"serverTime":"$server","launches":[{"id":"x","name":"X","status":"Go for Launch","state":"go","targetTime":"2026-12-14T10:00:00Z","targetTimePrecision":"Minute","overdueAfter":$after}]}""",
+            NOW,
+        ).launches.single().overdue
+
+        assertFalse(overdue("\"2026-12-14T12:00:00.000Z\"", "2026-12-14T11:59:59Z"))
+        assertTrue(overdue("\"2026-12-14T12:00:00.000Z\"", "2026-12-14T12:00:00Z")) // at the instant
+        assertTrue(overdue("\"2026-12-14T12:00:00.000Z\"", "2026-12-14T13:00:00Z"))
+        assertFalse(overdue("null", "2030-01-01T00:00:00Z")) // never
+    }
+
+    @Test
     fun readsThePadsPositionWhenBothCoordinatesAreGiven() {
         assertEquals(GeoPoint(28.56194122, -80.57735736), launch("1").padPosition)
     }

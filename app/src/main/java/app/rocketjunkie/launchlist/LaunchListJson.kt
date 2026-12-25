@@ -48,7 +48,10 @@ object LaunchListJson {
         val scrubbed = !o.isNull("scrub") && o.has("scrub")
         val state = LaunchState.fromWire(text(o, "state")) ?: LaunchState.fromStatus(status, scrubbed)
         val windowEnd = instant(o, "windowEnd")
-        val overdue = if (o.has("overdue") && !o.isNull("overdue")) {
+        val overdue = if (o.has("overdueAfter")) {
+            // The API gives the instant (#47); the Launch is overdue at or after it, by the server's time. Null: never.
+            instant(o, "overdueAfter")?.let { !serverTime.isBefore(it) } ?: false
+        } else if (o.has("overdue") && !o.isNull("overdue")) {
             o.optBoolean("overdue")
         } else {
             LaunchTiming.isOverdue(state, flags.first, flags.second, targetTime, windowEnd, serverTime)
