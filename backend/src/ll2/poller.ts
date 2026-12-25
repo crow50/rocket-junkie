@@ -10,6 +10,7 @@ import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedu
 import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
 import { dueLookups } from "./stream-lookups";
+import { eventsWake, pollEvents, type EventsReport } from "../events/poll";
 import { bumpReadVersion, recentAgeing } from "./recent";
 import { nextDueAt } from "./wake";
 import { mergeChanges, type Publish } from "../push/publisher";
@@ -39,7 +40,7 @@ const MAX_BACKOFF = 60 * MINUTE;
 const TICK_LEASE = 10 * MINUTE;
 /** D1 queries per Worker invocation on the Free plan, and the queries `storeNextDue` makes. */
 const FREE_PLAN_QUERIES = 50;
-const NEXT_DUE_QUERIES = 8;
+const NEXT_DUE_QUERIES = 11;
 
 export interface PollerDeps {
   db: D1Database;
@@ -88,6 +89,8 @@ export interface TickReport {
   d1: D1Usage;
   /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
   nextDueStored: boolean;
+  /** What the Events step did (#28); absent when the tick stopped before it. */
+  events?: EventsReport;
   error?: string;
 }
 
@@ -375,6 +378,8 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       report.sweep = "ok";
     }
     if (plan.spare > 0) report.streamLookupsDone += await runStreamLookups(run, "spare", plan.spare);
+    // Events share the budget and the backoff: a fetch is due on its own cadence, whatever the Launch plan was.
+    report.events = await pollEvents({ db, settings, client: run.client, budget, now: deps.now, state: await getPollState(db) });
   } catch (e) {
     report.error = (e as Error).message;
     if (e instanceof BudgetExhaustedError) {
@@ -462,5 +467,8 @@ async function storeNextDue(deps: PollerDeps): Promise<void> {
   const ageing = await recentAgeing(db, now, ms(state.recentCheckedAt), settings.recentHorizonHours);
   if (ageing.crossed > 0) await bumpReadVersion(db);
   const nextLeaves = ageing.nextLeavesAt !== null && ageing.nextLeavesAt > now ? Math.max(ageing.nextLeavesAt, now + 60_000) : null;
-  await setPollState(db, { nextDueAt: iso(nextLeaves === null ? wake : Math.min(wake, nextLeaves)), recentCheckedAt: iso(now) });
+  // Events (#28): their next fetch, the moment one becomes hot, and the moment one leaves the list.
+  const events = await eventsWake(db, now, settings, state);
+  const wakes = [wake, nextLeaves, events].filter((t): t is number => t !== null);
+  await setPollState(db, { nextDueAt: iso(Math.min(...wakes)), recentCheckedAt: iso(now) });
 }

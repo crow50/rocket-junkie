@@ -19,6 +19,9 @@ export interface PollState {
   nextDueAt: string | null;
   /** #47: when the poller last looked for recent Launches that aged out of the list. */
   recentCheckedAt: string | null;
+  /** #28: when the Events were last fetched from LL2 is due again, and when Events that aged out of the list were last looked for. */
+  eventsNextAt: string | null;
+  eventsCheckedAt: string | null;
 }
 
 const KEYS: Record<keyof PollState, string> = {
@@ -31,6 +34,8 @@ const KEYS: Record<keyof PollState, string> = {
   sweepPages: "sweep_pages",
   nextDueAt: "next_due_at",
   recentCheckedAt: "recent_checked_at",
+  eventsNextAt: "events_next_at",
+  eventsCheckedAt: "events_checked_at",
 };
 
 export async function getPollState(db: D1Database): Promise<PollState> {
@@ -47,6 +52,8 @@ export async function getPollState(db: D1Database): Promise<PollState> {
     sweepPages: Number(get("sweepPages") ?? 1),
     nextDueAt: get("nextDueAt"),
     recentCheckedAt: get("recentCheckedAt"),
+    eventsNextAt: get("eventsNextAt"),
+    eventsCheckedAt: get("eventsCheckedAt"),
   };
 }
 

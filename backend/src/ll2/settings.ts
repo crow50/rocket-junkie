@@ -52,6 +52,14 @@ export interface Settings {
   scrubMarginMinutes: number;
   /** #47: a Launch that has flown or been scrubbed stays in the list this long after its Target time. */
   recentHorizonHours: number;
+  /** Events (#28): fetched from LL2 about this often when idle, and this often while one is under way or near. */
+  eventsPolling: boolean;
+  eventsIdleIntervalMinutes: number;
+  eventsHotIntervalMinutes: number;
+  /** An Event with an hour-or-better date is hot from this long before it until this long after. */
+  eventsHotLeadMinutes: number;
+  /** How long after it ends an Event stays in the list (the read API's own copy of this setting). */
+  eventsRecentHours: number;
   /** Streams (#7): how long before liftoff each of the two milestone lookups is made. */
   streamEarlyLookupMinutes: number;
   streamLateLookupMinutes: number;
@@ -139,6 +147,12 @@ export function parseSettings(env: Env): Settings {
   return {
     baseUrl: baseUrl(env),
     recentHorizonHours: parseRecentHorizonHours(env),
+    // Off unless a deploy turns it on (wrangler.jsonc does): the Launch poller's own tests count every LL2 call.
+    eventsPolling: text(env, "EVENTS_POLLING", "off").toLowerCase() === "on",
+    eventsIdleIntervalMinutes: positive(env, "EVENTS_IDLE_INTERVAL_MINUTES", 60),
+    eventsHotIntervalMinutes: positive(env, "EVENTS_HOT_INTERVAL_MINUTES", 5),
+    eventsHotLeadMinutes: positive(env, "EVENTS_HOT_LEAD_MINUTES", 120),
+    eventsRecentHours: parseEventRecentHours(env),
     apiVersion,
     detailLevel: detailLevel as DetailLevel,
     windowDays: positive(env, "LL2_WINDOW_DAYS", 90),

@@ -131,7 +131,7 @@ Events (#28; spacewalks, dockings, landings) do not use the tables above. They h
 ([ADR-0011](../docs/adr/0011-events-have-their-own-tables-with-inline-provenance.md)). `src/events/` reads LL2's event shape,
 keeps them by the Launch rules (a Month-or-finer date inside the window; a stored one that goes coarser or out of the window is
 marked `in_window = 0`, not deleted) and holds the table that says which Events the list shows by default (`group`). `GET /events`
-and `GET /events/:id` serve them (docs/api.md). Not yet polled: nothing fills the tables until the poller fetches `events/upcoming`.
+and `GET /events/:id` serve them (docs/api.md); the tick's Events step fills them (below).
 
 ## Polling Launch Library 2
 
@@ -233,6 +233,17 @@ When the new target is not one we keep (coarser than Month, or beyond the window
 created when LL2 next offers one. Nothing is inferred from silence, from LL2's free-text update notes,
 or reversed later. L and M are starting guesses; the owner tunes them after watching real scrubs.
 
+### Events
+
+The tick's Events step (`src/events/poll.ts`, #28) runs after the Launch work and on its own clock, `poll_state.events_next_at`: a tick
+before it does nothing here. A fetch is two calls, `events/upcoming` at detailed level (to the window's end) and `events/previous` at
+normal level (the most recent 40, which keeps Events that have just happened), each counted as a lookup against the same hourly budget, so
+when the budget is short it waits ten minutes. A throttled or failing LL2 backs the whole tick off, as for Launches. The next fetch is
+five minutes on while an Event with an hour-or-better date is within `EVENTS_HOT_LEAD_MINUTES` of now, or its webcast is live, and an
+hour on otherwise. The tick's wake time includes the next fetch, the moment an Event becomes hot and the moment one leaves the list
+(its date, its duration and `EVENTS_RECENT_HOURS`); a tick that finds one has left makes the stored copies out of date once. The step
+reads a response's Events with a few queries and writes them in batches, and a replayed response writes nothing.
+
 ### Pad weather
 
 Each tick first reads one row (`poll_state.weather_next_due`); only when it is due does the Worker look for pads of upcoming
@@ -269,6 +280,10 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `LL2_REFERENCE_LINK_TYPES` | `Official Page` | Comma-separated LL2 types of a Launch's `info_urls` entries that become References |
 | `REFERENCE_SOCIAL_HOSTS` | social media and video hosts, as in `wrangler.jsonc` | Comma-separated hosts, with their subdomains, never made References |
 | `LL2_RECENT_HORIZON_HOURS` | `48` | How long a Launch that flew or was scrubbed stays in the list after its Target time (#47). A whole number of hours. |
+| `EVENTS_POLLING` | off if unset; `on` in `wrangler.jsonc` | Whether the tick fetches Events from LL2 (#28). Off in tests, which count every LL2 call. |
+| `EVENTS_IDLE_INTERVAL_MINUTES` | `60` | Time between Events fetches when no Event is near |
+| `EVENTS_HOT_INTERVAL_MINUTES` | `5` | Time between Events fetches while an Event with an hour-or-better date is within the hot lead of now, or its webcast is live |
+| `EVENTS_HOT_LEAD_MINUTES` | `120` | How far either side of its date an Event is hot |
 | `EVENTS_RECENT_HOURS` | `24` | How long after it ends an Event stays in `GET /events` (#28). A whole number of hours. |
 | `LL2_STREAM_EARLY_LOOKUP_MINUTES` | `1440` | Streams: how long before liftoff the early lookup is made |
 | `LL2_STREAM_LATE_LOOKUP_MINUTES` | `60` | Streams: how long before liftoff the late lookup is made |

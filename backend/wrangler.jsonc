@@ -36,6 +36,11 @@
     "LL2_RECENT_HORIZON_HOURS": "48",
     // How long after it ends an Event stays in the list (issue #28).
     "EVENTS_RECENT_HOURS": "24",
+    // Events from LL2 (issue #28): fetched about this often when idle and while one is under way or near. "on" starts it (off if unset).
+    "EVENTS_POLLING": "on",
+    "EVENTS_IDLE_INTERVAL_MINUTES": "60",
+    "EVENTS_HOT_INTERVAL_MINUTES": "5",
+    "EVENTS_HOT_LEAD_MINUTES": "120",
     "LL2_WINDOW_DAYS": "90",
     "LL2_CALLS_PER_HOUR": "15",
     "LL2_HOT_INTERVAL_MINUTES": "5",
