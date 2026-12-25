@@ -87,6 +87,7 @@ import app.rocketjunkie.visibility.SetHomePrompt
 import app.rocketjunkie.visibility.VisibilityEstimate
 import app.rocketjunkie.visibility.estimate
 import app.rocketjunkie.visibility.launchVisibility
+import app.rocketjunkie.weather.SkyForecast
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -133,6 +134,7 @@ fun LaunchListRoute(
     val sightings = viewModel.environment.sightings
     val answers by sightings.sightings.collectAsState()
     val tuned by sightings.config.collectAsState()
+    val sky by viewModel.environment.ownSky.forecast.collectAsState()
     val loaded = state as? LaunchListState.Loaded
     // Looked at again each minute, which is as fine as the delay it waits for.
     val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
@@ -156,6 +158,7 @@ fun LaunchListRoute(
         lateReminders = exactReminders?.notice,
         sightingQuestion = question,
         visibilityConfig = tuned,
+        skyForecast = sky,
         onResetTuning = sightings::reset,
         onAllowExactReminders = exactReminders?.openSettings,
     )
@@ -249,6 +252,8 @@ fun LaunchListScreen(
     visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
     /** Puts the tuned distances back to their starting values. */
     onResetTuning: () -> Unit = {},
+    /** The forecast for Home when the user opted in to "Weather where you are"; null otherwise. */
+    skyForecast: SkyForecast? = null,
 ) {
     // What the user meets when the backend or the connection is down (#87), counted when it appears, not on each redraw.
     val usage = LocalUsage.current
@@ -291,7 +296,7 @@ fun LaunchListScreen(
                     }
                     is LaunchListState.Loaded -> LoadedList(
                         state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders,
-                        sightingQuestion, visibilityConfig, onResetTuning,
+                        sightingQuestion, visibilityConfig, onResetTuning, skyForecast,
                     )
                 }
             }
@@ -338,6 +343,7 @@ private fun LoadedList(
     sightingQuestion: SightingQuestion?,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
+    skyForecast: SkyForecast?,
 ) {
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
@@ -349,8 +355,8 @@ private fun LoadedList(
         LaunchTiming.rows(shown, moment.wall, settings.recentFor)
     }
     val spotlight = LaunchTiming.spotlight(rows)
-    val visibilities = remember(rows, home, visibilityConfig) {
-        rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig) }
+    val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
+        rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
     fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
@@ -392,11 +398,11 @@ private fun LoadedList(
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
                 item(key = spotlight.launch.id) {
-                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome, onResetTuning)
+                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome, onResetTuning, skyForecast)
                 }
             }
             items(members.filter { it != spotlight }, key = { it.launch.id }) {
-                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome, onResetTuning)
+                LaunchRowView(it, display, onOpen, it.launch.id in followed, onFollow, estimate(it), onSetHome, onResetTuning, skyForecast)
             }
         }
     }
@@ -413,6 +419,7 @@ private fun SpotlightCard(
     estimate: VisibilityEstimate?,
     onChangeHome: () -> Unit,
     onResetTuning: () -> Unit,
+    skyForecast: SkyForecast?,
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
@@ -439,7 +446,7 @@ private fun SpotlightCard(
                 } else {
                     TimingText(timing, display)
                 }
-                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather) }
+                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
                 val url = launch.watchUrl
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -531,6 +538,7 @@ private fun LaunchRowView(
     estimate: VisibilityEstimate?,
     onChangeHome: () -> Unit,
     onResetTuning: () -> Unit,
+    skyForecast: SkyForecast?,
 ) {
     val launch = row.launch
     Surface(
@@ -554,7 +562,7 @@ private fun LaunchRowView(
                     if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RowTimingText(row.timing, display)
                     RowStatus(launch)
-                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather) }
+                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
                 }
             }
             // Beside the row's own tap target, not in it, so following does not open the Launch.

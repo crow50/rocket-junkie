@@ -24,6 +24,9 @@ import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.InMemorySightingPersistence
 import app.rocketjunkie.visibility.SightingStore
 import app.rocketjunkie.visibility.launchToAskAbout
+import app.rocketjunkie.weather.InMemoryOwnSkyPersistence
+import app.rocketjunkie.weather.OwnSky
+import app.rocketjunkie.weather.SkyFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +49,8 @@ class LaunchPageEnvironment(
     val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
     /** The user's answers and the thresholds they tune; the same store as the list's. */
     val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
+    /** "Weather where you are" and its forecast; the same as the list's. */
+    val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -86,6 +91,7 @@ fun LaunchPageRoute(
     val followed by environment.follows.followed.collectAsState()
     val home by environment.home.collectAsState()
     val tuned by environment.sightings.config.collectAsState()
+    val sky by environment.ownSky.forecast.collectAsState()
     val answers by environment.sightings.sightings.collectAsState()
     val moment = rememberMoment(environment)
     // The same question as the list's, asked here too: this is where the viewer is while watching the stream.
@@ -108,6 +114,7 @@ fun LaunchPageRoute(
         home = home,
         onSetHome = onSetHome,
         visibilityConfig = tuned,
+        skyForecast = sky,
         onResetTuning = environment.sightings::reset,
         sightingQuestion = question,
     )

@@ -7,6 +7,11 @@ import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.follow.visibilitiesAtHome
+import app.rocketjunkie.weather.SkyForecast
+import app.rocketjunkie.weather.SkyFetcher
+import app.rocketjunkie.weather.OwnSky
+import app.rocketjunkie.weather.InMemoryOwnSkyPersistence
+import app.rocketjunkie.visibility.VisibilityConfig
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.InMemorySightingPersistence
 import app.rocketjunkie.visibility.SightingStore
@@ -50,6 +55,8 @@ class LaunchListEnvironment(
     val exactAlarms: ExactAlarmSetup? = null,
     /** The user's "Did you see it?" answers and the Visibility thresholds they tune; kept on this phone only. */
     val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
+    /** "Weather where you are": the user's opt-in, and the forecast it fetched for Home. Off, and fetching nothing, unless the app wires it. */
+    val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -78,13 +85,19 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         }
         // Each list that arrives, and each change of Home, may make Launches worth following.
         viewModelScope.launch {
-            combine(controller.state, environment.home, environment.sightings.config, ::Triple).collect { (state, home, config) ->
+            combine(controller.state, environment.home, environment.sightings.config, environment.ownSky.forecast) { state, home, config, sky ->
+                listOf(state, home, config, sky)
+            }.collect { (state, home, config, sky) ->
                 if (state is LaunchListState.Loaded) {
                     withContext(Dispatchers.IO) {
-                        environment.follows.autoFollow(visibilitiesAtHome(state.launches, home, config))
+                        environment.follows.autoFollow(visibilitiesAtHome(state.launches, home as GeoPoint?, config as VisibilityConfig, sky as SkyForecast?))
                     }
                 }
             }
+        }
+        // The user's opt-in or Home changed: get the forecast for where Home is now, or forget it.
+        viewModelScope.launch {
+            combine(environment.ownSky.enabled, environment.home) { _, home -> home }.collect { home -> environment.ownSky.refresh(home) }
         }
     }
 
@@ -120,6 +133,8 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
             while (true) {
                 loadSettings()
                 controller.refresh()
+                // Only fetches when opted in and what is held has expired or is for another place.
+                environment.ownSky.refresh(environment.home.value)
                 delay(_settings.value.refreshEvery.toMillis())
             }
         }

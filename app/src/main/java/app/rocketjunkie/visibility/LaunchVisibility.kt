@@ -1,6 +1,7 @@
 package app.rocketjunkie.visibility
 
 import app.rocketjunkie.launchlist.ApiLaunch
+import app.rocketjunkie.weather.SkyForecast
 
 /** What a Launch has to show about Visibility; a Launch with nothing to show has none of these. */
 sealed interface LaunchVisibility {
@@ -16,14 +17,20 @@ val LaunchVisibility?.estimate: VisibilityEstimate?
 
 /**
  * The Visibility of [launch] from [home], or null when it has none: no Pad position, a Date TBD or
- * Time TBD Launch, or a try that is already over. Sky cover is not known yet (#16), so none is given.
+ * Time TBD Launch, or a try that is already over. The sky cover at Home is [sky]'s forecast for the Target time when the
+ * user opted in to "Weather where you are" (#16) and the forecast reaches it; otherwise it is not known.
  */
-fun launchVisibility(launch: ApiLaunch, home: GeoPoint?, config: VisibilityConfig = VisibilityConfig.Default): LaunchVisibility? {
+fun launchVisibility(
+    launch: ApiLaunch,
+    home: GeoPoint?,
+    config: VisibilityConfig = VisibilityConfig.Default,
+    sky: SkyForecast? = null,
+): LaunchVisibility? {
     val pad = launch.padPosition ?: return null
     val targetTime = launch.targetTime ?: return null
     if (launch.dateTbd || launch.timeTbd || launch.state.isOutcome || launch.overdue) return null
     if (!isKnownToTheHour(launch.targetTimePrecision)) return null
     if (home == null) return LaunchVisibility.NeedsHome
-    return estimateVisibility(home, pad, targetTime, launch.targetTimePrecision, skyCoverPercent = null, config = config)
+    return estimateVisibility(home, pad, targetTime, launch.targetTimePrecision, skyCoverPercent = sky?.skyCoverAt(targetTime), config = config)
         ?.let(LaunchVisibility::Estimated)
 }

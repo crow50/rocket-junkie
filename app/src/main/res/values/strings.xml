@@ -25,6 +25,7 @@
     <string name="visibility_sky">Cloud cover</string>
     <string name="visibility_sky_percent">%1$d%%</string>
     <string name="visibility_sky_unknown">Not known yet</string>
+    <string name="visibility_own_sky_detail">Cloud cover is the forecast for your area (your location rounded to about 11 km), from %1$s, fetched at %2$s. Settings > Weather where you are turns it off.</string>
     <string name="visibility_pad_sky">Cloud over the pad</string>
     <string name="visibility_pad_sky_detail">Forecast by %1$s for %2$s. This is the weather at the launch site, not over you, and it does not change the estimate above.</string>
     <string name="visibility_rule_overcast">Too cloudy: more than %1$d%% of the sky is expected to be covered.</string>
@@ -170,10 +171,18 @@
     <string name="error_reports_body">Off unless you turn it on. If the app crashes, it sends the developer one report, so the crash can be fixed.</string>
     <string name="error_reports_includes">A report holds the kind of error and where in the app\'s code it happened, the app version, and your phone\'s model and Android version.</string>
     <string name="error_reports_usage">It also sends usage events while you use the app: which screen you are on, and when you follow or unfollow a Launch, set or clear Home (and whether you typed it or used your phone\'s location, and about how long that took), answer \"Did you see it?\", change the theme, open an alert, or open the \"Why am I seeing this?\" or the visibility explanation. It also counts whether you allow notifications or exact reminders, whether a reminder came on time or late, when a push arrives, and when the list shows no connection, an error or old data. Each event is a fixed name with the app version, your phone\'s make and model, Android version, language and screen size.</string>
-    <string name="error_reports_excludes">It never holds your exact location, where Home is, which Launches you follow, an ID for you or your phone, or the error\'s message text. Of your connection, usage events keep only a country, and crash reports keep only the network part of your IP address with the rest masked, never the whole address. Turn this off at any time.</string>
+    <string name="error_reports_excludes">It never holds your exact location, where Home is, which Launches you follow, an ID for you or your phone, or the error\'s message text. Of your connection, usage events keep only a country, and crash reports keep only the network part of your IP address with the rest masked, never the whole address. Turn this off at any time. Separately, if you turn on Weather where you are, your location rounded to about 11 km goes to a weather service (never to us), as that setting says.</string>
     <string name="theme">Theme</string>
     <!-- Settings: location, theme, what is sent, legal and info links, and which build this is. -->
     <string name="settings">Settings</string>
+    <string name="own_sky_title">Weather where you are</string>
+    <string name="own_sky_switch">Use the forecast for your area</string>
+    <string name="own_sky_body">Off. Turn it on and the visibility estimate uses forecast cloud cover where you are.</string>
+    <string name="own_sky_body_on">On. Home, rounded to about 11 km, goes to the weather service to get the forecast.</string>
+    <string name="own_sky_dialog_title">Send your area to a weather service?</string>
+    <string name="own_sky_dialog_body">To get the cloud cover forecast where you are, the app will send your location, rounded to about 11 km (one decimal place), and your phone\'s IP address to the National Weather Service in the US or to MET Norway elsewhere. They can see that a phone at that area asked, and when. Nothing goes to us. Without this the estimate has no cloud cover. You can turn it off at any time, which deletes the forecast kept on this phone.</string>
+    <string name="own_sky_dialog_on">Turn on</string>
+    <string name="own_sky_dialog_cancel">Cancel</string>
     <string name="quiet_hours_title">Quiet hours</string>
     <string name="quiet_hours_switch">Hold alerts at night</string>
     <string name="quiet_hours_body">Alerts that would come in this window wait until it ends. A reminder that would come after liftoff is dropped.</string>

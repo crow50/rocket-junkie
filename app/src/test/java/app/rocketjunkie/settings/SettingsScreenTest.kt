@@ -38,6 +38,7 @@ class SettingsScreenTest {
         serverCommit: String? = "a359154",
         privacyPolicyUrl: String? = null,
         quietHours: QuietHoursOption? = null,
+        ownSky: OwnSkyOption? = null,
     ) = composeRule.setContent {
         SettingsScreen(
             locationSaved = false,
@@ -49,6 +50,7 @@ class SettingsScreenTest {
             privacyPolicyUrl = privacyPolicyUrl,
             onBack = {},
             quietHours = quietHours,
+            ownSky = ownSky,
         )
     }
 
@@ -92,6 +94,47 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Hold alerts at night").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("From").assertCountEquals(0)
         composeRule.onAllNodesWithText("Still alert for launches I could see").assertCountEquals(0)
+    }
+
+    @Test
+    fun weatherWhereYouAreIsOffAndTurningItOnFirstSaysWhatItRevealsAndNeedsAYes() {
+        val changes = mutableListOf<Boolean>()
+        show(ownSky = OwnSkyOption(enabled = false) { changes += it })
+
+        composeRule.onNodeWithText("Weather where you are").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Use the forecast for your area").performScrollTo().performClick()
+
+        // Nothing changed yet: the dialog says what is sent and to whom.
+        assertEquals(emptyList<Boolean>(), changes)
+        composeRule.onNodeWithText("Send your area to a weather service?").assertIsDisplayed()
+        composeRule.onNodeWithText("rounded to about 11 km", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("IP address", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Nothing goes to us.", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithText("Turn on").performClick()
+        assertEquals(listOf(true), changes)
+    }
+
+    @Test
+    fun cancellingTheWeatherDialogLeavesItOff() {
+        val changes = mutableListOf<Boolean>()
+        show(ownSky = OwnSkyOption(enabled = false) { changes += it })
+        composeRule.onNodeWithText("Use the forecast for your area").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(emptyList<Boolean>(), changes)
+        composeRule.onAllNodesWithText("Send your area to a weather service?").assertCountEquals(0)
+    }
+
+    @Test
+    fun turningWeatherWhereYouAreOffNeedsNoQuestion() {
+        val changes = mutableListOf<Boolean>()
+        show(ownSky = OwnSkyOption(enabled = true) { changes += it })
+
+        composeRule.onNodeWithText("Use the forecast for your area").performScrollTo().performClick()
+
+        assertEquals(listOf(false), changes)
+        composeRule.onAllNodesWithText("Send your area to a weather service?").assertCountEquals(0)
     }
 
     @Test
