@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,9 +62,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.GeoPoint
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Duration
 
 /** Why the phone's location could not be used. */
 private enum class LocationProblem { NoPermission, SwitchedOff, NoLocation }
@@ -76,6 +80,7 @@ private enum class LocationProblem { NoPermission, SwitchedOff, NoLocation }
 @Composable
 fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     val context = LocalContext.current
+    val usage = LocalUsage.current
     val saved = remember(store) { store.home() }
     var latitude by rememberSaveable { mutableStateOf(saved?.latitude?.let(::formatCoordinate).orEmpty()) }
     var longitude by rememberSaveable { mutableStateOf(saved?.longitude?.let(::formatCoordinate).orEmpty()) }
@@ -97,16 +102,18 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { search?.cancel() } }
 
-    fun set(point: GeoPoint) {
+    fun set(point: GeoPoint, how: UsageEvent) {
         stopSearching()
         store.setHome(point)
+        // How it was set (#87), never where; the phone's way also says how long the wait was (#92).
+        usage(how)
         onDone()
     }
 
     /** Saves what was typed, or says it is not a place. Used by Save and by the keyboard's Done key. */
     fun saveTyped() {
         val point = parsePoint(latitude, longitude)
-        if (point == null) invalid = true else set(point)
+        if (point == null) invalid = true else set(point, UsageEvent.HomeSetTyped)
     }
 
     // While a coordinate field has focus, keep Save in view above the keyboard (#95). The scroll
@@ -129,6 +136,7 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
         if (!isLocationSwitchedOn(context)) return fail(LocationProblem.SwitchedOff)
         val cancel = CancellationSignal()
         search = cancel
+        val startedAt = SystemClock.elapsedRealtime()
         requestCoarseLocation(
             context,
             cancel,
@@ -141,7 +149,11 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
         ) { found ->
             search = null
             refining = false
-            if (found == null) fail(LocationProblem.NoLocation) else set(found)
+            if (found == null) {
+                fail(LocationProblem.NoLocation)
+            } else {
+                set(found, UsageEvent.forPhoneLocationWait(Duration.ofMillis(SystemClock.elapsedRealtime() - startedAt)))
+            }
         }
     }
 

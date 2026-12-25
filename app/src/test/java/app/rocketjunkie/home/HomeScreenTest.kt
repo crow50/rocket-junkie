@@ -8,6 +8,7 @@ import android.location.LocationManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,7 +41,11 @@ class HomeScreenTest {
     private var done = 0
     private val store by lazy { HomeStore(composeRule.activity) }
 
-    private fun show() = composeRule.setContent { HomeRoute(store, onDone = { done++ }) }
+    private val usage = mutableListOf<UsageEvent>()
+
+    private fun show() = composeRule.setContent {
+        CompositionLocalProvider(LocalUsage provides { usage += it }) { HomeRoute(store, onDone = { done++ }) }
+    }
 
     private fun type(field: String, text: String) {
         composeRule.onNodeWithText(field).performTextClearance()
@@ -182,6 +189,27 @@ class HomeScreenTest {
 
         assertEquals(GeoPoint(28.39, -80.6), store.home())
         assertEquals(1, done)
+    }
+
+    @Test
+    fun howHomeWasSetIsCountedTypedOrFromThePhoneWithTheWait() {
+        show()
+        save("28.5", "-80.6")
+        assertEquals(listOf(UsageEvent.HomeSetTyped), usage)
+    }
+
+    @Test
+    fun theFixFromThePhoneIsCountedByHowLongTheWaitWas() {
+        grantLocation()
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        show()
+
+        usePhoneLocation()
+        composeRule.runOnUiThread { phoneIsAt(28.39, -80.6) }
+        composeRule.waitForIdle()
+
+        // The fake fix arrives at once, so the wait is the shortest kind. Never where.
+        assertEquals(listOf(UsageEvent.HomeSetPhoneUnder5s), usage)
     }
 
     @Test

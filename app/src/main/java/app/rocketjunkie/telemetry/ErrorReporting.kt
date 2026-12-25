@@ -1,6 +1,12 @@
 package app.rocketjunkie.telemetry
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.sentry.ITransportFactory
 import io.sentry.KeyValueCollectionBehavior
@@ -103,6 +109,39 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     HomeSet("home_set"),
     HomeCleared("home_cleared"),
 
+    // Outcomes (#87): does it work, and what do people meet. Fixed names, never a Launch, Stream, place or time.
+    /** The system asked to allow notifications, and this was the answer. */
+    NotificationsAllowed("notifications_allowed"),
+    NotificationsDenied("notifications_denied"),
+
+    /** The user turned on exact alarms, so reminders are no longer late by default. */
+    ExactAlarmsTurnedOn("exact_alarms_turned_on"),
+
+    /**
+     * How Home was set, besides [HomeSet]: typed, or from the phone's location with how long the wait was
+     * (#92). Never where.
+     */
+    HomeSetTyped("home_set_typed"),
+    HomeSetPhoneUnder5s("home_set_phone_under_5s"),
+    HomeSetPhone5To15s("home_set_phone_5_to_15s"),
+    HomeSetPhone15To30s("home_set_phone_15_to_30s"),
+    HomeSetPhoneOver30s("home_set_phone_over_30s"),
+
+    /** What the user met on the list: no connection, a failed refresh or error screen, or the stale-data warning. Counted when it appears. */
+    ListOffline("list_offline"),
+    ListFailed("list_failed"),
+    ListStale("list_stale"),
+
+    /** A push data message about a Launch arrived and was readable. The other half of "did my alert come". */
+    PushReceived("push_received"),
+
+    // Where people look.
+    /** "Why am I seeing this?" (the Provenance sheet) was opened. */
+    ProvenanceSheetOpened("provenance_sheet_opened"),
+
+    /** The Visibility explanation was opened. */
+    VisibilitySheetOpened("visibility_sheet_opened"),
+
     /** The answers to "Did you see it?". */
     SightingSaw("sighting_saw"),
     SightingDidNotSee("sighting_did_not_see"),
@@ -111,6 +150,14 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
 
     companion object {
         fun named(name: String?): UsageEvent? = entries.firstOrNull { it.eventName == name }
+
+        /** How a wait of [wait] for the phone's location, ending in a Home, is counted. */
+        fun forPhoneLocationWait(wait: Duration): UsageEvent = when {
+            wait < Duration.ofSeconds(5) -> HomeSetPhoneUnder5s
+            wait < Duration.ofSeconds(15) -> HomeSetPhone5To15s
+            wait < Duration.ofSeconds(30) -> HomeSetPhone15To30s
+            else -> HomeSetPhoneOver30s
+        }
 
         /** How a reminder that arrived [lateness] after its time is counted. Early (a clock change) counts as on time. */
         fun forReminder(lateness: Duration): UsageEvent = when {
@@ -127,6 +174,19 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
  * provides the real one (which counts only if the user opted in); a screen drawn without it, as in a test, counts nothing.
  */
 val LocalUsage = staticCompositionLocalOf<(UsageEvent) -> Unit> { {} }
+
+/** Counts [event] when this enters the screen, once however often it is redrawn or turned (a sheet that was opened). */
+@Composable
+fun CountOnce(event: UsageEvent) {
+    val usage = LocalUsage.current
+    var counted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!counted) {
+            counted = true
+            usage(event)
+        }
+    }
+}
 
 /** Starts and stops the thing that sends reports. A fake in tests, [SentryReporter] in the app. */
 interface Reporter {

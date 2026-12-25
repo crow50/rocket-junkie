@@ -73,7 +73,10 @@ class MainActivity : ComponentActivity() {
     private var alertedStreamId by mutableStateOf<String?>(null)
 
     /** Nothing to do with the answer: reminders are set either way, and show once allowed. */
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Counted only if the user opted in.
+        (application as RocketJunkieApp).errorReporting.record(if (granted) UsageEvent.NotificationsAllowed else UsageEvent.NotificationsDenied)
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -226,7 +229,11 @@ class MainActivity : ComponentActivity() {
                                             ErrorReportsOption(enabled = reportsOn, onChange = {
                                                 reportsOn = it
                                                 reporting.setEnabled(it)
-                                                if (it) reporting.record(UsageEvent.ReportingTurnedOn)
+                                                if (it) {
+                                                    reporting.record(UsageEvent.ReportingTurnedOn)
+                                                    // The screen already showing would otherwise never be counted: its event was dropped while off.
+                                                    reporting.record(screen)
+                                                }
                                             })
                                         } else {
                                             null

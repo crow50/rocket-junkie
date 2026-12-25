@@ -85,6 +85,7 @@ import app.rocketjunkie.visibility.SetHomePrompt
 import app.rocketjunkie.visibility.estimate
 import app.rocketjunkie.visibility.launchVisibility
 import app.rocketjunkie.telemetry.LocalUsage
+import app.rocketjunkie.telemetry.CountOnce
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.watch.LocalStreamPlayer
 import app.rocketjunkie.watch.PictureInPictureWhen
@@ -411,6 +412,7 @@ private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: ()
     val sheet = provenanceSheet(why.provenance, why.statement, why.evidence, now, LocalContext.current.resources, display)
     // Read here: the sheet is its own window, which would bring the platform's handler back.
     val uris = LocalUriHandler.current
+    CountOnce(UsageEvent.ProvenanceSheetOpened)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.why_title), style = MaterialTheme.typography.titleLarge)
