@@ -130,8 +130,8 @@ Events (#28; spacewalks, dockings, landings) do not use the tables above. They h
 `event_reference` (migration `0011_events.sql`), always Asserted by Launch Library 2, with the provenance in their own columns
 ([ADR-0011](../docs/adr/0011-events-have-their-own-tables-with-inline-provenance.md)). `src/events/` reads LL2's event shape,
 keeps them by the Launch rules (a Month-or-finer date inside the window; a stored one that goes coarser or out of the window is
-marked `in_window = 0`, not deleted) and holds the table that says which Events the list shows by default (`group`). Not yet
-polled or served: that is the next change.
+marked `in_window = 0`, not deleted) and holds the table that says which Events the list shows by default (`group`). `GET /events`
+and `GET /events/:id` serve them (docs/api.md). Not yet polled: nothing fills the tables until the poller fetches `events/upcoming`.
 
 ## Polling Launch Library 2
 
@@ -269,6 +269,7 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `LL2_REFERENCE_LINK_TYPES` | `Official Page` | Comma-separated LL2 types of a Launch's `info_urls` entries that become References |
 | `REFERENCE_SOCIAL_HOSTS` | social media and video hosts, as in `wrangler.jsonc` | Comma-separated hosts, with their subdomains, never made References |
 | `LL2_RECENT_HORIZON_HOURS` | `48` | How long a Launch that flew or was scrubbed stays in the list after its Target time (#47). A whole number of hours. |
+| `EVENTS_RECENT_HOURS` | `24` | How long after it ends an Event stays in `GET /events` (#28). A whole number of hours. |
 | `LL2_STREAM_EARLY_LOOKUP_MINUTES` | `1440` | Streams: how long before liftoff the early lookup is made |
 | `LL2_STREAM_LATE_LOOKUP_MINUTES` | `60` | Streams: how long before liftoff the late lookup is made |
 | `LL2_STREAM_TYPE_ORDER` | *(the eight LL2 types)* | Comma-separated LL2 type names, best first |

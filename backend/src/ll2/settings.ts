@@ -118,6 +118,11 @@ function baseUrl(env: Env): string {
   return url.origin;
 }
 
+/** How long after it ends an Event stays in the list (#28), in hours. Default 24 (a day). */
+export function parseEventRecentHours(env: Env): number {
+  return wholeNumber(env, "EVENTS_RECENT_HOURS", 24);
+}
+
 /** How long after its Target time a flown or scrubbed Launch stays in the list (#47), in hours. Default 48. */
 export function parseRecentHorizonHours(env: Env): number {
   return wholeNumber(env, "LL2_RECENT_HORIZON_HOURS", 48);
