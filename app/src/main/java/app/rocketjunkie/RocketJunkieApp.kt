@@ -41,6 +41,10 @@ import app.rocketjunkie.telemetry.UmamiReporter
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
 import app.rocketjunkie.visibility.Visibility
+import app.rocketjunkie.weather.HttpGet
+import app.rocketjunkie.weather.HttpSkyFetcher
+import app.rocketjunkie.weather.OwnSky
+import app.rocketjunkie.weather.SharedPreferencesOwnSkyPersistence
 import app.rocketjunkie.visibility.SightingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -111,6 +115,17 @@ open class RocketJunkieApp : Application() {
 
     private val exactAlarms by lazy { AndroidExactAlarmSetup(this) }
 
+    /**
+     * "Weather where you are" (#16): off until the user turns it on. It is the one thing that sends anything about the
+     * user: Home, rounded to one decimal, to a weather service, with a User-Agent that names the app and project.
+     */
+    val ownSky by lazy {
+        OwnSky(
+            SharedPreferencesOwnSkyPersistence(this),
+            HttpSkyFetcher(HttpGet.Real("RocketJunkie/${BuildConfig.VERSION_NAME} (https://github.com/crow50/rocket-junkie)")),
+        )
+    }
+
     /** The user's quiet hours, and the rule that holds an alert inside them unless the Launch is Likely or Possible to be seen (#39). */
     val quietHoursStore: QuietHoursStore by lazy { SharedPreferencesQuietHoursStore(this) }
     val quietHoursGate by lazy {
@@ -119,7 +134,7 @@ open class RocketJunkieApp : Application() {
             val cached = SharedPreferencesLaunchCache(this).load() ?: return@QuietHoursGate false
             val launch = runCatching { LaunchListJson.parse(cached.body, cached.freshness.serverTime) }.getOrNull()
                 ?.launches?.firstOrNull { it.id == launchId } ?: return@QuietHoursGate false
-            val seen = visibilityAtHome(launch, homeStore.home(), sightings.config.value)
+            val seen = visibilityAtHome(launch, homeStore.home(), sightings.config.value, ownSky.forecast.value)
             seen == Visibility.Likely || seen == Visibility.Possible
         }
     }
@@ -157,6 +172,7 @@ open class RocketJunkieApp : Application() {
         alerts = alerts,
         exactAlarms = exactAlarms,
         sightings = sightings,
+        ownSky = ownSky,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */
@@ -168,5 +184,6 @@ open class RocketJunkieApp : Application() {
         follows = follows,
         home = homeStore.updates,
         sightings = sightings,
+        ownSky = ownSky,
     )
 }

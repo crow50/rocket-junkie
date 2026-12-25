@@ -30,6 +30,7 @@ import app.rocketjunkie.R
 import app.rocketjunkie.telemetry.CountOnce
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.launchlist.PadWeather
+import app.rocketjunkie.weather.SkyForecast
 import app.rocketjunkie.launchlist.currentLocale
 import androidx.compose.runtime.remember
 import java.time.ZoneId
@@ -46,6 +47,7 @@ internal fun VisibilitySheet(
     onResetTuning: () -> Unit,
     onDismiss: () -> Unit,
     padWeather: PadWeather? = null,
+    ownSky: SkyForecast? = null,
 ) {
     // The same units as the rest of the app.
     val format = RocketFormat(currentLocale())
@@ -83,6 +85,7 @@ internal fun VisibilitySheet(
                     )
                 }
             }
+            ownSky?.let { OwnSkyNote(it) }
             padWeather?.let { PadWeatherNote(it) }
             val tuned = estimate.config.tunedPercent
             if (tuned != 0) {
@@ -108,6 +111,21 @@ internal fun VisibilitySheet(
                 Text(stringResource(R.string.visibility_change_home))
             }
         }
+    }
+}
+
+/** Where the sky cover over the user came from: the opt-in forecast, its service, and the credit that service asks for. */
+@Composable
+private fun OwnSkyNote(sky: SkyForecast) {
+    val zone = ZoneId.systemDefault()
+    val time = remember(sky, zone) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(sky.retrievedAt.atZone(zone)) }
+    Column(modifier = Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) {}) {
+        Text(
+            stringResource(R.string.visibility_own_sky_detail, sky.source, time),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        sky.credit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

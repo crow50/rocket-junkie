@@ -78,6 +78,21 @@ connection tried.
 A message that is not on the list is dropped by `scrubEvent`, and a crash never keeps one, so the list cannot
 grow by accident: adding an event is a change to the enum, to this table and to the text in the switch's sheet.
 
+## Weather where you are (the one other thing that leaves the phone)
+
+Off until the user turns it on in Settings, after a dialog that says what it reveals (#16). When on, the phone asks the
+National Weather Service (a place in the US) or MET Norway (anywhere else, or where the Service does not cover it) for the
+cloud cover forecast where Home is, and uses it as the sky cover in the Visibility estimate.
+
+- **What is sent:** Home rounded to one decimal place (about 11 km), nothing else about the user. The services also see the
+  phone's IP address and the time, as any website does, and a `User-Agent` of `RocketJunkie/<version> (the project's address)`,
+  which names the app, not the phone or its owner.
+- **To whom:** the weather service only. Nothing goes to our Worker, GlitchTip or Umami, and no usage event says whether it is on.
+- **What is kept:** the forecast for that rounded place, on the phone, until it expires (15 minutes to 6 hours); turning the switch
+  off, or clearing Home, deletes it.
+- **Not the same as** the Worker's forecast for launch pads: that is fetched by the Worker from a pad's public coordinates and
+  involves no phone ([api.md](api.md#weather)).
+
 ## What a report holds
 
 Only these, for a crash in the app or an error in the Worker:

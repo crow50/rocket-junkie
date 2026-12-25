@@ -78,6 +78,7 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
+import app.rocketjunkie.weather.SkyForecast
 import app.rocketjunkie.visibility.VisibilityConfig
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
@@ -121,6 +122,8 @@ fun LaunchPageScreen(
     onResetTuning: () -> Unit = {},
     /** "Did you see it?" for this Launch, when it is time to ask; the same question as at the top of the list. */
     sightingQuestion: SightingQuestion? = null,
+    /** The forecast for Home when the user opted in to "Weather where you are"; null otherwise. */
+    skyForecast: SkyForecast? = null,
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -158,7 +161,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning, sightingQuestion)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning, sightingQuestion, skyForecast)
             }
         }
     }
@@ -177,6 +180,7 @@ private fun LoadedPage(
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
     sightingQuestion: SightingQuestion?,
+    skyForecast: SkyForecast?,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -184,7 +188,7 @@ private fun LoadedPage(
     val detail = state.detail
     val launch = detail.launch
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibility = remember(launch, home, visibilityConfig) { launchVisibility(launch, home, visibilityConfig) }
+    val visibility = remember(launch, home, visibilityConfig, skyForecast) { launchVisibility(launch, home, visibilityConfig, skyForecast) }
     val whys = whys(state)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
@@ -244,7 +248,7 @@ private fun LoadedPage(
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
             sightingQuestion?.let { SightingQuestionCard(it) }
-            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning, padWeather = launch.padWeather) }
+            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
             ScrubBanners(
                 state = state,
                 display = display,

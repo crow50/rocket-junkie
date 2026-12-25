@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -71,6 +72,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     /** Quiet hours for alerts (#39); null shows no control. */
     quietHours: QuietHoursOption? = null,
+    /** "Weather where you are" (#16); null shows no control. */
+    ownSky: OwnSkyOption? = null,
 ) {
     val uris = LocalUriHandler.current
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -113,6 +116,8 @@ fun SettingsScreen(
 
             quietHours?.let { QuietHoursSection(it) }
 
+            ownSky?.let { OwnSkySection(it) }
+
             errorReports?.let { ErrorReportsSection(it) }
 
             Section(R.string.settings_about)
@@ -125,6 +130,37 @@ fun SettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Versions(about)
         }
+    }
+}
+
+/** The opt-in for the forecast where the user is (#16). Off unless turned on. */
+class OwnSkyOption(val enabled: Boolean, val onChange: (Boolean) -> Unit)
+
+/** The switch, and before it can turn on, what turning it on reveals. */
+@Composable
+private fun OwnSkySection(option: OwnSkyOption) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    Section(R.string.own_sky_title)
+    SwitchRow(
+        title = stringResource(R.string.own_sky_switch),
+        detail = stringResource(if (option.enabled) R.string.own_sky_body_on else R.string.own_sky_body),
+        checked = option.enabled,
+        // Turning it off is at once; turning it on first says what it reveals.
+        onChange = { if (it) asking = true else option.onChange(false) },
+    )
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.own_sky_dialog_title)) },
+            text = { Text(stringResource(R.string.own_sky_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    option.onChange(true)
+                }) { Text(stringResource(R.string.own_sky_dialog_on)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.own_sky_dialog_cancel)) } },
+        )
     }
 }
 

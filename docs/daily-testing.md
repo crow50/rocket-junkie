@@ -14,6 +14,9 @@ with "Run workflow". Updating over the installed one keeps your data.
 - **Location (#95):** Settings > Location > Enter coordinates. Latitude, Longitude and Save all stay on screen
   with the keyboard up; typing the second number and pressing its action key saves and goes back. (Samsung's keyboard
   calls that key "Next"; it saves.)
+- **Weather where you are (#16):** Settings > Weather where you are is off. Turning it on first says what it reveals (your location
+  rounded to about 11 km and your phone's address go to the weather service). Then the Visibility sheet shows the forecast cloud
+  cover for your area with its source, and "Too cloudy" can settle an estimate. Turning it off deletes the forecast.
 - **Visibility chip:** set Home; the chip on a Launch says Likely, Possible or Unlikely; tap it for the numbers. Once the Worker has a
   forecast it also shows "Cloud over the pad" with its source (and MET Norway's credit outside the US).
 - **Follow:** star a Launch; the reminders come at 24 h, 1 h and 10 min before.
@@ -27,9 +30,7 @@ with "Run workflow". Updating over the installed one keeps your data.
 
 ## Not built yet
 
-- Cloud cover over you (#16): the Visibility sheet still says "Not known yet" for your own sky, so Likely is capped at Possible.
-  The forecast cloud over the launch pad is shown beside it (from the Worker, once it has fetched one); it does not change the
-  estimate. Landing sites, and the opt-in for weather at your own location, are not built.
+- Landing sites' weather (#16): the Worker does not store their coordinates yet.
 - Quiet hours and battery-saver measurements for alerts (#39); alerts for events, date changes and stream-live
   reminders as follows (#116); alerts only when the app is in the background (#106).
 - "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).

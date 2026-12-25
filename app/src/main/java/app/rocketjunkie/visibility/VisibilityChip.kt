@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.PadWeather
+import app.rocketjunkie.weather.SkyForecast
 
 /** Test tags for the parts of Visibility a test needs to find. */
 object VisibilityTags {
@@ -105,6 +106,8 @@ fun ExplainedVisibilityChip(
     onResetTuning: () -> Unit = {},
     /** The forecast cloud over the Pad, shown in the sheet apart from the estimate; null when there is none. */
     padWeather: PadWeather? = null,
+    /** The forecast for Home when the user opted in to "Weather where you are"; the sheet says where the sky cover came from. */
+    ownSky: SkyForecast? = null,
 ) {
     var explaining by rememberSaveable { mutableStateOf(false) }
     Box(
@@ -130,6 +133,7 @@ fun ExplainedVisibilityChip(
             },
             onDismiss = { explaining = false },
             padWeather = padWeather,
+            ownSky = ownSky,
         )
     }
 }
