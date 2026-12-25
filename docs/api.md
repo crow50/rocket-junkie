@@ -68,6 +68,8 @@ countdown, using the flags below.
       "name": "Falcon 9 Block 5 | Starlink Group 12-1",
       "status": "Go for Launch",
       "statusAbbrev": "Go",
+      "state": "go",
+      "overdueAfter": "2026-12-12T07:45:00.000Z",
       "targetTime": "2026-12-12T03:15:00Z",
       "targetTimePrecision": "Minute",
       "dateTbd": false,
@@ -174,6 +176,8 @@ countdown, using the flags below.
       "name": "Electron | Synthetic Payload A",
       "status": "To Be Determined",
       "statusAbbrev": "TBD",
+      "state": "to-be-confirmed",
+      "overdueAfter": "2026-12-21T00:00:00.000Z",
       "targetTime": "2026-12-20T00:00:00Z",
       "targetTimePrecision": "Day",
       "dateTbd": false,
@@ -213,6 +217,8 @@ countdown, using the flags below.
       "name": "Falcon Heavy | Synthetic TBC",
       "status": "To Be Confirmed",
       "statusAbbrev": "TBC",
+      "state": "to-be-confirmed",
+      "overdueAfter": null,
       "targetTime": "2027-01-15T00:00:00Z",
       "targetTimePrecision": "Month",
       "dateTbd": true,
@@ -267,6 +273,8 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "name": "Falcon 9 Block 5 | Starlink Group 12-1",
     "status": "Go for Launch",
     "statusAbbrev": "Go",
+    "state": "go",
+    "overdueAfter": "2026-12-12T07:45:00.000Z",
     "targetTime": "2026-12-12T03:15:00Z",
     "targetTimePrecision": "Minute",
     "dateTbd": false,
@@ -381,6 +389,8 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `statusAbbrev` | string or null | LL2's abbreviation for the status, as given. |
 | `targetTime` | string or null | The Target time, ISO 8601 UTC, as LL2 gives it. For Date TBD and Time TBD it is a placeholder, not a moment. |
 | `targetTimePrecision` | string or null | LL2's precision name, exactly as given (for example `Second`, `Hour`, `Day`, `Month`). Values not seen before pass through. |
+| `state` | string | The category of `status`, decided by the Worker so a status LL2 adds later needs no app release: `go`, `to-be-confirmed`, `hold`, `in-flight`, `success`, `failure`, `scrubbed` or `unknown`. Go for Launch is `go`; To Be Confirmed and To Be Determined are `to-be-confirmed`; On Hold is `hold`; Launch in Flight is `in-flight`; Launch Successful and Payload Deployed are `success`; Launch Failure and Launch was a Partial Failure are `failure`. A try we inferred Scrubbed is `scrubbed` whatever `status` says. A status we have not seen is `unknown`, and `status` still has its name as LL2 gave it. |
+| `overdueAfter` | string or null | When the Launch becomes overdue (its time and window have passed with no news): ISO 8601 UTC, to compare with the server's time. At or after it, the Launch is overdue. The later of `targetTime` and `windowEnd`; for Time TBD, the end of the `targetTime`'s UTC day. `null` when it never is: `success`, `failure`, `scrubbed`, `in-flight`, Date TBD, or no `targetTime`. It is an instant, not a flag, because the body is a stored copy and must not change with the clock. |
 | `dateTbd` | boolean | Date TBD: the day is not known. No countdown, no alerts. |
 | `timeTbd` | boolean | Time TBD: the day is known but the hour is not. No countdown, no alerts. |
 | `windowStart`, `windowEnd` | string or null | The launch window, ISO 8601 UTC. |
@@ -416,6 +426,10 @@ one and is tried again in 15 minutes. `weather` carries the forecast hour neares
 | `provenance` | object | Always Asserted, by `source`, `method` `forecast`; `retrievedAt` is when the Worker fetched it. |
 
 It is the weather at the Pad, not over the viewer: a viewer far away has their own sky.
+
+### Server time
+
+The server's time is the HTTP `Date` header, on both `200` and `304` answers: the body is a stored copy and holds no clock. Compare `overdueAfter` with it, not with the phone's own clock. A client falls back to its own clock only when the header is missing.
 
 ### Date TBD and Time TBD
 
