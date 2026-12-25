@@ -82,6 +82,20 @@ export class Ll2Client {
     return u.toString();
   }
 
+  /** The Events feed (#28): `upcoming` (ahead, to the window's end) or `previous` (most recent first), at a detail level. */
+  eventsUrl(which: "upcoming" | "previous", detailLevel: string, windowEnd: string): string {
+    const u = new URL(`${this.#root()}/events/${which}/`);
+    u.searchParams.set("mode", detailLevel);
+    u.searchParams.set("limit", which === "upcoming" ? "100" : "40");
+    if (which === "upcoming") {
+      u.searchParams.set("ordering", "date");
+      u.searchParams.set("date__lte", windowEnd);
+    } else {
+      u.searchParams.set("ordering", "-date");
+    }
+    return u.toString();
+  }
+
   /** Only follow pagination links on the configured host and API version. */
   isTrustedUrl(url: string): boolean {
     try {

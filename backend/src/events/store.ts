@@ -68,77 +68,6 @@ function windowOf(date: string | null, now: number, input: StoreEventsInput): "i
   return t >= now - input.recentDays * DAY && t <= now + input.windowDays * DAY ? "inside" : "outside";
 }
 
-export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsReport> {
-  const { db, events, now, sourceUrl, detailed } = input;
-  const report: StoreEventsReport = { inserted: 0, updated: 0, unchanged: 0, notKeptCoarse: 0, notKeptUnrecognised: 0, outsideWindow: 0, unseenTypes: 0 };
-  const retrievedAt = iso(now);
-
-  for (const e of events) {
-    if (!isKnownEventType(e.typeName)) report.unseenTypes++;
-    const held = await db.prepare("SELECT * FROM event WHERE source_id = ?").bind(e.id).first<StoredEvent>();
-    const precision = (e.datePrecision ?? "").trim().toLowerCase();
-    const kept = e.date !== null && isMonthOrFiner(e.datePrecision);
-    if (!kept) {
-      // A placeholder or unreadable date is never kept; one already held that has become coarser is marked, not deleted.
-      if (e.date === null || precision === "") report.notKeptUnrecognised++;
-      else if (/^(quarter|half|year|fiscal year|q[1-4]|h[12])\b/.test(precision)) report.notKeptCoarse++;
-      else report.notKeptUnrecognised++;
-      if (held && held.in_window === 1) await db.prepare("UPDATE event SET in_window = 0 WHERE id = ?").bind(held.id).run();
-      continue;
-    }
-    const inWindow = windowOf(e.date, now, input) === "inside" ? 1 : 0;
-    if (inWindow === 0) report.outsideWindow++;
-    if (!held && inWindow === 0) continue;
-
-    let eventId: number;
-    if (!held) {
-      const row = await db
-        .prepare(
-          `INSERT INTO event (source_id, name, type_id, type_name, date, date_precision, duration_seconds, location, description,
-             webcast_live, last_updated, in_window, method, retrieved_at, source_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-        )
-        .bind(e.id, e.name, e.typeId, e.typeName, e.date, e.datePrecision, e.durationSeconds, e.location, e.description,
-          e.webcastLive === null ? null : Number(e.webcastLive), e.lastUpdated, inWindow, "events", retrievedAt, sourceUrl)
-        .first<{ id: number }>();
-      eventId = row!.id;
-      report.inserted++;
-    } else {
-      eventId = held.id;
-      if (same(held, e, inWindow)) {
-        report.unchanged++;
-      } else {
-        await db
-          .prepare(
-            `UPDATE event SET name = ?, type_id = ?, type_name = ?, date = ?, date_precision = ?, duration_seconds = ?, location = ?,
-               description = ?, webcast_live = ?, last_updated = ?, in_window = ?, retrieved_at = ?, source_url = ? WHERE id = ?`,
-          )
-          .bind(e.name, e.typeId, e.typeName, e.date, e.datePrecision, e.durationSeconds, e.location, e.description,
-            e.webcastLive === null ? null : Number(e.webcastLive), e.lastUpdated, inWindow, retrievedAt, sourceUrl, eventId)
-          .run();
-        report.updated++;
-      }
-    }
-    await storeLaunchLinks(db, eventId, e.launchIds);
-    await storeStreams(db, eventId, e, retrievedAt, detailed);
-    await storePages(db, eventId, e, retrievedAt, detailed);
-  }
-  return report;
-}
-
-/** The Launches LL2 says an Event is about. Only a response that lists them (detailed) says anything; an empty list is an answer. */
-async function storeLaunchLinks(db: D1Database, eventId: number, ids: string[] | null) {
-  if (ids === null) return;
-  const { results } = await db.prepare("SELECT launch_source_id FROM event_launch WHERE event_id = ?").bind(eventId).all<{ launch_source_id: string }>();
-  const held = new Set(results.map((r) => r.launch_source_id));
-  const wanted = new Set(ids);
-  for (const id of wanted) {
-    if (!held.has(id)) await db.prepare("INSERT INTO event_launch (event_id, launch_source_id) VALUES (?, ?)").bind(eventId, id).run();
-  }
-  for (const id of held) {
-    if (!wanted.has(id)) await db.prepare("DELETE FROM event_launch WHERE event_id = ? AND launch_source_id = ?").bind(eventId, id).run();
-  }
-}
 
 interface StoredStream {
   id: number;
@@ -155,49 +84,6 @@ interface StoredStream {
   withdrawn_at: string | null;
 }
 
-async function storeStreams(db: D1Database, eventId: number, e: Ll2Event, retrievedAt: string, detailed: boolean) {
-  if (e.streams === null) return;
-  const { results } = await db.prepare("SELECT * FROM event_stream WHERE event_id = ?").bind(eventId).all<StoredStream>();
-  const held = new Map(results.map((r) => [r.url, r]));
-  // A URL listed twice is one Stream; the first entry stands.
-  const byUrl = new Map<string, (typeof e.streams)[number]>();
-  for (const s of e.streams) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
-  for (const s of byUrl.values()) {
-    const live = s.live === null ? null : Number(s.live);
-    const old = held.get(s.url);
-    if (!old) {
-      await db
-        .prepare(
-          `INSERT INTO event_stream (event_id, url, title, publisher, type_id, type_name, priority, language, live, start_time, end_time, hidden_reason, retrieved_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(eventId, s.url, s.title, s.publisher, s.typeId, s.typeName, s.priority, s.language, live, s.startTime, s.endTime, hiddenReason(s.url), retrievedAt)
-        .run();
-      continue;
-    }
-    const changed =
-      old.title !== s.title || old.publisher !== s.publisher || old.type_id !== s.typeId || old.type_name !== s.typeName ||
-      old.priority !== s.priority || old.language !== s.language || old.live !== live || old.start_time !== s.startTime ||
-      old.end_time !== s.endTime || old.withdrawn_at !== null;
-    if (changed) {
-      await db
-        .prepare(
-          `UPDATE event_stream SET title = ?, publisher = ?, type_id = ?, type_name = ?, priority = ?, language = ?, live = ?, start_time = ?,
-             end_time = ?, retrieved_at = ?, withdrawn_at = NULL WHERE id = ?`,
-        )
-        .bind(s.title, s.publisher, s.typeId, s.typeName, s.priority, s.language, live, s.startTime, s.endTime, retrievedAt, old.id)
-        .run();
-    }
-  }
-  // Only a detailed response's list is complete enough to say a Stream is gone (ADR-0006).
-  if (!detailed) return;
-  for (const [url, old] of held) {
-    if (old.withdrawn_at === null && !byUrl.has(url)) {
-      await db.prepare("UPDATE event_stream SET withdrawn_at = ? WHERE id = ?").bind(retrievedAt, old.id).run();
-    }
-  }
-}
-
 interface StoredPage {
   id: number;
   url: string;
@@ -206,26 +92,160 @@ interface StoredPage {
   withdrawn_at: string | null;
 }
 
-async function storePages(db: D1Database, eventId: number, e: Ll2Event, retrievedAt: string, detailed: boolean) {
-  if (e.pages === null) return;
-  const { results } = await db.prepare("SELECT * FROM event_reference WHERE event_id = ?").bind(eventId).all<StoredPage>();
-  const held = new Map(results.map((r) => [r.url, r]));
-  const byUrl = new Map<string, (typeof e.pages)[number]>();
-  for (const p of e.pages) if (!byUrl.has(p.url)) byUrl.set(p.url, p);
-  for (const p of byUrl.values()) {
-    const old = held.get(p.url);
+/** The held rows a response's Events touch, loaded once for the whole response (a few queries, however many Events). */
+interface Held {
+  events: Map<string, StoredEvent>;
+  streams: Map<number, Map<string, StoredStream>>;
+  pages: Map<number, Map<string, StoredPage>>;
+  launches: Map<number, Set<string>>;
+}
+
+async function load(db: D1Database, sourceIds: string[]): Promise<Held> {
+  const held: Held = { events: new Map(), streams: new Map(), pages: new Map(), launches: new Map() };
+  if (sourceIds.length === 0) return held;
+  const marks = sourceIds.map(() => "?").join(", ");
+  const inSource = `SELECT id FROM event WHERE source_id IN (${marks})`;
+  const events = await db.prepare(`SELECT * FROM event WHERE source_id IN (${marks})`).bind(...sourceIds).all<StoredEvent & { source_id: string }>();
+  for (const e of events.results) held.events.set(e.source_id, e);
+  if (held.events.size === 0) return held;
+  const streams = await db.prepare(`SELECT * FROM event_stream WHERE event_id IN (${inSource})`).bind(...sourceIds).all<StoredStream & { event_id: number }>();
+  for (const r of streams.results) (held.streams.get(r.event_id) ?? held.streams.set(r.event_id, new Map()).get(r.event_id)!).set(r.url, r);
+  const pages = await db.prepare(`SELECT * FROM event_reference WHERE event_id IN (${inSource})`).bind(...sourceIds).all<StoredPage & { event_id: number }>();
+  for (const r of pages.results) (held.pages.get(r.event_id) ?? held.pages.set(r.event_id, new Map()).get(r.event_id)!).set(r.url, r);
+  const links = await db.prepare(`SELECT event_id, launch_source_id FROM event_launch WHERE event_id IN (${inSource})`).bind(...sourceIds).all<{ event_id: number; launch_source_id: string }>();
+  for (const r of links.results) (held.launches.get(r.event_id) ?? held.launches.set(r.event_id, new Set()).get(r.event_id)!).add(r.launch_source_id);
+  return held;
+}
+
+/** At most this many statements go to D1 in one batch. */
+const BATCH = 80;
+
+export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsReport> {
+  const { db, events, now, sourceUrl, detailed } = input;
+  const report: StoreEventsReport = { inserted: 0, updated: 0, unchanged: 0, notKeptCoarse: 0, notKeptUnrecognised: 0, outsideWindow: 0, unseenTypes: 0 };
+  const retrievedAt = iso(now);
+  const held = await load(db, events.map((e) => e.id));
+  const writes: D1PreparedStatement[] = [];
+  const q = (sql: string, ...binds: unknown[]) => writes.push(db.prepare(sql).bind(...binds));
+
+  const seen = new Set<string>();
+  for (const e of events) {
+    // An Event listed twice in one response is one Event; the first entry stands.
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
+    if (!isKnownEventType(e.typeName)) report.unseenTypes++;
+    const old = held.events.get(e.id);
+    const precision = (e.datePrecision ?? "").trim().toLowerCase();
+    if (!(e.date !== null && isMonthOrFiner(e.datePrecision))) {
+      // A placeholder or unreadable date is never kept; one already held that has become coarser is marked, not deleted.
+      if (e.date === null || precision === "") report.notKeptUnrecognised++;
+      else if (/^(quarter|half|year|fiscal year|q[1-4]|h[12])\b/.test(precision)) report.notKeptCoarse++;
+      else report.notKeptUnrecognised++;
+      if (old && old.in_window === 1) q("UPDATE event SET in_window = 0 WHERE id = ?", old.id);
+      continue;
+    }
+    const inWindow = windowOf(e.date, now, input) === "inside" ? 1 : 0;
+    if (inWindow === 0) report.outsideWindow++;
+    if (!old && inWindow === 0) continue;
+
+    const live = e.webcastLive === null ? null : Number(e.webcastLive);
+    // Children name their Event by its LL2 id when it is new in this batch, by its row id when it is held.
+    const eventRef = (cols: string, tail: string, ...binds: unknown[]) =>
+      old
+        ? { sql: `INSERT INTO ${cols} SELECT ?, ${tail}`, binds: [old.id, ...binds] }
+        : { sql: `INSERT INTO ${cols} SELECT id, ${tail} FROM event WHERE source_id = ?`, binds: [...binds, e.id] };
+    let eventId: number | null = null;
     if (!old) {
-      await db.prepare("INSERT INTO event_reference (event_id, url, title, type_name, retrieved_at) VALUES (?, ?, ?, ?, ?)").bind(eventId, p.url, p.title, p.typeName, retrievedAt).run();
-    } else if (old.title !== p.title || old.type_name !== p.typeName || old.withdrawn_at !== null) {
-      await db.prepare("UPDATE event_reference SET title = ?, type_name = ?, retrieved_at = ?, withdrawn_at = NULL WHERE id = ?").bind(p.title, p.typeName, retrievedAt, old.id).run();
+      q(
+        `INSERT INTO event (source_id, name, type_id, type_name, date, date_precision, duration_seconds, location, description,
+           webcast_live, last_updated, in_window, method, retrieved_at, source_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        e.id, e.name, e.typeId, e.typeName, e.date, e.datePrecision, e.durationSeconds, e.location, e.description, live, e.lastUpdated, inWindow, "events", retrievedAt, sourceUrl,
+      );
+      report.inserted++;
+    } else {
+      eventId = old.id;
+      if (same(old, e, inWindow)) {
+        report.unchanged++;
+      } else {
+        q(
+          `UPDATE event SET name = ?, type_id = ?, type_name = ?, date = ?, date_precision = ?, duration_seconds = ?, location = ?,
+             description = ?, webcast_live = ?, last_updated = ?, in_window = ?, retrieved_at = ?, source_url = ? WHERE id = ?`,
+          e.name, e.typeId, e.typeName, e.date, e.datePrecision, e.durationSeconds, e.location, e.description, live, e.lastUpdated, inWindow, retrievedAt, sourceUrl, old.id,
+        );
+        report.updated++;
+      }
+    }
+
+    // Launch links: only a response that lists them says anything; an empty list is an answer.
+    if (e.launchIds !== null) {
+      const heldLinks = (eventId !== null && held.launches.get(eventId)) || new Set<string>();
+      const wanted = new Set(e.launchIds);
+      for (const lid of wanted) {
+        if (heldLinks.has(lid)) continue;
+        const r = eventRef("event_launch (event_id, launch_source_id)", "?", lid);
+        q(r.sql, ...r.binds);
+      }
+      for (const lid of heldLinks) if (!wanted.has(lid)) q("DELETE FROM event_launch WHERE event_id = ? AND launch_source_id = ?", eventId, lid);
+    }
+
+    // Streams. A URL listed twice is one Stream; the first entry stands.
+    if (e.streams !== null) {
+      const heldStreams = (eventId !== null && held.streams.get(eventId)) || new Map<string, StoredStream>();
+      const byUrl = new Map<string, (typeof e.streams)[number]>();
+      for (const s of e.streams) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
+      for (const s of byUrl.values()) {
+        const sl = s.live === null ? null : Number(s.live);
+        const prev = heldStreams.get(s.url);
+        if (!prev) {
+          const r = eventRef(
+            "event_stream (event_id, url, title, publisher, type_id, type_name, priority, language, live, start_time, end_time, hidden_reason, retrieved_at)",
+            "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+            s.url, s.title, s.publisher, s.typeId, s.typeName, s.priority, s.language, sl, s.startTime, s.endTime, hiddenReason(s.url), retrievedAt,
+          );
+          q(r.sql, ...r.binds);
+        } else if (
+          prev.title !== s.title || prev.publisher !== s.publisher || prev.type_id !== s.typeId || prev.type_name !== s.typeName ||
+          prev.priority !== s.priority || prev.language !== s.language || prev.live !== sl || prev.start_time !== s.startTime ||
+          prev.end_time !== s.endTime || prev.withdrawn_at !== null
+        ) {
+          q(
+            `UPDATE event_stream SET title = ?, publisher = ?, type_id = ?, type_name = ?, priority = ?, language = ?, live = ?, start_time = ?,
+               end_time = ?, retrieved_at = ?, withdrawn_at = NULL WHERE id = ?`,
+            s.title, s.publisher, s.typeId, s.typeName, s.priority, s.language, sl, s.startTime, s.endTime, retrievedAt, prev.id,
+          );
+        }
+      }
+      // Only a detailed response's list is complete enough to say a Stream is gone (ADR-0006).
+      if (detailed) {
+        for (const [url, prev] of heldStreams) {
+          if (prev.withdrawn_at === null && !byUrl.has(url)) q("UPDATE event_stream SET withdrawn_at = ? WHERE id = ?", retrievedAt, prev.id);
+        }
+      }
+    }
+
+    // Pages, the same way.
+    if (e.pages !== null) {
+      const heldPages = (eventId !== null && held.pages.get(eventId)) || new Map<string, StoredPage>();
+      const byUrl = new Map<string, (typeof e.pages)[number]>();
+      for (const p of e.pages) if (!byUrl.has(p.url)) byUrl.set(p.url, p);
+      for (const p of byUrl.values()) {
+        const prev = heldPages.get(p.url);
+        if (!prev) {
+          const r = eventRef("event_reference (event_id, url, title, type_name, retrieved_at)", "?, ?, ?, ?", p.url, p.title, p.typeName, retrievedAt);
+          q(r.sql, ...r.binds);
+        } else if (prev.title !== p.title || prev.type_name !== p.typeName || prev.withdrawn_at !== null) {
+          q("UPDATE event_reference SET title = ?, type_name = ?, retrieved_at = ?, withdrawn_at = NULL WHERE id = ?", p.title, p.typeName, retrievedAt, prev.id);
+        }
+      }
+      if (detailed) {
+        for (const [url, prev] of heldPages) {
+          if (prev.withdrawn_at === null && !byUrl.has(url)) q("UPDATE event_reference SET withdrawn_at = ? WHERE id = ?", retrievedAt, prev.id);
+        }
+      }
     }
   }
-  if (!detailed) return;
-  for (const [url, old] of held) {
-    if (old.withdrawn_at === null && !byUrl.has(url)) {
-      await db.prepare("UPDATE event_reference SET withdrawn_at = ? WHERE id = ?").bind(retrievedAt, old.id).run();
-    }
-  }
+  for (let i = 0; i < writes.length; i += BATCH) await db.batch(writes.slice(i, i + BATCH));
+  return report;
 }
 
 /** For callers that record where the facts came from. */
