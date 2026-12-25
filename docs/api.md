@@ -8,6 +8,8 @@ Launch Library 2 (LL2), with each item's Provenance and how fresh the data is. T
 | --- | --- |
 | `GET /launches` | The upcoming Launches, in Target time order, with `dataAsOf` |
 | `GET /launches/:id` | One Launch by its id, with `dataAsOf` |
+| `GET /events` | The Events the list shows, in date order, with `dataAsOf` |
+| `GET /events/:id` | One Event by its id, with `dataAsOf` |
 | `GET /health` | `{"version": "<commit>"}`, or `dev`. Not part of this contract; the app shows it in Settings, and copes without it |
 
 Each route answers only `GET` and takes no query parameters. The [security baseline](security.md)
@@ -671,6 +673,157 @@ response that showed the move.
 | `method` | string | How it was obtained: for a Launch, the poll that last changed it (`ll2-sweep`, `ll2-incremental` or `ll2-lookup`); for an attachment, how it was attached. |
 | `retrievedAt` | string | When, ISO 8601 UTC. For a Launch: when the poll that last changed it received LL2's response. |
 | `sourceUrl` | string or null | The source's page or API URL for it, if there is one. |
+
+## `GET /events`
+
+Events ([#28](https://github.com/crow50/rocket-junkie/issues/28); spacewalks, dockings, landings and the other watchable
+things that are not a liftoff) from Launch Library 2's `events` feed, in tables of their own
+([ADR-0011](adr/0011-events-have-their-own-tables-with-inline-provenance.md)). `GET /events` answers
+`{ "dataAsOf": ..., "events": [...] }`, each Event with the same fields as `GET /events/:id`, in date order then id. It lists the
+Events held as inside the window, and an Event that has taken place stays until its date, its duration and a day
+(`EVENTS_RECENT_HOURS`, default 24) have passed. The caching, the `304` and the refusal of other methods and any query
+string are the same as for Launches.
+
+## `GET /events/:id`
+
+`{ "dataAsOf": ..., "event": {...} }` for the Event with our own `id` (a positive integer in canonical form), or `404`. It serves any
+Event we hold, including one the list no longer shows. This is the Event with id `1` of the real LL2 capture of 21 December
+2026 (`backend/test/fixtures/ll2/captured/events/`), with its `launchIds` pointing at Launch 1 of the synthetic Launch
+fixtures so the link shows:
+
+<!-- events-example: GET /events/1 -->
+```json
+{
+  "id": "1",
+  "name": "Crew-13 Crew Dragon Relocation",
+  "type": {
+    "id": "25",
+    "name": "Spacecraft Relocation"
+  },
+  "group": "always",
+  "date": "2026-12-21T11:20:00Z",
+  "datePrecision": "Minute",
+  "dateTbd": false,
+  "timeTbd": false,
+  "durationSeconds": 4995,
+  "location": "International Space Station",
+  "description": "The Crew-13 Dragon spacecraft will be moved from the forward port of Harmony/PMA-2 to the zenith port of Harmony module/PMA-3, to clear the Harmony module’s forward port for upcoming spacecraft operations with Starliner-1.",
+  "webcastLive": false,
+  "lastUpdated": "2026-12-21T12:31:21Z",
+  "launchIds": [
+    "1"
+  ],
+  "streams": [
+    {
+      "id": "2",
+      "url": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-13-dragon-spacecraft-port-relocation/",
+      "title": "NASA’s SpaceX Crew-13 Dragon Spacecraft Port Relocation",
+      "publisher": "NASA",
+      "ll2Type": {
+        "id": "1",
+        "name": "Official Webcast"
+      },
+      "language": "English",
+      "playbackKind": "open_link",
+      "hidden": false,
+      "hiddenReason": null,
+      "live": false,
+      "startTime": "2026-12-21T11:00:00Z",
+      "endTime": "2026-12-21T12:22:00Z",
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "vid_urls",
+        "retrievedAt": "2026-12-21T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/events/upcoming/"
+      }
+    },
+    {
+      "id": "1",
+      "url": "https://www.youtube.com/watch?v=R19FrlmQu7I",
+      "title": "NASA’s SpaceX Crew-13 Dragon Spacecraft Port Relocation",
+      "publisher": "NASA",
+      "ll2Type": {
+        "id": "1",
+        "name": "Official Webcast"
+      },
+      "language": "English",
+      "playbackKind": "youtube",
+      "hidden": false,
+      "hiddenReason": null,
+      "live": false,
+      "startTime": "2026-12-21T10:59:18Z",
+      "endTime": "2026-12-21T12:22:33Z",
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "vid_urls",
+        "retrievedAt": "2026-12-21T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/events/upcoming/"
+      }
+    }
+  ],
+  "references": [
+    {
+      "id": "1",
+      "url": "https://www.nasa.gov/news-release/nasa-sets-coverage-for-crew-13-dragon-space-station-relocation/",
+      "title": "Sets Coverage for Crew-13 Dragon Space Station Relocation",
+      "typeName": "Official Press Kit",
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "info_urls",
+        "retrievedAt": "2026-12-21T12:00:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/events/upcoming/"
+      }
+    }
+  ],
+  "provenance": {
+    "class": "Asserted",
+    "agent": {
+      "kind": "source",
+      "name": "Launch Library 2",
+      "version": null
+    },
+    "method": "events",
+    "retrievedAt": "2026-12-21T12:00:00.000Z",
+    "sourceUrl": "https://ll.thespacedevs.com/2.3.0/events/upcoming/"
+  }
+}
+```
+
+## The Event object
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Our id for the Event. Use it as an opaque string. |
+| `name` | string | |
+| `type` | object or null | LL2's type as given, `{ "id", "name" }`, for example `Docking` or `EVA`. Names not seen before pass through. |
+| `group` | string | Which of the list's views it belongs in, from one tested table in the Worker so the rules change without an app release: `always` (EVA, Docking, Undocking, Berthing, Capture, Release, Landing, Relocation, Splashdown), `with-stream` (Flyby, Static Fire, Rollout, Orbital Insertion, Change of Command, Spacecraft Event, and any type not seen before: list it only when it has a Stream that is not hidden) or `press` (a Press Event: never in the default view). |
+| `date`, `datePrecision` | string or null | The date and LL2's precision as given. The Worker keeps only Month or finer dates inside the window; Quarter, Half and Year placeholders are not kept. |
+| `dateTbd`, `timeTbd` | boolean | As for Launches: Date TBD (no usable day) and Time TBD (the day, not the hour). No countdown for either. |
+| `durationSeconds` | integer or null | From LL2's ISO 8601 `duration`, for example `PT1H23M15S` is 4995. |
+| `location`, `description` | string or null | |
+| `webcastLive` | boolean or null | LL2 says the Event's webcast is on. A Stream is `live` only while this is true. |
+| `lastUpdated` | string or null | LL2's own last-updated time. |
+| `launchIds` | array of string | The ids of the Launches LL2 says it is about, as far as we hold them (the live try of each). Empty if none. Only a detailed response says; a normal-level one never removes a link. |
+| `streams` | array | The Event's Streams, in the same shape and ranking as a Launch's (hidden ones included, with `hidden`), and without the withdrawn. Empty if none. Streams often appear only shortly before the Event. |
+| `references` | array | Pages from LL2's `info_urls`: `id`, `url`, `title`, `typeName` (LL2's type for the page) and `provenance`. |
+| `provenance` | object | Always Asserted, by Launch Library 2: `method` `events`, `retrievedAt` is when the stored facts were last retrieved (it moves only when they change) and `sourceUrl`. |
+
+A Stream withdrawn by a detailed response that no longer lists it is not served. A response without a list withdraws nothing.
 
 ## How the examples are made
 

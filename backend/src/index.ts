@@ -1,10 +1,11 @@
 import * as Sentry from "@sentry/cloudflare";
 import { D1Meter, meterD1 } from "./d1-meter";
+import { eventById, listedEvents } from "./api/events";
 import { launchById, upcomingLaunches } from "./api/launches";
 import { cachedJson } from "./api/read-cache";
 import { runTick } from "./ll2/poller";
 import { ACTIVITY, errorClass, metricsFor } from "./metrics";
-import { parseRecentHorizonHours, parseSettings, parseStreamRanking } from "./ll2/settings";
+import { parseEventRecentHours, parseRecentHorizonHours, parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
 import { refreshWeather, weatherSettings } from "./weather/refresh";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
@@ -14,20 +15,28 @@ import { flushReports, reportError, sentryOptions } from "./telemetry";
 // user agent, query string, raw path, body or error message, any of which can carry
 // personal data.
 
-type Route = "/health" | "/launches" | "/launches/:id" | "unmatched";
+type Route = "/health" | "/launches" | "/launches/:id" | "/events" | "/events/:id" | "unmatched";
 
 /** The route a path matches, and its id if it has one. Only the route, never the path, is logged. */
 function matchRoute(pathname: string): { route: Route; id?: number } {
-  if (pathname === "/health" || pathname === "/launches") return { route: pathname };
+  if (pathname === "/health" || pathname === "/launches" || pathname === "/events") return { route: pathname };
   // Our own Launch id (ADR-0003), a positive integer in canonical form; anything else is unmatched.
   const launch = pathname.match(/^\/launches\/([1-9][0-9]{0,14})$/);
   if (launch) return { route: "/launches/:id", id: Number(launch[1]) };
+  // An Event's own id (ADR-0011), in the same canonical form.
+  const event = pathname.match(/^\/events\/([1-9][0-9]{0,14})$/);
+  if (event) return { route: "/events/:id", id: Number(event[1]) };
   return { route: "unmatched" };
 }
 
 /** What a stored body depends on besides the data: the deploy, and the settings that shape the Streams. */
 const readConfig = (env: Cloudflare.Env, ranking: unknown) =>
-  JSON.stringify([env.VERSION || "dev", ranking, parseRecentHorizonHours(env as unknown as Record<string, unknown>)]);
+  JSON.stringify([
+    env.VERSION || "dev",
+    ranking,
+    parseRecentHorizonHours(env as unknown as Record<string, unknown>),
+    parseEventRecentHours(env as unknown as Record<string, unknown>),
+  ]);
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -72,6 +81,25 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
           return JSON.stringify(await upcomingLaunches(env.DB, ranking(), new Date(Date.now() - horizon).toISOString()));
         },
         wrap: (dataAsOf, launches) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"launches":${launches}}`,
+      });
+    case "/events":
+      return cachedJson(request, env.DB, {
+        route,
+        config: readConfig(env, ranking()),
+        // The cutoff is the clock at build time; the poller makes the copy out of date when an Event ages out.
+        build: async () =>
+          JSON.stringify(await listedEvents(env.DB, ranking(), Date.now(), parseEventRecentHours(env as unknown as Record<string, unknown>))),
+        wrap: (dataAsOf, events) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"events":${events}}`,
+      });
+    case "/events/:id":
+      return cachedJson(request, env.DB, {
+        route: `/events/${id}`,
+        config: readConfig(env, ranking()),
+        build: async () => {
+          const event = await eventById(env.DB, id!, ranking());
+          return event ? JSON.stringify(event) : null;
+        },
+        wrap: (dataAsOf, event) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"event":${event}}`,
       });
     case "/launches/:id":
       return cachedJson(request, env.DB, {
