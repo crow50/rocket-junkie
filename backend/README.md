@@ -124,6 +124,15 @@ Classes never change: a stronger match is a new record. Default reads exclude Un
 alone (`includeUnverified` opts in). A Scrubbed Launch's target time and status are frozen, whether
 the status says Scrubbed or a Derived fact does.
 
+### Events
+
+Events (#28; spacewalks, dockings, landings) do not use the tables above. They have `event`, `event_launch`, `event_stream` and
+`event_reference` (migration `0011_events.sql`), always Asserted by Launch Library 2, with the provenance in their own columns
+([ADR-0011](../docs/adr/0011-events-have-their-own-tables-with-inline-provenance.md)). `src/events/` reads LL2's event shape,
+keeps them by the Launch rules (a Month-or-finer date inside the window; a stored one that goes coarser or out of the window is
+marked `in_window = 0`, not deleted) and holds the table that says which Events the list shows by default (`group`). Not yet
+polled or served: that is the next change.
+
 ## Polling Launch Library 2
 
 `src/ll2/` implements [issue #4](https://github.com/crow50/rocket-junkie/issues/4) and
