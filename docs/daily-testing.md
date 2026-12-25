@@ -25,6 +25,11 @@ with "Run workflow". Updating over the installed one keeps your data.
   distances. Note how long after liftoff it actually appears.
 - **Watch (#7):** the Stream picker lists your phone's language first; the Next up and Live now Watch buttons open the
   same Stream as the picker's first.
+- **Events (#28):** once the Worker has fetched some (docking, spacewalk, landing and the like), the list shows them beside the
+  launches, in time order, with their type, a Stream marker or "Stream not yet posted", and "Live now" while a webcast is on. Below
+  the Followed chip are Launches and Events chips: Launches on shows only launches, Events on only events (and a Press events chip
+  appears), neither shows both. Followed leaves events out (they cannot be followed). Tapping an event with a Stream opens the Stream
+  in the YouTube app or a browser; one with only a Launch opens that Launch. The Event page, in-app player and alerts (#29, #116) are not built.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 

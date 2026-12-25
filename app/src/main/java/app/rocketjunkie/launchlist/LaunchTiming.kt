@@ -30,6 +30,9 @@ sealed interface RowTiming {
 
     /** In flight or finished: the status label says it all. */
     data object StatusOnly : RowTiming
+
+    /** An Event that has begun and not yet ended (#28). */
+    data object Underway : RowTiming
 }
 
 data class LaunchRow(val launch: ApiLaunch, val group: LaunchGroup, val timing: RowTiming)

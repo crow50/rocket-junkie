@@ -15,6 +15,9 @@ import app.rocketjunkie.alerts.SharedPreferencesQuietHoursStore
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.alerts.SharedPreferencesStreamLedger
 import app.rocketjunkie.alerts.StreamAlerts
+import app.rocketjunkie.events.EventSource
+import app.rocketjunkie.events.EventsStore
+import app.rocketjunkie.events.SharedPreferencesEventsCache
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.visibilityAtHome
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
@@ -108,6 +111,9 @@ open class RocketJunkieApp : Application() {
     /** Answers to "Did you see it?" and the thresholds they tune: on this phone only. */
     private val sightings by lazy { SightingStore(SharedPreferencesSightingPersistence(this), onEvent = ::recordUsage) }
 
+    /** The Events beside the Launches in the list (#28): read from the same Worker, kept on this phone. */
+    private val events by lazy { EventsStore(EventSource { etag -> source.fetchEvents(etag) }, SharedPreferencesEventsCache(this)) }
+
     /** The base URL is the `rocketjunkie.apiBaseUrl` build setting, so a build can point at a fixture server. */
     private val source by lazy {
         HttpLaunchSource(BuildConfig.API_BASE_URL, userAgent = "RocketJunkie/${BuildConfig.VERSION_NAME}")
@@ -173,6 +179,7 @@ open class RocketJunkieApp : Application() {
         exactAlarms = exactAlarms,
         sightings = sightings,
         ownSky = ownSky,
+        events = events,
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */
