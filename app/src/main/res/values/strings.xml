@@ -118,6 +118,20 @@
     <string name="event_live">Live now</string>
     <string name="event_stream_not_posted">Stream not yet posted</string>
     <string name="event_open_launch">Launch</string>
+    <string name="event_page_loading">Loading this event…</string>
+    <string name="event_page_not_found">We could not find that event.</string>
+    <string name="event_under_way_plan">Happening now, per the plan</string>
+    <string name="event_duration">Duration</string>
+    <string name="event_location">Where</string>
+    <string name="event_about">About this event</string>
+    <string name="event_duration_hm">%1$d h %2$d min</string>
+    <string name="event_duration_h">%1$d h</string>
+    <string name="event_duration_m">%1$d min</string>
+    <string name="section_related_launch">The launch this is about</string>
+    <string name="event_open_launch_page">Open the launch</string>
+    <string name="event_page_saved">Showing what was saved: we could not reach the server.</string>
+    <string name="statement_event">Launch Library 2 lists this event.</string>
+    <string name="statement_event_page">Launch Library 2 lists this page for the event.</string>
     <string name="list_none_followed">You are not following any launches yet</string>
 
     <!-- "Why am I seeing this?" (issue #12). The owner should check this wording on real data. -->

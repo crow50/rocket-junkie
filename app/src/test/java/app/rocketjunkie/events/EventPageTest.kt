@@ -1,0 +1,235 @@
+package app.rocketjunkie.events
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.rocketjunkie.launchlist.CachedLaunches
+import app.rocketjunkie.launchlist.FetchResult
+import app.rocketjunkie.launchlist.Moment
+import app.rocketjunkie.launchlist.NOW
+import app.rocketjunkie.launchpage.LaunchDetailCache
+import app.rocketjunkie.launchpage.LaunchDetailSource
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Seam: an Event's page (#29): reading `GET /events/:id`, keeping it for offline, and what the page shows. The bodies are
+ * SYNTHETIC in the shape of docs/api.md's real Crew-13 relocation example.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-rUS-w411dp-h5000dp")
+class EventPageTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun provenance(method: String) =
+        """{"class":"Asserted","agent":{"kind":"source","name":"Launch Library 2","version":null},"method":"$method","retrievedAt":"2026-12-21T12:00:00.000Z","sourceUrl":"https://ll.thespacedevs.com/2.3.0/events/upcoming/"}"""
+
+    private fun stream(id: String, url: String, live: Boolean = false, hidden: Boolean = false) =
+        """{"id":"$id","url":"$url","title":"NASA coverage $id","publisher":"NASA","ll2Type":{"id":"1","name":"Official Webcast"},"language":"English","playbackKind":"youtube","hidden":$hidden,"live":$live,"provenance":${provenance("vid_urls")}}"""
+
+    private fun body(
+        name: String = "Crew-13 Dragon Relocation",
+        type: String = "Spacecraft Relocation",
+        date: Instant? = NOW.plus(Duration.ofHours(3)),
+        precision: String = "Minute",
+        dateTbd: Boolean = false,
+        timeTbd: Boolean = false,
+        durationSeconds: Long? = 4995,
+        webcastLive: Boolean = false,
+        launchIds: List<String> = emptyList(),
+        streams: List<String> = emptyList(),
+        references: List<String> = emptyList(),
+    ) = """{"dataAsOf":"2026-12-14T11:55:00.000Z","event":{"id":"1","name":"$name","type":{"id":"25","name":"$type"},"group":"always",
+      "date":${date?.let { "\"$it\"" } ?: "null"},"datePrecision":"$precision","dateTbd":$dateTbd,"timeTbd":$timeTbd,"durationSeconds":${durationSeconds ?: "null"},
+      "location":"International Space Station","description":"The Dragon moves to another port.","webcastLive":$webcastLive,"lastUpdated":"2026-12-14T10:00:00Z",
+      "launchIds":[${launchIds.joinToString(",") { "\"$it\"" }}],"streams":[${streams.joinToString(",")}],"references":[${references.joinToString(",")}],
+      "provenance":${provenance("events")}}}"""
+
+    private val pressKit = """{"id":"3","url":"https://www.nasa.gov/press-kit","title":"Sets coverage","typeName":"Official Press Kit","provenance":${provenance("info_urls")}}"""
+
+    private fun loaded(body: String): EventPageState.Loaded {
+        val parsed = EventDetailJson.parse(body, NOW)
+        return EventPageState.Loaded(parsed.detail, app.rocketjunkie.launchlist.DataFreshness(parsed.dataAsOf, NOW, 5_000, NOW))
+    }
+
+    // Reading and keeping.
+
+    @Test
+    fun readsTheEventWithItsStreamsPagesAndProvenance() {
+        val detail = EventDetailJson.parse(
+            body(streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa", live = true)), references = listOf(pressKit), launchIds = listOf("7")),
+            NOW,
+        ).detail
+
+        assertEquals("Crew-13 Dragon Relocation", detail.event.name)
+        assertEquals(Duration.ofSeconds(4995), detail.event.duration)
+        assertEquals("The Dragon moves to another port.", detail.description)
+        assertEquals(listOf("7"), detail.event.launchIds)
+        assertEquals(listOf("1"), detail.streams.map { it.id })
+        assertTrue(detail.streams.single().live)
+        assertEquals(listOf("Official Press Kit"), detail.references.map { it.typeName })
+        assertEquals("Launch Library 2", detail.provenance?.agentName)
+    }
+
+    private class MemCache : LaunchDetailCache {
+        val saved = mutableMapOf<String, CachedLaunches>()
+        override fun load(id: String) = saved[id]
+        override fun save(id: String, cached: CachedLaunches) {
+            saved[id] = cached
+        }
+        override fun remove(id: String) {
+            saved.remove(id)
+        }
+    }
+
+    private fun controller(cache: MemCache, vararg answers: FetchResult): EventPageController {
+        val queue = ArrayDeque(answers.toList())
+        val source = LaunchDetailSource { _, _ -> if (queue.size > 1) queue.removeFirst() else queue.first() }
+        return EventPageController("1", source, cache, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC)) { 5_000 }
+    }
+
+    @Test
+    fun aPageOpenedBeforeReopensOfflineUnderAKeyOfItsOwn() = runBlocking {
+        val cache = MemCache()
+        controller(cache, FetchResult.Fresh(body(), "\"e1\"", NOW)).refresh()
+        // The saved copy is under "event-1", never "1", which a Launch with that id would use.
+        assertEquals(setOf("event-1"), cache.saved.keys)
+
+        val reopened = controller(cache, FetchResult.Unavailable(offline = true))
+        reopened.restore()
+        assertTrue(reopened.state.value is EventPageState.Loaded)
+        reopened.refresh()
+
+        val state = reopened.state.value as EventPageState.Loaded
+        assertEquals("Crew-13 Dragon Relocation", state.detail.event.name)
+        assertTrue(state.offline && state.refreshFailed)
+    }
+
+    @Test
+    fun nothingSavedAndNoConnectionIsUnavailableAndAnUnknownEventIsNotFound() = runBlocking {
+        val none = controller(MemCache(), FetchResult.Unavailable(offline = true))
+        none.refresh()
+        assertEquals(EventPageState.Unavailable(offline = true), none.state.value)
+
+        val gone = controller(MemCache(), FetchResult.NotFound)
+        gone.refresh()
+        assertEquals(EventPageState.NotFound, gone.state.value)
+    }
+
+    // The page.
+
+    private val opened = mutableListOf<String>()
+
+    private fun show(state: EventPageState, at: Instant = NOW, names: Map<String, String> = emptyMap()) = composeRule.setContent {
+        EventPageScreen(
+            state = state, moment = Moment(at, elapsedMillis = 5_000), onBack = {}, onRetry = {},
+            onOpenLaunch = { opened += it }, launchNames = { names[it] },
+        )
+    }
+
+    @Test
+    fun anSpacewalkWithAStreamShowsTheTypeNameCountdownWatchAndDetails() {
+        show(
+            loaded(
+                body(name = "US EVA-103", type = "EVA", durationSeconds = 23_400, streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa")), references = listOf(pressKit)),
+            ),
+        )
+
+        composeRule.onNodeWithText("Spacewalk").assertIsDisplayed()
+        composeRule.onNodeWithText("US EVA-103").assertIsDisplayed()
+        composeRule.onNodeWithText("T-03:00:00", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Watch").assertIsDisplayed()
+        composeRule.onNodeWithText("6 h 30 min").assertIsDisplayed()
+        composeRule.onNodeWithText("International Space Station").assertIsDisplayed()
+        composeRule.onNodeWithText("The Dragon moves to another port.").assertIsDisplayed()
+        composeRule.onNodeWithText("Read up").assertIsDisplayed()
+        composeRule.onNodeWithText("Sets coverage").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSpacewalkWithoutAStreamSaysItIsNotYetPosted() {
+        show(loaded(body(type = "EVA")))
+
+        composeRule.onNodeWithText("Stream not yet posted").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Watch").assertCountEquals(0)
+    }
+
+    @Test
+    fun aDateTbdEventHasNoCountdownAndSaysSo() {
+        show(loaded(body(type = "Docking", date = Instant.parse("2027-01-31T00:00:00Z"), precision = "Month", dateTbd = true, durationSeconds = null)))
+
+        composeRule.onAllNodesWithText("T-", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("NET January 2027").assertIsDisplayed()
+        composeRule.onNodeWithText("Date to be determined", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun happeningNowShowsOnlyInsideTheDatePlusDurationWindowAndSaysLiveOnlyWithALiveStream() {
+        val inside = NOW.plus(Duration.ofMinutes(10))
+        val date = NOW
+        val planned = body(date = date, durationSeconds = 3600, streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa")))
+        show(loaded(planned), at = inside)
+        composeRule.onNodeWithText("Happening now, per the plan").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Live").assertCountEquals(0)
+    }
+
+    @Test
+    fun theLivePillComesOnlyWhenTheWebcastIsOnAndAStreamIsLive() {
+        val live = body(date = NOW, durationSeconds = 3600, webcastLive = true, streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa", live = true)))
+        show(loaded(live), at = NOW.plus(Duration.ofMinutes(10)))
+        composeRule.onNodeWithText("Happening now, per the plan").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Live", substring = false).assertCountEquals(2) // the page's pill and the Stream's own
+    }
+
+    @Test
+    fun beforeTheDateAndAfterTheEndItIsNotHappeningNow() {
+        show(loaded(body(date = NOW.plus(Duration.ofHours(3)))))
+        composeRule.onAllNodesWithText("Happening now, per the plan").assertCountEquals(0)
+    }
+
+    @Test
+    fun anEventAboutALaunchHasACardThatOpensThatLaunch() {
+        show(loaded(body(launchIds = listOf("7"))), names = mapOf("7" to "Cygnus NG-24"))
+
+        composeRule.onNodeWithText("The launch this is about").assertIsDisplayed()
+        composeRule.onNodeWithText("Cygnus NG-24").performClick()
+
+        assertEquals(listOf("7"), opened)
+    }
+
+    @Test
+    fun anEventAboutNoLaunchHasNoLaunchCard() {
+        show(loaded(body()))
+        composeRule.onAllNodesWithText("The launch this is about").assertCountEquals(0)
+    }
+
+    @Test
+    fun theSavedPageSaysSoWhenTheServerCannotBeReached() {
+        show((loaded(body()) as EventPageState.Loaded).copy(offline = true, refreshFailed = true))
+        composeRule.onNodeWithText("Showing what was saved", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theOtherStatesSayWhatIsHappening() {
+        show(EventPageState.NotFound)
+        composeRule.onNodeWithText("We could not find that event.").assertIsDisplayed()
+    }
+
+    @Test
+    fun anUnreadableBodyIsRejected() {
+        assertNull(runCatching { EventDetailJson.parse("""{"launch":{}}""", NOW) }.getOrNull())
+    }
+}

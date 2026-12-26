@@ -15,6 +15,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.launchlist.Clocks
+import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.LaunchCache
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.Moment
@@ -51,6 +52,8 @@ class LaunchPageEnvironment(
     val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
     /** "Weather where you are" and its forecast; the same as the list's. */
     val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
+    /** Where an Event's page comes from (#29); nothing unless the app wires it. */
+    val eventSource: LaunchDetailSource = LaunchDetailSource { _, _ -> FetchResult.Unavailable(offline = false) },
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }

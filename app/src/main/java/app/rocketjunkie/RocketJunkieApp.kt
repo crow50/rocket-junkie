@@ -27,6 +27,7 @@ import app.rocketjunkie.launchlist.LaunchListEnvironment
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListSettingsStore
 import app.rocketjunkie.launchlist.SharedPreferencesLaunchCache
+import app.rocketjunkie.launchpage.LaunchDetailSource
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
@@ -192,5 +193,6 @@ open class RocketJunkieApp : Application() {
         home = homeStore.updates,
         sightings = sightings,
         ownSky = ownSky,
+        eventSource = LaunchDetailSource { id, etag -> source.fetchEvent(id, etag) },
     )
 }

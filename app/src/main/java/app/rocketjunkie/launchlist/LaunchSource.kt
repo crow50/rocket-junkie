@@ -42,6 +42,9 @@ class HttpLaunchSource(
 ) : LaunchSource, LaunchDetailSource {
     override fun fetch(etag: String?): FetchResult = get("/launches", etag)
 
+    /** `GET {baseUrl}/events/{id}` (#29): one Event's page, with the same conditional GET. */
+    fun fetchEvent(id: String, etag: String?): FetchResult = get("/events/" + URLEncoder.encode(id, "UTF-8"), etag)
+
     /** `GET {baseUrl}/events` (#28), with the same conditional GET. */
     fun fetchEvents(etag: String?): FetchResult = get("/events", etag)
 

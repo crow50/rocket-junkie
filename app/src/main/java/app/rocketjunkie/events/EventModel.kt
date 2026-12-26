@@ -80,7 +80,7 @@ object EventsJson {
     private fun instant(o: JSONObject, key: String): Instant? =
         text(o, key)?.let { try { Instant.parse(it) } catch (e: DateTimeException) { null } }
 
-    private fun event(o: JSONObject): ApiEvent? {
+    internal fun event(o: JSONObject): ApiEvent? {
         val id = text(o, "id") ?: return null
         val name = text(o, "name") ?: return null
         val streams = o.optJSONArray("streams")

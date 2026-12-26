@@ -36,6 +36,8 @@ import app.rocketjunkie.alerts.NotificationPermissionPrompt
 import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
+import app.rocketjunkie.events.EventPageRoute
+import app.rocketjunkie.events.isEventPageKey
 import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.settings.OwnSkyOption
 import app.rocketjunkie.settings.QuietHoursOption
@@ -205,6 +207,7 @@ class MainActivity : ComponentActivity() {
                                 settingHome -> UsageEvent.ScreenHomeSetup
                                 inSettings -> UsageEvent.ScreenSettings
                                 id == null -> UsageEvent.ScreenList
+                                isEventPageKey(id) -> UsageEvent.ScreenEventPage
                                 watchStream?.first == id -> UsageEvent.ScreenWatch
                                 else -> UsageEvent.ScreenLaunchPage
                             }
@@ -265,11 +268,15 @@ class MainActivity : ComponentActivity() {
                                 // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
                                 key(id) {
                                     beneathHome.SaveableStateProvider(id) {
-                                        LaunchPageRoute(
-                                            pages, id, onBack = ::back, onOpenLaunch = ::open,
-                                            watchStreamId = watchStream?.takeIf { it.first == id }?.second,
-                                            onSetHome = ::setHome,
-                                        )
+                                        if (isEventPageKey(id)) {
+                                            EventPageRoute(pages, id.removePrefix("event:"), onBack = ::back, onOpenLaunch = ::open)
+                                        } else {
+                                            LaunchPageRoute(
+                                                pages, id, onBack = ::back, onOpenLaunch = ::open,
+                                                watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                                onSetHome = ::setHome,
+                                            )
+                                        }
                                     }
                                 }
                             }

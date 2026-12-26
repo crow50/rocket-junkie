@@ -74,6 +74,7 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     // The screens. Which Launch is never said, only which kind of screen.
     ScreenList("screen_list", page = "/list"),
     ScreenLaunchPage("screen_launch_page", page = "/launch"),
+    ScreenEventPage("screen_event_page", page = "/event"),
     ScreenWatch("screen_watch", page = "/watch"),
     ScreenHomeSetup("screen_home_setup", page = "/home"),
     ScreenSettings("screen_settings", page = "/settings"),
