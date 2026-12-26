@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.supporter.SupporterNotice
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +77,8 @@ fun SettingsScreen(
     ownSky: OwnSkyOption? = null,
     /** Opens Google's privacy options form, where the law asks the app to offer one (#21); null shows no row. */
     adPrivacyOptions: (() -> Unit)? = null,
+    /** The Supporter pack (#22): the rows that buy it and restore it; null shows none (a build without Play). */
+    supporter: SupporterOption? = null,
 ) {
     val uris = LocalUriHandler.current
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -115,6 +118,8 @@ fun SettingsScreen(
                     Text(stringResource(name))
                 }
             }
+
+            supporter?.let { SupporterSection(it) }
 
             quietHours?.let { QuietHoursSection(it) }
 
@@ -305,5 +310,50 @@ private fun Entry(title: String, detail: String?, onClick: (() -> Unit)?) {
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** What the Supporter rows show and do (#22). The price is Play's, as it reports it; it is never written here. */
+data class SupporterOption(
+    val supporter: Boolean,
+    val price: String?,
+    val notice: SupporterNotice?,
+    val busy: Boolean,
+    val onBuy: () -> Unit,
+    val onRestore: () -> Unit,
+)
+
+@Composable
+private fun SupporterSection(option: SupporterOption) {
+    Section(R.string.supporter_section)
+    if (option.supporter) {
+        Entry(title = stringResource(R.string.supporter_is_supporter), detail = stringResource(R.string.supporter_is_supporter_detail), onClick = null)
+    } else {
+        Entry(
+            title = stringResource(R.string.supporter_buy),
+            detail = when {
+                option.price != null -> stringResource(R.string.supporter_buy_detail, option.price)
+                else -> stringResource(R.string.supporter_unavailable_detail)
+            },
+            // No row to tap until Play has said what the price is: a purchase that cannot be made is not offered.
+            onClick = if (option.price != null && !option.busy) option.onBuy else null,
+        )
+    }
+    Entry(title = stringResource(R.string.supporter_restore), detail = stringResource(R.string.supporter_restore_detail), onClick = if (option.busy) null else option.onRestore)
+    option.notice?.let { notice ->
+        val text = when (notice) {
+            SupporterNotice.THANKS -> R.string.supporter_notice_thanks
+            SupporterNotice.PENDING -> R.string.supporter_notice_pending
+            SupporterNotice.FAILED -> R.string.supporter_notice_failed
+            SupporterNotice.RESTORED -> R.string.supporter_notice_restored
+            SupporterNotice.NOTHING_TO_RESTORE -> R.string.supporter_notice_nothing
+            SupporterNotice.UNAVAILABLE -> R.string.supporter_notice_unavailable
+        }
+        Text(
+            stringResource(text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        )
     }
 }

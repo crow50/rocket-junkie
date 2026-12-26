@@ -179,6 +179,8 @@ dependencies {
     // One native advanced ad in the list, behind Google's consent form (#21, docs/ads.md). The legacy Mobile Ads SDK: Google has put it in maintenance mode
     // in favour of the GMA Next-Gen SDK, which is a separate decision. It brings the User Messaging Platform SDK (consent).
     implementation("com.google.android.gms:play-services-ads:25.6.0")
+    // The Supporter pack, a one-time purchase that removes the ad (#22, docs/supporter.md), through our own interface (app.rocketjunkie.supporter).
+    implementation("com.android.billingclient:billing-ktx:8.3.0")
     // Pictures from NASA's image library on the Launch and Event pages (#31). The images load straight from NASA's storage, so NASA
     // sees the phone's address (docs/security.md). Coil 3.0.x is the line built for the Compose 1.7 of the BOM above.
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
