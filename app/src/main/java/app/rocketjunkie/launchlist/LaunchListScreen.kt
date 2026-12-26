@@ -111,6 +111,9 @@ import kotlinx.coroutines.delay
 object LaunchListTags {
     const val ROW_PREFIX = "launch-row-"
     const val EVENT_ROW_PREFIX = "event-row-"
+
+    /** The Event the spotlight card shows (#156); a Launch's card keeps [ROW_PREFIX]. */
+    const val EVENT_SPOTLIGHT_PREFIX = "event-spotlight-"
     const val EVENT_STRIP_PREFIX = "strip-event-"
 
     /** The "Live now / Next up" strip, and its items by Launch id. */
@@ -394,7 +397,8 @@ private fun LoadedList(
     val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, pressToo) {
         EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
     }
-    val spotlight = LaunchTiming.spotlight(rows)
+    // The next item, a Launch or an Event, from what the chips leave in the list (#156).
+    val spotlight = ListEntries.spotlight(rows, eventRows)
     val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
         rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
@@ -467,12 +471,21 @@ private fun LoadedList(
             if (members.isEmpty() && happenings.isEmpty()) continue
             item(key = "group-$group") { GroupHeader(group) }
             if (spotlight?.group == group) {
-                item(key = spotlight.launch.id) {
-                    SpotlightCard(spotlight, display, onOpen, spotlight.launch.id in followed, onFollow, estimate(spotlight), onSetHome, onResetTuning, skyForecast)
+                item(key = spotlight.key) {
+                    when (spotlight) {
+                        is ListEntry.OfLaunch ->
+                            SpotlightCard(spotlight.row, display, onOpen, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast)
+                        is ListEntry.OfEvent ->
+                            EventSpotlightCard(spotlight.row, display, onOpenEvent, eventFollowKey(spotlight.row.event.id) in followed, onFollow)
+                    }
                 }
             }
-            // Launches and Events together, ordered by time (latest first in Recent), as one list.
-            val entries = ListEntries.merge(members.filter { it != spotlight }, happenings, reverse = group == LaunchGroup.RECENT)
+            // Launches and Events together, ordered by time (latest first in Recent), as one list. The spotlight is not listed again.
+            val entries = ListEntries.merge(
+                members.filter { spotlight?.key != it.launch.id },
+                happenings.filter { spotlight?.key != "event-" + it.event.id },
+                reverse = group == LaunchGroup.RECENT,
+            )
             // The one ad (#21): after the third row of Next up (the spotlight is the first), and nowhere else.
             val spotlightRows = if (spotlight?.group == group) 1 else 0
             val adAfter = if (ad != null && group == LaunchGroup.NEXT_UP && AdPlacement.fits(spotlightRows + entries.size)) AdPlacement.AFTER_ROW - spotlightRows else null
@@ -574,6 +587,68 @@ private fun SpotlightCard(
                         withLabel = true,
                         color = SkyText,
                         // Solid, so the flight path drawn on the card passes behind it rather than through its words.
+                        modifier = Modifier.background(Color(0xFF3A3F78), CircleShape),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The leading Event (#156), drawn like the Launch spotlight: large, on the night sky, with its type, name, countdown or "Underway", and whether
+ * there is a Stream, and the Follow star. Tapping the card opens the Event page, as a tap on the Event's row does.
+ */
+@Composable
+private fun EventSpotlightCard(
+    row: EventRow,
+    display: TimeDisplay,
+    onOpenEvent: (ApiEvent) -> Unit,
+    followed: Boolean,
+    onFollow: (String, Boolean) -> Unit,
+) {
+    val event = row.event
+    val stream = event.visibleStreams.firstOrNull()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onOpenEvent(event) }
+            .semantics(mergeDescendants = true) { testTag = LaunchListTags.EVENT_SPOTLIGHT_PREFIX + event.id },
+    ) {
+        Sky(event.id.hashCode(), Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides SkyText) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                eventTypeLabel(event.typeName)?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = SkyDim) }
+                Text(event.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+                event.location?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = SkyDim) }
+                val timing = row.timing
+                when (timing) {
+                    is RowTiming.Countdown -> {
+                        BigCountdown(timing.remaining, stringResource(R.string.timing_countdown, TimeDisplay.countdown(timing.remaining)), SkyText, SkyDim)
+                        Text(display.dateTime(timing.target), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    // In the card's own light text: the row's primary colour is for a light background.
+                    RowTiming.Underway -> Text(stringResource(R.string.event_underway), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    else -> TimingText(timing, display)
+                }
+                // Follow sits with the card's other content, clear of the flight path drawn up its right side.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val marker = when {
+                        event.webcastLive -> R.string.event_live
+                        stream != null -> R.string.stream_listed
+                        else -> R.string.event_stream_not_posted
+                    }
+                    Surface(color = Color.White.copy(alpha = 0.10f), contentColor = if (stream != null) Flame else SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
+                        Text(stringResource(marker), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                    }
+                    FollowButton(
+                        launchName = event.name,
+                        followed = followed,
+                        onFollow = { onFollow(eventFollowKey(event.id), it) },
+                        withLabel = true,
+                        color = SkyText,
                         modifier = Modifier.background(Color(0xFF3A3F78), CircleShape),
                     )
                 }

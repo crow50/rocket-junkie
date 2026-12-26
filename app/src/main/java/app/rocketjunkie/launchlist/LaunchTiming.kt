@@ -81,15 +81,12 @@ object LaunchTiming {
     }
 
     /**
-     * The Launch for the large card at the top of the list, from Next up: one in flight, else the
-     * soonest with a countdown, so an Overdue Launch does not take the place of one still to watch.
+     * The Launch for the large card at the top of the list when there are no Events: one in flight, else the
+     * soonest with a countdown, so an Overdue Launch does not take the place of one still to watch. With Events, the
+     * list's spotlight is [app.rocketjunkie.events.ListEntries.spotlight] (#156), which applies this same rule.
      */
-    fun spotlight(rows: List<LaunchRow>): LaunchRow? {
-        val next = rows.filter { it.group == LaunchGroup.NEXT_UP }
-        return next.firstOrNull { it.launch.state == LaunchState.IN_FLIGHT }
-            ?: next.firstOrNull { it.timing is RowTiming.Countdown }
-            ?: next.firstOrNull()
-    }
+    fun spotlight(rows: List<LaunchRow>): LaunchRow? =
+        (app.rocketjunkie.events.ListEntries.spotlight(rows, emptyList()) as? app.rocketjunkie.events.ListEntry.OfLaunch)?.row
 
     /** The UTC calendar day of a Day-precision (or coarser) target time. */
     private fun dayStart(t: Instant): Instant = t.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
