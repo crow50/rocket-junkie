@@ -420,9 +420,11 @@ A field that does not apply to a Launch is `null`; fields are never left out.
 
 ### Weather
 
-The Worker fetches forecast sky cover for the Pads of upcoming Launches ([#16](https://github.com/crow50/rocket-junkie/issues/16)): from the
-National Weather Service for a Pad in the US, from MET Norway for any other (or one the Service does not cover). It uses
-the Pad's public coordinates, so the services see the Worker's address and a launch site, never a phone or its user.
+The Worker fetches forecast sky cover for the places of upcoming Launches ([#16](https://github.com/crow50/rocket-junkie/issues/16)): their Pads, and the
+landing sites of their boosters that have coordinates. It uses the National Weather Service for a place in the US and MET Norway for any other (or one
+the Service does not cover). It uses public coordinates only, so the services see the Worker's address and a launch or landing site, never a phone or its user.
+Places within a kilometre of each other are one place: a Pad and a landing site that close (Starship returning to its tower, a landing zone beside its
+pad) share one stored forecast and one fetch, and each reads that forecast at the Launch's Target time.
 A forecast is kept until the service's own `Expires` (kept between 15 minutes and 6 hours); a failed fetch keeps the old
 one and is tried again in 15 minutes. `weather` carries the forecast hour nearest the Target time, if it is within 90 minutes:
 
@@ -435,6 +437,11 @@ one and is tried again in 15 minutes. `weather` carries the forecast hour neares
 | `provenance` | object | Always Asserted, by `source`, `method` `forecast`; `retrievedAt` is when the Worker fetched it. |
 
 It is the weather at the Pad, not over the viewer: a viewer far away has their own sky.
+
+**Landings.** Each `landing` in `rocketDetail` has `latitude` and `longitude` (Launch Library 2's, null for a drone ship, which moves, and for any landing it gives
+no coordinates for) and `weather`: the same object as above for the landing site, read at the Launch's Target time (the landing follows liftoff by minutes).
+`weather` is `null` without coordinates, or without a forecast. It is added when the response is built from the stored forecasts, so it is not part of the
+stored detail, and the example under [Rocket detail](#rocket-detail) shows `null`.
 
 ### Server time
 
@@ -607,10 +614,13 @@ This is the `rocketDetail` of Falcon 9 Block 5 | USSF-491, from a real LL2 respo
           "name": "Of Course I Still Love You",
           "abbrev": "OCISLY"
         },
+        "latitude": null,
+        "longitude": null,
         "type": {
           "name": "Autonomous Spaceport Drone Ship",
           "abbrev": "ASDS"
-        }
+        },
+        "weather": null
       }
     }
   ],
