@@ -1,5 +1,13 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
+// AdMob (#21): the ids live here, in one place. Debug builds use Google's published sample ids, so nothing counts as an impression or a click;
+// release builds use ours. The ids are not secrets (they ship inside the APK). Sample ids: https://developers.google.com/admob/android/test-ads
+// and https://developers.google.com/admob/android/quick-start (read 2026-12-26).
+val admobSampleAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobSampleNativeUnitId = "ca-app-pub-3940256099942544/2247696110"
+val admobAppId = "ca-app-pub-1473384609663010~7193618670"
+val admobNativeUnitId = "ca-app-pub-1473384609663010/9165175893"
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -75,6 +83,22 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["admobAppId"] = admobSampleAppId
+            buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"$admobSampleNativeUnitId\"")
+            // To try the consent form's EEA and US-state cases on a test phone (debug builds only): -Procketjunkie.umpDebugGeography=eea|us-state
+            // and the phone's id from logcat, -Procketjunkie.admobTestDeviceId=... (docs/ads.md). Never set in a release build.
+            val geography = providers.gradleProperty("rocketjunkie.umpDebugGeography").getOrElse("")
+                .filter { it in 'a'..'z' || it == '-' }.take(12)
+            buildConfigField("String", "UMP_DEBUG_GEOGRAPHY", "\"$geography\"")
+            val testDevice = providers.gradleProperty("rocketjunkie.admobTestDeviceId").getOrElse("")
+                .filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }.take(64)
+            buildConfigField("String", "ADMOB_TEST_DEVICE_ID", "\"$testDevice\"")
+        }
+        release {
+            manifestPlaceholders["admobAppId"] = admobAppId
+            buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"$admobNativeUnitId\"")
+            buildConfigField("String", "UMP_DEBUG_GEOGRAPHY", "\"\"")
+            buildConfigField("String", "ADMOB_TEST_DEVICE_ID", "\"\"")
         }
     }
 
@@ -152,6 +176,9 @@ dependencies {
     // Crash reports, only when the user turns them on (docs/error-reporting.md). The core artifact, not the
     // sentry-android bundle: no NDK crash handler and no session replay, which this app has no use for.
     implementation("io.sentry:sentry-android-core:8.69.0")
+    // One native advanced ad in the list, behind Google's consent form (#21, docs/ads.md). The legacy Mobile Ads SDK: Google has put it in maintenance mode
+    // in favour of the GMA Next-Gen SDK, which is a separate decision. It brings the User Messaging Platform SDK (consent).
+    implementation("com.google.android.gms:play-services-ads:25.6.0")
     // Pictures from NASA's image library on the Launch and Event pages (#31). The images load straight from NASA's storage, so NASA
     // sees the phone's address (docs/security.md). Coil 3.0.x is the line built for the Compose 1.7 of the BOM above.
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")

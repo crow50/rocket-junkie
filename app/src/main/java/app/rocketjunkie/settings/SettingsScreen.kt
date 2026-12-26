@@ -74,6 +74,8 @@ fun SettingsScreen(
     quietHours: QuietHoursOption? = null,
     /** "Weather where you are" (#16); null shows no control. */
     ownSky: OwnSkyOption? = null,
+    /** Opens Google's privacy options form, where the law asks the app to offer one (#21); null shows no row. */
+    adPrivacyOptions: (() -> Unit)? = null,
 ) {
     val uris = LocalUriHandler.current
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -126,6 +128,9 @@ fun SettingsScreen(
                 detail = if (privacyPolicyUrl == null) stringResource(R.string.privacy_policy_unpublished) else null,
                 onClick = privacyPolicyUrl?.let { url -> { uris.openWebPage(url) } },
             )
+            adPrivacyOptions?.let { show ->
+                Entry(title = stringResource(R.string.ad_privacy_options), detail = stringResource(R.string.ad_privacy_options_detail), onClick = show)
+            }
             Entry(title = stringResource(R.string.launch_data_source), detail = null, onClick = { uris.openWebPage(SPACE_DEVS_URL) })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Versions(about)

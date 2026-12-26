@@ -4,6 +4,11 @@ import android.app.Application
 import android.os.SystemClock
 import app.rocketjunkie.about.AppAbout
 import app.rocketjunkie.about.HttpServerVersion
+import app.rocketjunkie.ads.AdMobSource
+import app.rocketjunkie.ads.AdsController
+import app.rocketjunkie.ads.AdsRemovedStore
+import app.rocketjunkie.ads.NativeAdSource
+import app.rocketjunkie.ads.SharedPreferencesAdsRemoved
 import app.rocketjunkie.alerts.AndroidExactAlarmSetup
 import app.rocketjunkie.alerts.DetailStreamsOfLaunch
 import app.rocketjunkie.alerts.LaunchAlerts
@@ -52,7 +57,9 @@ import app.rocketjunkie.weather.HttpSkyFetcher
 import app.rocketjunkie.weather.OwnSky
 import app.rocketjunkie.weather.SharedPreferencesOwnSkyPersistence
 import app.rocketjunkie.visibility.SightingStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 
 /**
@@ -106,6 +113,15 @@ open class RocketJunkieApp : Application() {
     open val privacyPolicyUrl: String? by lazy { BuildConfig.PRIVACY_POLICY_URL.takeIf { it.startsWith("https://") } }
 
     private val settings by lazy { LaunchListSettingsStore(this) }
+
+    /** Whether the Supporter pack has removed the ads (#22). Kept only on this phone. */
+    open val adsRemoved: AdsRemovedStore by lazy { SharedPreferencesAdsRemoved(this) }
+
+    /** The AdMob SDK, which starts only when asked (#21). Tests swap it for one that never touches Google. */
+    open val nativeAdSource: NativeAdSource by lazy { AdMobSource(this, BuildConfig.ADMOB_NATIVE_UNIT_ID, BuildConfig.ADMOB_TEST_DEVICE_ID) }
+
+    /** The list's one ad: asked for after the consent form, and never when the ads are removed. */
+    val ads: AdsController by lazy { AdsController(adsRemoved, nativeAdSource, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
 
     /** What the user follows, and Home, both kept only on this device. */
     private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this), onEvent = ::recordUsage) }

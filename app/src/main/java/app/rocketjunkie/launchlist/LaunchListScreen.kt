@@ -68,6 +68,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.ads.AdPlacement
+import app.rocketjunkie.ads.ListAdRow
+import app.rocketjunkie.ads.LocalListAd
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.rocketjunkie.events.EventListing
@@ -371,6 +374,8 @@ private fun LoadedList(
     onOpenEvent: (ApiEvent) -> Unit,
     onOpenLaunch: (String) -> Unit,
 ) {
+    // The list's one ad, if there is one (#21): the app provides it only here, so no other screen can show one.
+    val ad = LocalListAd.current
     var followedOnly by rememberSaveable { mutableStateOf(false) }
     // The chips (#28): neither Launches nor Events on shows both. They are kept while the screen is open, like Followed.
     var launchesOnly by rememberSaveable { mutableStateOf(false) }
@@ -467,14 +472,41 @@ private fun LoadedList(
             }
             // Launches and Events together, ordered by time (latest first in Recent), as one list.
             val entries = ListEntries.merge(members.filter { it != spotlight }, happenings, reverse = group == LaunchGroup.RECENT)
-            items(entries, key = { it.key }) { entry ->
-                when (entry) {
-                    is ListEntry.OfLaunch ->
-                        LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimate(entry.row), onSetHome, onResetTuning, skyForecast)
-                    is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch)
+            // The one ad (#21): after the third row of Next up (the spotlight is the first), and nowhere else.
+            val spotlightRows = if (spotlight?.group == group) 1 else 0
+            val adAfter = if (ad != null && group == LaunchGroup.NEXT_UP && AdPlacement.fits(spotlightRows + entries.size)) AdPlacement.AFTER_ROW - spotlightRows else null
+            val shown = entries.take(adAfter ?: entries.size)
+            items(shown, key = { it.key }) { entry ->
+                ListEntryView(entry, display, onOpen, followed, onFollow, ::estimate, onSetHome, onResetTuning, skyForecast, onOpenEvent, onOpenLaunch)
+            }
+            if (adAfter != null && ad != null) {
+                item(key = "ad") { ListAdRow(ad) }
+                items(entries.drop(adAfter), key = { it.key }) { entry ->
+                    ListEntryView(entry, display, onOpen, followed, onFollow, ::estimate, onSetHome, onResetTuning, skyForecast, onOpenEvent, onOpenLaunch)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ListEntryView(
+    entry: ListEntry,
+    display: TimeDisplay,
+    onOpen: (String) -> Unit,
+    followed: Set<String>,
+    onFollow: (String, Boolean) -> Unit,
+    estimate: (LaunchRow) -> VisibilityEstimate?,
+    onSetHome: () -> Unit,
+    onResetTuning: () -> Unit,
+    skyForecast: SkyForecast?,
+    onOpenEvent: (ApiEvent) -> Unit,
+    onOpenLaunch: (String) -> Unit,
+) {
+    when (entry) {
+        is ListEntry.OfLaunch ->
+            LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimate(entry.row), onSetHome, onResetTuning, skyForecast)
+        is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch)
     }
 }
 
