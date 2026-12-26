@@ -44,3 +44,32 @@ const knownToTheHour = (v: PushView) => v.targetTime !== null && classifyPrecisi
 export function isPushWorthy(before: PushView, after: PushView): boolean {
   return knownToTheHour(before) || knownToTheHour(after);
 }
+
+/**
+ * What changed about an Event (#116): `date` (the date or its precision), and the webcast turning on or off. The
+ * same rule as a Launch's stream changes: LL2 says whether the Event's webcast is on, and which Stream it is is for the
+ * phone to read from the Event.
+ */
+export const EVENT_CHANGE_KINDS = ["date", "stream-live", "stream-ended"] as const;
+export type EventChangeKind = (typeof EVENT_CHANGE_KINDS)[number];
+
+/** The fields of an Event a change is judged on. */
+export interface EventPushView {
+  date: string | null;
+  datePrecision: string | null;
+  webcastLive: number | null;
+}
+
+/**
+ * The changes worth a message from [before] to [after], in a fixed order. A date change between two dates that are not
+ * known to the hour is left out (their placeholders shift and get no reminders, as for a Launch); one that gains or loses an
+ * hour-known date is sent, so the phone starts or stops its reminders. The webcast kinds are always worth sending.
+ */
+export function detectEventChanges(before: EventPushView, after: EventPushView): EventChangeKind[] {
+  const kinds: EventChangeKind[] = [];
+  const hourKnown = (v: EventPushView) => v.date !== null && classifyPrecision(v.datePrecision) === "hour-or-better";
+  if ((before.date !== after.date || before.datePrecision !== after.datePrecision) && (hourKnown(before) || hourKnown(after))) kinds.push("date");
+  if (before.webcastLive !== 1 && after.webcastLive === 1) kinds.push("stream-live");
+  if (before.webcastLive === 1 && after.webcastLive === 0) kinds.push("stream-ended");
+  return kinds;
+}

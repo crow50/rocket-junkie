@@ -276,3 +276,35 @@ describe("Streams and Launch links", () => {
     expect(await rows("SELECT * FROM event_launch")).toEqual([]);
   });
 });
+
+describe("changes worth telling phones of (#116)", () => {
+  it("finds a moved date and a webcast going live in an Event already held, and nothing for a new one or a replay", async () => {
+    const first = await store([synthetic()]);
+    expect(first.changes).toEqual([]); // new: not news
+
+    const moved = await store([synthetic({ date: "2026-12-22T21:00:00Z", webcastLive: true })], { now: NOW + 60_000 });
+    const id = (await rows("SELECT id FROM event"))[0]!.id as number;
+    expect(moved.changes).toEqual([
+      { event: { id, name: "Synthetic Splashdown", typeName: "Splashdown", date: "2026-12-22T21:00:00Z", datePrecision: "Minute" }, kinds: ["date", "stream-live"] },
+    ]);
+
+    const replay = await store([synthetic({ date: "2026-12-22T21:00:00Z", webcastLive: true })], { now: NOW + 120_000 });
+    expect(replay.changes).toEqual([]);
+
+    const ended = await store([synthetic({ date: "2026-12-22T21:00:00Z", webcastLive: false })], { now: NOW + 180_000 });
+    expect(ended.changes.map((c) => c.kinds)).toEqual([["stream-ended"]]);
+  });
+
+  it("finds nothing in a change that is not about the date or the webcast, or in a placeholder date shifting", async () => {
+    await store([synthetic({ datePrecision: "Day" })]);
+    const renamed = await store([synthetic({ datePrecision: "Day", name: "Renamed", date: "2026-12-23T00:00:00Z" })], { now: NOW + 60_000 });
+    expect(renamed.changes).toEqual([]);
+    expect(renamed.updated).toBe(1);
+  });
+
+  it("finds nothing for an Event that leaves the window", async () => {
+    await store([synthetic()]);
+    const gone = await store([synthetic({ date: "2030-01-01T00:00:00Z" })], { now: NOW + 60_000 });
+    expect(gone.changes).toEqual([]);
+  });
+});

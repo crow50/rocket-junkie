@@ -13,7 +13,8 @@ import { dueLookups } from "./stream-lookups";
 import { eventsWake, pollEvents, type EventsReport } from "../events/poll";
 import { bumpReadVersion, recentAgeing } from "./recent";
 import { nextDueAt } from "./wake";
-import { mergeChanges, type Publish } from "../push/publisher";
+import { mergeChanges, mergeEventChanges, type Publisher } from "../push/publisher";
+import type { EventPushChange } from "../push/message";
 import type { ChangeKind } from "../push/changes";
 import type { PushChange } from "../push/message";
 import {
@@ -50,7 +51,7 @@ export interface PollerDeps {
   now: () => number;
   normalizers?: Normalizer[];
   /** Sends the changes a tick found (issue #17). Without one, nothing is sent. */
-  publish?: Publish;
+  publish?: Publisher;
   /** Counts LL2 calls and push results (src/metrics.ts). Without one, nothing is counted. */
   metrics?: Metrics;
   log?: (event: string, data: Record<string, unknown>) => void;
@@ -85,6 +86,8 @@ export interface TickReport {
   counts: PollCounts;
   /** Changes found worth a push, and what became of them (#17). */
   push: PushReport;
+  /** The same for Events (#116): changes found, messages sent and failed. Absent when there was nothing to tell. */
+  eventPush?: { detected: number; sent: number; failed: number };
   /** The D1 queries and rows the tick used (issue #59). */
   d1: D1Usage;
   /** Whether the tick stored when the next one is due; false leaves the next tick to plan in full. */
@@ -105,6 +108,8 @@ interface Run {
   counts: PollCounts;
   /** Changes found worth a push, in the order found. */
   changes: PushChange[];
+  /** The same for Events (#116), found by the Events step. */
+  eventChanges: EventPushChange[];
 }
 
 /** Hand each launch object in a response to every normalizer. Returns the LL2 ids seen. */
@@ -349,6 +354,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     normalizers: deps.normalizers ?? DEFAULT_NORMALIZERS,
     counts: emptyCounts(),
     changes: [],
+    eventChanges: [],
   };
   const report: TickReport = {
     plan,
@@ -380,6 +386,7 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
     if (plan.spare > 0) report.streamLookupsDone += await runStreamLookups(run, "spare", plan.spare);
     // Events share the budget and the backoff: a fetch is due on its own cadence, whatever the Launch plan was.
     report.events = await pollEvents({ db, settings, client: run.client, budget, now: deps.now, state: await getPollState(db) });
+    for (const part of [report.events.upcoming, report.events.previous]) if (part) run.eventChanges.push(...part.changes);
   } catch (e) {
     report.error = (e as Error).message;
     if (e instanceof BudgetExhaustedError) {
@@ -394,12 +401,12 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       await setPollState(db, { consecutiveFailures: failures, backoffUntil: iso(deps.now() + wait) });
     } else {
       // Writes already made stay, and the next poll will find them unchanged, so the phones are told now or never.
-      report.push = await publishChanges(run, log);
+      report.push = await publishChanges(run, log, report);
       log("ll2-poll-error", { report: { ...report } });
       throw e;
     }
   }
-  report.push = await publishChanges(run, log);
+  report.push = await publishChanges(run, log, report);
   // Only a saving: without it the next tick plans in full, as every tick once did. So it is left out
   // when the tick has used so many queries that it would take it past the Free plan's 50 per
   // invocation (the lease still has to be released), and its failure never fails a tick whose work is
@@ -419,7 +426,28 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
  * Tell the phones about what the tick changed, now that its writes are done. Never throws: a message
  * that cannot be sent is counted, and the stored data is what it is.
  */
-async function publishChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<PushReport> {
+async function publishChanges(run: Run, log: NonNullable<PollerDeps["log"]>, report: TickReport): Promise<PushReport> {
+  const launches = await publishLaunchChanges(run, log);
+  const events = await publishEventChanges(run, log);
+  if (events) report.eventPush = events;
+  return launches;
+}
+
+/** Tells phones about the Events that changed (#116), the same best effort as the Launch messages. */
+async function publishEventChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<TickReport["eventPush"]> {
+  const changes = mergeEventChanges(run.eventChanges);
+  const publish = run.deps.publish?.events;
+  if (changes.length === 0 || !publish) return undefined;
+  try {
+    const { sent, failed } = await publish(changes);
+    return { detected: changes.length, sent, failed };
+  } catch (e) {
+    log("push-failed", { error: e instanceof Error ? e.name : "unknown", changes: changes.length, kind: "event" });
+    return { detected: changes.length, sent: 0, failed: changes.length };
+  }
+}
+
+async function publishLaunchChanges(run: Run, log: NonNullable<PollerDeps["log"]>): Promise<PushReport> {
   const changes = mergeChanges(run.changes);
   if (changes.length === 0 || !run.deps.publish) return { ...noPush(), detected: changes.length };
   const kinds: PushReport["kinds"] = {};

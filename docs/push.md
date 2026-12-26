@@ -81,6 +81,39 @@ newer message replace one still waiting for an offline phone; `ttl` drops one th
 `backend/test/fixtures/push/launch-update.json` is this message. The backend test builds it and the
 Android test `PushMessageContractTest` reads it, so neither side can change without the other failing.
 
+## Events (#116)
+
+An Event that changes is told to phones the same way, as its own message type, `event-update`, on its own topic.
+
+| Change | When |
+|---|---|
+| `date` | the date or its precision changed, between two dates that are not both Date TBD / Time TBD or known only to the day (one that gains or loses a time known to the hour is sent, so the phone starts or stops its reminders) |
+| `stream-live` | Launch Library 2's `webcast_live` turned true |
+| `stream-ended` | it turned false after it was true |
+
+- Found where the Events are stored (`storeEvents`), from the held row and the incoming values, so it costs no extra D1 query. An Event
+  seen for the first time, one entering or leaving the list, and a replay are not news.
+- Sent after the tick's writes, as the Launch messages are. The detailed response stores an Event's Streams in the same batch, so a
+  `stream-live` is sent when the phone can already find the live Stream (no "owed" step as Launches have). A flag that flips in the
+  normal-level list only (it carries no Streams) is sent too, and the phone reads whatever Streams the Event then has.
+- At most 10 Event messages a tick, on top of the Launch ones; the rest are counted failed (`push-capped`, `kind: event`) and the phone
+  catches up from the list. The tick's report has `eventPush: { detected, sent, failed }`.
+- Topic: `events` (with `PUSH_TOPIC_PREFIX`). Every phone joins it; Follows stay on the phone.
+
+```json
+{ "message": {
+    "condition": "'events' in topics",
+    "data": {
+      "type": "event-update", "eventId": "12", "name": "US EVA-103", "eventType": "Spacewalk",
+      "date": "2026-12-29T13:00:00Z", "datePrecision": "Minute", "change": "date,stream-live"
+    },
+    "android": { "priority": "high", "ttl": "3600s", "collapse_key": "event-12" } } }
+```
+
+`eventId` is the read API's `id` (`GET /events/:id`); `eventType` is Launch Library 2's type name as given, which the phone's wording
+uses ("Spacewalk starts in 10 minutes"). `backend/test/fixtures/push/event-update.json` is this message, built by
+`push-event-message.test.ts` and read by the Android test `EventDataMessageTest`.
+
 ## Best effort
 
 A message that cannot be sent is counted (`push.failed` in the tick's log line, and `push-send-failed` with

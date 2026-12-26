@@ -19,14 +19,14 @@ const settings = parseSettings(base);
 /** Two Launches only, so a tick stays inside the Worker's per-invocation query budget. */
 const small = { count: 1, next: null, previous: null, results: launches.results.filter((r) => r.id.endsWith("000000000008")) };
 
-function fake(over: { events?: () => Response } = {}) {
+function fake(over: { events?: () => Response; previous?: () => Response } = {}) {
   const calls: string[] = [];
   const impl = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     calls.push(url.pathname + url.search);
     if (url.pathname === "/2.3.0/launches/upcoming/") return Response.json(small);
     if (url.pathname === "/2.3.0/events/upcoming/") return over.events ? over.events() : Response.json(realUpcoming);
-    if (url.pathname === "/2.3.0/events/previous/") return Response.json(realPrevious);
+    if (url.pathname === "/2.3.0/events/previous/") return over.previous ? over.previous() : Response.json(realPrevious);
     return Response.json({}, { status: 404 });
   }) as typeof fetch;
   return { calls, impl, eventCalls: () => calls.filter((c) => c.includes("/events/")) };
@@ -166,5 +166,58 @@ describe("waking and ageing", () => {
 
     await tick(f, leaves + 3 * HOUR);
     expect(await version()).toBe(bumped); // the press event leaves later; replays change nothing
+  });
+});
+
+describe("telling phones of an Event that changed (#116)", () => {
+  // The real previous capture lists the same Events with older values; for these tests nothing has just happened.
+  const none = () => Response.json({ count: 0, next: null, previous: null, results: [] });
+  const publishing = () => {
+    const sent: unknown[][] = [];
+    const publish = Object.assign(async () => ({ sent: 0, failed: 0 }), {
+      events: async (changes: unknown[]) => (sent.push(changes), { sent: changes.length, failed: 0, results: changes.map(() => true) }),
+    });
+    return { sent, publish };
+  };
+  const run = (f: ReturnType<typeof fake>, now: number, publish: ReturnType<typeof publishing>["publish"]) =>
+    runTick({ db, settings, fetch: f.impl, now: () => now, log: () => {}, publish });
+
+  it("sends nothing for Events seen for the first time, and one message once an Event's date moves, after the writes", async () => {
+    const { sent, publish } = publishing();
+    await run(fake({ previous: none }), at("2026-12-21T10:00:00Z"), publish);
+    expect(sent).toEqual([]);
+
+    const moved = structuredClone(realUpcoming);
+    moved.results.find((e) => e.id === 1582)!.date = "2026-12-21T13:20:00Z"; // the relocation, two hours later
+    const report = await run(fake({ events: () => Response.json(moved), previous: none }), at("2026-12-21T10:05:00Z"), publish);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual([{ event: expect.objectContaining({ typeName: "Spacecraft Relocation", date: "2026-12-21T13:20:00Z" }), kinds: ["date"] }]);
+    expect(report.eventPush).toEqual({ detected: 1, sent: 1, failed: 0 });
+    // The stored copy already has the new date when the phone is told.
+    expect((await db.prepare("SELECT date FROM event WHERE source_id = '1582'").first<string>("date"))).toBe("2026-12-21T13:20:00Z");
+  });
+
+  it("sends a webcast going live, and none when nothing changed", async () => {
+    const { sent, publish } = publishing();
+    await run(fake({ previous: none }), at("2026-12-21T10:00:00Z"), publish);
+    await run(fake({ previous: none }), at("2026-12-21T10:05:00Z"), publish);
+    expect(sent).toEqual([]);
+
+    const live = structuredClone(realUpcoming);
+    live.results.find((e) => e.id === 1582)!.webcast_live = true;
+    await run(fake({ events: () => Response.json(live), previous: none }), at("2026-12-21T10:10:00Z"), publish);
+    expect(sent.flat().map((c) => (c as { kinds: string[] }).kinds)).toEqual([["stream-live"]]);
+  });
+
+  it("is quiet without a publisher, and a publisher that fails never fails the tick", async () => {
+    const moved = structuredClone(realUpcoming);
+    const f0 = fake({ previous: none });
+    await run(f0, at("2026-12-21T10:00:00Z"), publishing().publish);
+    moved.results.find((e) => e.id === 1582)!.date = "2026-12-21T13:20:00Z";
+    const broken = Object.assign(async () => ({ sent: 0, failed: 0 }), { events: async () => { throw new Error("fcm down"); } });
+    const report = await run(fake({ events: () => Response.json(moved), previous: none }), at("2026-12-21T10:05:00Z"), broken);
+    expect(report.error).toBeUndefined();
+    expect(report.eventPush).toEqual({ detected: 1, sent: 0, failed: 1 });
   });
 });
