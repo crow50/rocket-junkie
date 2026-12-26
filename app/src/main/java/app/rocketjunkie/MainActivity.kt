@@ -199,7 +199,10 @@ open class MainActivity : ComponentActivity() {
                             }
                             fun back() {
                                 openPages = ArrayList(openPages.dropLast(1))
-                                beneathHome.removeState(openPages.lastOrNull() ?: LIST)
+                                // A page returned to starts afresh, as above. The list does not (#157): Back returns to it as it was, with its
+                                // chips (Followed, Launches, Events, Press events) and its place in it. They last as long as this screen does,
+                                // so a new session of the app still starts clean.
+                                openPages.lastOrNull()?.let { beneathHome.removeState(it) }
                             }
                             // Set where Home is asked for; the screen beneath is returned to.
                             var settingHome by rememberSaveable { mutableStateOf(false) }
