@@ -36,6 +36,17 @@ should know.
 
 The permission is a special one that Google Play expects an app to justify in its listing (#26, #27).
 
+## Followed Events (#116)
+
+An Event is followed under its page key, `event:<id>`, in the same Follow store as the Launches (a Launch's key is its
+Launch Library 2 id, a UUID, so the two never meet and existing Follows needed no change). A followed Event gets reminders 1 hour and 10
+minutes before it starts, not the Launch lead times the user sets, and only if its date is precise to the hour: Date or Time TBD, or a date
+known only to the day, gets none. The wording names the type ("Spacewalk starts in 10 minutes"). When the date moves the phone says so
+("Spacewalk moved to ..."), and the reminders move with it. They go through the same scheduler, channels, exact-alarm rule, quiet hours
+and restart handling as a Launch's. They are worked out on the phone from the Events the list holds (their own memory, `event_memory`), so
+nothing about which Events a person follows reaches the server. A tap opens the Event's page. Stream live/ended alerts for Events and
+the Worker's push of Event changes are the next part of #116.
+
 ## Counting how late reminders come
 
 With the user's opt-in, each reminder that goes off is counted as on time or by how late it was (under 1 min,

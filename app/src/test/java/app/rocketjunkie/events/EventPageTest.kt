@@ -1,5 +1,7 @@
 package app.rocketjunkie.events
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -138,6 +140,28 @@ class EventPageTest {
             state = state, moment = Moment(at, elapsedMillis = 5_000), onBack = {}, onRetry = {},
             onOpenLaunch = { opened += it }, launchNames = { names[it] },
         )
+    }
+
+    @Test
+    fun theFollowButtonFollowsAndUnfollowsTheEventByItsOwnKey() {
+        val follows = app.rocketjunkie.follow.FollowStore(app.rocketjunkie.follow.InMemoryFollowPersistence())
+        composeRule.setContent {
+            val followed by follows.followed.collectAsState()
+            EventPageScreen(
+                state = loaded(body()), moment = Moment(NOW, elapsedMillis = 5_000), onBack = {}, onRetry = {}, onOpenLaunch = {},
+                followed = eventFollowKey("1") in followed, onFollow = { follows.set(eventFollowKey("1"), it) },
+            )
+        }
+        composeRule.onNodeWithText("Follow").performClick()
+        assertEquals(setOf("event:1"), follows.followed.value)
+        composeRule.onNodeWithText("Following").performClick()
+        assertEquals(emptySet<String>(), follows.followed.value)
+    }
+
+    @Test
+    fun withoutAFollowHandlerThePageHasNoFollowButton() {
+        show(loaded(body()))
+        composeRule.onAllNodesWithText("Follow").assertCountEquals(0)
     }
 
     @Test

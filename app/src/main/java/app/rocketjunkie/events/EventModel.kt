@@ -130,18 +130,21 @@ data class EventFilter(
     /** Neither chip on shows both; Launches on, only launches; Events on, only events; both on, both. */
     val showLaunches: Boolean get() = launches || !events
 
-    /** Events cannot be followed, so the Followed chip leaves them out. */
-    val showEvents: Boolean get() = !followedOnly && (events || !launches)
+    /** The Followed chip keeps only the followed Events (#116); the chips decide the rest as for Launches. */
+    val showEvents: Boolean get() = events || !launches
 }
 
 /** One Event's row: its group (the list's three), its timing, and nothing the Launch rows have. */
 data class EventRow(val event: ApiEvent, val group: LaunchGroup, val timing: RowTiming)
 
 object EventListing {
-    /** The Events the list shows under [filter], at [now], each with its group and timing, in group and time order. */
-    fun rows(events: List<ApiEvent>, filter: EventFilter, now: Instant, recentFor: Duration): List<EventRow> {
+    /**
+     * The Events the list shows under [filter], at [now], each with its group and timing, in group and time order.
+     * [followed] is the follow keys ([eventFollowKey]); with the Followed chip on, only those Events show, press or not.
+     */
+    fun rows(events: List<ApiEvent>, filter: EventFilter, now: Instant, recentFor: Duration, followed: Set<String> = emptySet()): List<EventRow> {
         if (!filter.showEvents) return emptyList()
-        val rows = events.filter { shown(it, filter) }.mapNotNull { e -> group(e, now, recentFor)?.let { EventRow(e, it, timing(e, now)) } }
+        val rows = events.filter { if (filter.followedOnly) eventFollowKey(it.id) in followed else shown(it, filter) }.mapNotNull { e -> group(e, now, recentFor)?.let { EventRow(e, it, timing(e, now)) } }
         val byTime = compareBy<EventRow, Instant?>(nullsLast()) { it.event.date }.thenBy { it.event.name }.thenBy { it.event.id }
         return rows.sortedWith(compareBy<EventRow> { it.group }.then { a, b -> if (a.group == LaunchGroup.RECENT) byTime.compare(b, a) else byTime.compare(a, b) })
     }

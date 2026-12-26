@@ -20,6 +20,8 @@ data class LaunchUpdate(
     val overdue: Boolean = false,
     /** The id of the scrubbed try this one follows, if any. */
     val previousLaunchId: String? = null,
+    /** For an Event (#116), what it is called in an alert ("Spacewalk starts in 10 minutes"); null for a Launch. */
+    val noun: String? = null,
 ) {
     companion object {
         /** The same from a Launch on the list. A scrub is Derived, and takes the status's place. */
@@ -83,7 +85,7 @@ class PushMessages(
 }
 
 /** A T-minus reminder: [lead] before the Target time, shown at [at]. */
-data class Reminder(val launchId: String, val launchName: String, val lead: Duration, val at: Instant)
+data class Reminder(val launchId: String, val launchName: String, val lead: Duration, val at: Instant, val noun: String? = null)
 
 /** An alert shown at once because something about a followed Launch changed. */
 sealed interface ChangeAlert {
@@ -96,6 +98,8 @@ data class TargetTimeChanged(
     override val launchName: String,
     val from: Instant,
     val to: Instant,
+    /** For an Event, its kind of thing, for the wording; null for a Launch. */
+    val noun: String? = null,
 ) : ChangeAlert
 
 data class StatusChanged(
@@ -222,7 +226,7 @@ class LaunchAlerts(
             scheduler.post(StatusChanged(update.launchId, update.name, previous.status, update.status))
         }
         if (previous != null && previous.targetTime != target) {
-            scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target))
+            scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target, update.noun))
         }
         scheduleReminders(update)
     }
@@ -249,7 +253,7 @@ class LaunchAlerts(
         val target = update.targetTime!!
         scheduler.replaceReminders(
             update.launchId,
-            reminderPoints().map { Reminder(update.launchId, update.name, it, target - it) }.toSet(),
+            reminderPoints().map { Reminder(update.launchId, update.name, it, target - it, update.noun) }.toSet(),
         )
     }
 }

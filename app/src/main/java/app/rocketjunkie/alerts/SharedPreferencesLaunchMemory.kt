@@ -5,8 +5,8 @@ import java.time.Instant
 import org.json.JSONObject
 
 /** Keeps the last update seen for each Launch in the app's private storage. */
-class SharedPreferencesLaunchMemory(context: Context) : LaunchMemory {
-    private val prefs = context.getSharedPreferences("launch_memory", Context.MODE_PRIVATE)
+class SharedPreferencesLaunchMemory(context: Context, name: String = "launch_memory") : LaunchMemory {
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     override fun lastKnown(launchId: String): LaunchUpdate? {
         val json = JSONObject(prefs.getString(launchId, null) ?: return null)
@@ -16,6 +16,7 @@ class SharedPreferencesLaunchMemory(context: Context) : LaunchMemory {
             status = json.getString("status"),
             targetTime = json.optString("targetTime").takeIf { it.isNotEmpty() }?.let(Instant::parse),
             targetTimePrecision = json.optString("targetTimePrecision").takeIf { it.isNotEmpty() },
+            noun = json.optString("noun").takeIf { it.isNotEmpty() },
         )
     }
 
@@ -25,6 +26,7 @@ class SharedPreferencesLaunchMemory(context: Context) : LaunchMemory {
             .put("status", update.status)
             .put("targetTime", update.targetTime?.toString() ?: "")
             .put("targetTimePrecision", update.targetTimePrecision ?: "")
+            .put("noun", update.noun ?: "")
         prefs.edit().putString(update.launchId, json.toString()).apply()
     }
 

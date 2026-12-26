@@ -141,10 +141,24 @@ class EventsTest {
     }
 
     @Test
-    fun followedLeavesEventsOutBecauseTheyCannotBeFollowed() {
-        assertEquals(emptyList<String>(), shown(EventFilter(followedOnly = true)))
-        assertTrue(EventFilter(followedOnly = true).showLaunches)
-        assertEquals(emptyList<String>(), shown(EventFilter(followedOnly = true, events = true)))
+    fun followedKeepsOnlyTheFollowedEventsAndShowsAFollowedPressEventWithoutTheChip() {
+        val followed = setOf(eventFollowKey("press"), eventFollowKey("flyby-no-stream"), "a-launch-id")
+        fun followedShown(filter: EventFilter) =
+            EventListing.rows(everything, filter.copy(followedOnly = true), NOW, recentFor, followed).map { it.event.id }.sorted()
+
+        // What is followed shows whether or not its group would, and nothing else does.
+        assertEquals(listOf("flyby-no-stream", "press"), followedShown(EventFilter()))
+        assertEquals(listOf("flyby-no-stream", "press"), followedShown(eventsOnly))
+        // The Launches chip still narrows to launches; and with nothing followed there are no Events.
+        assertEquals(emptyList<String>(), followedShown(launchesOnly))
+        assertEquals(emptyList<String>(), EventListing.rows(everything, EventFilter(followedOnly = true), NOW, recentFor).map { it.event.id })
+        assertTrue(EventFilter(followedOnly = true).let { it.showLaunches && it.showEvents })
+    }
+
+    @Test
+    fun anEventIsFollowedUnderItsPageKeyApartFromEveryLaunchId() {
+        assertEquals("event:7", eventFollowKey("7"))
+        assertEquals(setOf("7"), followedEventIds(setOf("event:7", "0b9e56a2-6c10-4f43-b1a5-1f0c5a8f3a11")))
     }
 
     // Groups and timing.
