@@ -96,6 +96,7 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   hosts. List this for the privacy policy and the data-safety form ([#26](https://github.com/crow50/rocket-junkie/issues/26)).
 - [x] **The ad network sees the phone.** The Google Mobile Ads SDK (one native advanced ad in the list, #21) collects the IP address, product interactions, diagnostics and device identifiers (the advertising ID, the app set ID),
   after the consent form and not at all for a Supporter. The list and what Google says are in [ads.md](ads.md#what-the-sdks-collect-input-to-the-play-data-safety-declaration-26). The app does not claim to be non-tracking (ADR-0002).
+- [x] **Google Play sees the Supporter purchase.** The Play Billing Library (#22) asks the Play Store app which purchases this Google account has made for the app; the app keeps one boolean on the phone and sends nothing about it to the Worker or to error reports. What the app stores and the Play Console setup are in [supporter.md](supporter.md); read Google's own Play Billing data disclosure when filling the data-safety form (#26).
 - [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
   the anonymous usage events ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
   reports and usage" button is the privacy notice until then. Ticketed in

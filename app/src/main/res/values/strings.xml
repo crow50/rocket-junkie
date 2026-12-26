@@ -327,7 +327,6 @@
     <string name="supporter_section">Support Rocket Junkie</string>
     <string name="supporter_buy">Support Rocket Junkie</string>
     <string name="supporter_buy_detail">Remove the ad for good with a one-time purchase of %1$s. It supports development.</string>
-    <string name="supporter_buy_detail_noprice">Remove the ad for good with a one-time purchase. It supports development.</string>
     <string name="supporter_unavailable_detail">Not available right now. Try again later.</string>
     <string name="supporter_is_supporter">Supporter</string>
     <string name="supporter_is_supporter_detail">Thank you. The ad is removed and stays removed on this phone.</string>

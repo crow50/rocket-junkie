@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import app.rocketjunkie.ads.AdSlotState
 import app.rocketjunkie.ads.LocalListAd
 import app.rocketjunkie.ads.UmpConsent
 import app.rocketjunkie.settings.SettingsScreen
+import app.rocketjunkie.settings.SupporterOption
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
@@ -120,6 +122,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val consent = createAdConsent()
         // Visible means refreshing: on coming to the foreground, then on the refresh interval.
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
@@ -130,6 +133,13 @@ open class MainActivity : ComponentActivity() {
                         // A session, not a creation of this screen (#84): a process restored after Android killed it
                         // still starts one, and a return to the app after a while does too, without a new screen.
                         if (app.appSessions.onStart()) app.errorReporting.record(UsageEvent.AppOpened)
+                        // What Play says is owned, before any ad (#22): a reinstalled Supporter gets the flag back here, so the consent form
+                        // and the SDK never start for them, and a refund takes it away at the next resume. The ad's own start (#21) runs once
+                        // for the process, so calling it on every start is harmless; with no Play it follows the check's 8 second timeout.
+                        lifecycleScope.launch {
+                            app.supporter.refresh()
+                            app.ads.start(consent)
+                        }
                     }
                     Lifecycle.Event.ON_STOP -> {
                         viewModel.onHidden()
@@ -143,9 +153,6 @@ open class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) takeAlert(intent)
         askForNotificationsWhenFollowing()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
-        // The consent form first, then the one ad of the list (#21); nothing of the ad runs when the Supporter pack has removed ads.
-        val consent = createAdConsent()
-        (application as RocketJunkieApp).ads.start(consent)
         // Read before the first frame, so the app never flashes the wrong theme.
         val themes = ThemeStore(this)
         val reporting = (application as RocketJunkieApp).errorReporting
@@ -231,6 +238,10 @@ open class MainActivity : ComponentActivity() {
                                 beneathHome.SaveableStateProvider(SETTINGS) {
                                     val app = application as RocketJunkieApp
                                     val home by app.homeStore.updates.collectAsState()
+                                    val supporter by app.supporter.state.collectAsState()
+                                    val settingsScope = rememberCoroutineScope()
+                                    // The price comes from Play each time Settings opens: it varies by region and is never written here.
+                                    LaunchedEffect(Unit) { app.supporter.loadPrice() }
                                     SettingsScreen(
                                         locationSaved = home != null,
                                         onLocation = ::setHome,
@@ -267,6 +278,14 @@ open class MainActivity : ComponentActivity() {
                                         },
                                         // The way back to the consent form, where the law asks for one (the EEA).
                                         adPrivacyOptions = if (consent.privacyOptionsRequired) consent::showPrivacyOptions else null,
+                                        supporter = SupporterOption(
+                                            supporter = supporter.supporter,
+                                            price = supporter.price,
+                                            notice = supporter.notice,
+                                            busy = supporter.busy,
+                                            onBuy = { settingsScope.launch { app.supporter.buy(this@MainActivity) } },
+                                            onRestore = { settingsScope.launch { app.supporter.restore() } },
+                                        ),
                                     )
                                 }
                             } else if (id == null) {

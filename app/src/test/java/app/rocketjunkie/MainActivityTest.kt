@@ -27,6 +27,7 @@ import app.rocketjunkie.launchpage.FakeDetailSource
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.MemoryDetailCache
 import app.rocketjunkie.launchpage.detailFresh
+import app.rocketjunkie.supporter.FakeBilling
 import app.rocketjunkie.theme.ThemeChoice
 import app.rocketjunkie.theme.ThemeStore
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -199,6 +200,9 @@ class MainActivityTest {
 /** The app with the network swapped for the fixtures: the backend is unreachable in these tests. */
 open class FixtureApp : RocketJunkieApp() {
     private val listCache = MemoryCache()
+
+    /** Play is a fake here (#22): no billing connection is opened. */
+    override val billing: FakeBilling = FakeBilling()
 
     override fun launchListEnvironment() = LaunchListEnvironment(
         source = FakeSource(fresh("launches-synthetic.json")),

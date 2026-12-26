@@ -52,7 +52,7 @@ class PlayBilling(context: Context) : BillingGateway {
         } ?: false
     }
 
-    private fun Purchase.owned() = productIds.map {
+    private fun Purchase.owned() = products.map {
         OwnedPurchase(
             productId = it,
             token = purchaseToken,
