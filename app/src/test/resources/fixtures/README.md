@@ -54,6 +54,7 @@ ids match Launches in `launches-synthetic.json`, so a row in the list opens its 
 | File | Launch | Case |
 | --- | --- | --- |
 | `launch-detail-normal.json` | 1 | Mission summary, Streams (one hidden, one Derived) and References |
+| `launch-detail-nasa.json` | 1 | The same Launch with two pictures from NASA's library in `images` (#31): real library items, credited `NASA/Jonathan Shaban` and `NASA/Kim Shiflett` |
 | `launch-detail-two-youtube.json` | 1 | As `normal`, but Streams 1 (live) and 3 are both YouTube videos |
 | `launch-detail-rocket.json` | 1 | As `normal`, with a `rocketDetail`: the real Falcon 9 vehicle, a reused booster (B1093, 19th flight) and its planned drone ship landing |
 | `launch-detail-time-tbd.json` | 3 | Time TBD: no countdown |

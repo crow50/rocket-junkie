@@ -373,6 +373,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "scrub": null,
     "previousLaunchId": null,
     "nextLaunchId": null,
+    "images": [],
     "provenance": {
       "class": "Asserted",
       "agent": {
@@ -412,6 +413,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `streams` | array | Streams attached to the Launch (see below). Empty if none. |
 | `references` | array | References attached to the Launch (see below). Empty if none. |
 | `scrub` | object or null | Set when this try was inferred Scrubbed (see [Scrubbed tries](#scrubbed-tries)); otherwise `null`. |
+| `images` | array | Only in `GET /launches/:id`, not in the list. Pictures from NASA's image library that matched this Launch (see [Images from NASA](#images-from-nasa)). Empty if none. |
 | `previousLaunchId` | string or null | The id of the scrubbed try this one follows, if any. |
 | `nextLaunchId` | string or null | The id of the try that followed this one after its scrub, if any yet. |
 | `provenance` | object | Where the Launch's fields came from (see below). |
@@ -672,6 +674,62 @@ between rule versions, so show it as is; do not parse it. The `provenance` is al
 scrub is inferred by us and must be labelled so. `retrievedAt` and `sourceUrl` identify the LL2
 response that showed the move.
 
+### Images from NASA
+
+`images` ([#31](https://github.com/crow50/rocket-junkie/issues/31)) holds pictures from [NASA's image and video library](https://images.nasa.gov)
+that a rule of ours matched to the Launch or Event, newest first, at most 12. It is on the Launch's and the Event's own page only, never in
+`GET /launches` or `GET /events`. We keep metadata, never the files: the phone loads a picture straight from NASA's storage, so NASA sees its
+address. NASA asks that its images be credited to NASA and that no endorsement be implied, so a client shows `credit` with each picture, links it
+to `libraryUrl`, and says that NASA does not endorse Rocket Junkie.
+
+<!-- images-example -->
+```json
+{
+  "id": "KSC-20260929-PH-JLS01_0211",
+  "title": "Crew-13 Mission Flag Raising",
+  "date": "2026-09-29T00:00:00.000Z",
+  "credit": "NASA/Jonathan Shaban",
+  "thumbnailUrl": "https://images-assets.nasa.gov/image/KSC-20260929-PH-JLS01_0211/KSC-20260929-PH-JLS01_0211~thumb.jpg",
+  "imageUrl": "https://images-assets.nasa.gov/image/KSC-20260929-PH-JLS01_0211/KSC-20260929-PH-JLS01_0211~large.jpg",
+  "width": 1920,
+  "height": 1280,
+  "libraryUrl": "https://images.nasa.gov/details/KSC-20260929-PH-JLS01_0211",
+  "provenance": {
+    "class": "Derived",
+    "agent": { "kind": "rule", "name": "nasa-image-match", "version": "1" },
+    "method": "keyword+window+credit+image",
+    "retrievedAt": "2026-09-21T15:10:00.000Z",
+    "sourceUrl": "https://images-api.nasa.gov/search?q=Crew-13&media_type=image&page_size=100&year_start=2026&year_end=2026",
+    "inputs": {
+      "keyword": "Crew-13",
+      "name": "Crew-13",
+      "nameForm": "mission-name",
+      "windowStart": "2026-08-02T15:10:00.000Z",
+      "windowEnd": "2026-10-15T15:10:00.000Z",
+      "anchor": "2026-10-01T15:10:00.000Z",
+      "credit": "NASA/Jonathan Shaban"
+    }
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The library's own id for the picture. Unique within a page. |
+| `title`, `date` | string | As the library gives them. `date` is the library's `date_created`, ISO 8601 UTC. |
+| `credit` | string | The photographer as the library gives it. It always starts with `NASA`. A client writes it as "Image: " and the credit. |
+| `thumbnailUrl`, `imageUrl` | string | https addresses on NASA's storage: the library's preview, and its largest size up to 2048 wide (never the original, which can be 20 MB). |
+| `width`, `height` | integer or null | Of `imageUrl`, when the library says. |
+| `libraryUrl` | string | The picture's page in NASA's library. |
+| `provenance` | object | Always `Derived`: the agent is the rule `nasa-image-match`, `method` is `keyword+window+credit+image`, `retrievedAt` moves only when what is stored changes, and `sourceUrl` is the library search that returned it. `inputs` names what matched: `keyword` (the library's), `name` (the name or form of it it equalled) and `nameForm`, the window the date fell in and the `anchor` it was taken around (the Launch's Target time or the Event's date), and the `credit`. A client says the match is ours: it is not NASA's statement that the picture belongs to this mission. |
+
+The rule attaches a picture only if all four hold. **1.** A keyword of the picture equals a name, after normalising both sides (lower case, with
+spaces, hyphens and punctuation removed). For a Launch the name is its mission name, in full, with a trailing parenthesis removed, and as the text
+inside a parenthesis; for an Event, its own name and the mission names of the Launches it is about (`nameForm` says which). **2.** The picture's date is
+from 60 days before to 14 days after the Launch's Target time or the Event's date. **3.** The photographer's credit starts with `NASA`: a picture credited
+to anyone else (for example SpaceX), or to no one, is left out. **4.** It is an image: video and audio are not attached. Only NASA's missions have
+pictures, so most Launches and Events have an empty `images`.
+
 ### Provenance summary
 
 | Field | Type | Meaning |
@@ -800,6 +858,7 @@ fixtures so the link shows:
       }
     }
   ],
+  "images": [],
   "provenance": {
     "class": "Asserted",
     "agent": {
@@ -831,6 +890,7 @@ fixtures so the link shows:
 | `launchIds` | array of string | The ids of the Launches LL2 says it is about, as far as we hold them (the live try of each). Empty if none. Only a detailed response says; a normal-level one never removes a link. |
 | `streams` | array | The Event's Streams, in the same shape and ranking as a Launch's (hidden ones included, with `hidden`), and without the withdrawn. Empty if none. Streams often appear only shortly before the Event. |
 | `references` | array | Pages from LL2's `info_urls`: `id`, `url`, `title`, `typeName` (LL2's type for the page) and `provenance`. Listed by the Launch rules: https only, never a social media or video host, and only of the types in `LL2_REFERENCE_LINK_TYPES` (`Official Page`) and, for Events, `Official Press Kit`. A page with no type, or a type not on the list, is not listed and is counted, so the owner can add a type to the setting. |
+| `images` | array | Only in `GET /events/:id`, not in the list: pictures from NASA's image library that matched the Event, as for a Launch (see [Images from NASA](#images-from-nasa)). Empty if none. |
 | `provenance` | object | Always Asserted, by Launch Library 2: `method` `events`, `retrievedAt` is when the stored facts were last retrieved (it moves only when they change) and `sourceUrl`. |
 
 A Stream withdrawn by a detailed response that no longer lists it is not served. A response without a list withdraws nothing.

@@ -152,6 +152,10 @@ dependencies {
     // Crash reports, only when the user turns them on (docs/error-reporting.md). The core artifact, not the
     // sentry-android bundle: no NDK crash handler and no session replay, which this app has no use for.
     implementation("io.sentry:sentry-android-core:8.69.0")
+    // Pictures from NASA's image library on the Launch and Event pages (#31). The images load straight from NASA's storage, so NASA
+    // sees the phone's address (docs/security.md). Coil 3.0.x is the line built for the Compose 1.7 of the BOM above.
+    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

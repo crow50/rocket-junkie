@@ -31,6 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
 import app.rocketjunkie.follow.FollowButton
+import app.rocketjunkie.imagery.NasaSection
+import app.rocketjunkie.imagery.NasaSubject
+import app.rocketjunkie.imagery.nasaWhyKey
+import app.rocketjunkie.imagery.nasaWhys
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchGroup
 import app.rocketjunkie.launchlist.Moment
@@ -146,6 +150,7 @@ private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpen
         detail.references.forEach {
             put(referenceKey(it), Why(it.title ?: it.typeName ?: it.url, it.provenance, statement = stringResource(R.string.statement_event_page)))
         }
+        putAll(nasaWhys(detail.images, NasaSubject.EVENT, display))
     }
     fun why(key: String): (@Composable () -> Unit)? = whys[key]?.let { w -> { WhyButton(w.subject) { openWhy = key } } }
 
@@ -259,6 +264,9 @@ private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpen
         event.duration?.let { Fact(stringResource(R.string.event_duration)) { Text(durationText(it), fontWeight = FontWeight.SemiBold) } }
         event.location?.let { Fact(stringResource(R.string.event_location)) { Text(it, fontWeight = FontWeight.SemiBold) } }
         detail.description?.let { Fact(stringResource(R.string.event_about), why = why(EVENT)) { Text(it) } }
+
+        // Pictures from NASA's library that matched this Event, when there are any (#31).
+        NasaSection(detail.images, onWhy = { openWhy = nasaWhyKey(it) })
 
         if (detail.references.isNotEmpty()) {
             SectionLabel(stringResource(R.string.section_read_up))

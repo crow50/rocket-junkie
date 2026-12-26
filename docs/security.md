@@ -89,6 +89,11 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   it). Nothing about a user or a phone goes with it (#16). The opt-in weather at the user's own location is a separate switch, off by default: it sends Home rounded
   to about 11 km, and the phone's address, to the weather service and to nobody else (see
   [error-reporting.md](error-reporting.md#weather-where-you-are-the-one-other-thing-that-leaves-the-phone)). The privacy policy names both services ([#26](https://github.com/crow50/rocket-junkie/issues/26)).
+- [x] **NASA's image library sees the Worker, and NASA's storage sees the phone.** The Worker searches `images-api.nasa.gov` by a mission or
+  event name, with no key and a User-Agent that names the app and the owner's contact URL; nothing about a user goes with it (#31). The pictures
+  themselves are not stored or proxied by us: the app loads them (through Coil) from `images-assets.nasa.gov`, so NASA sees the phone's
+  IP address and the picture asked for, only on a Launch or Event page that has pictures. The app loads only https pictures on `nasa.gov`
+  hosts. List this for the privacy policy and the data-safety form ([#26](https://github.com/crow50/rocket-junkie/issues/26)).
 - [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
   the anonymous usage events ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
   reports and usage" button is the privacy notice until then. Ticketed in

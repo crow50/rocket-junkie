@@ -32,6 +32,17 @@
     "WEATHER_FORECASTS": "on",
     "WEATHER_DAYS": "7",
     "WEATHER_PADS_PER_TICK": "3",
+    // Pictures from NASA's image library for NASA's missions (issue #31). "off" stops the searches; the rest are the defaults
+    // (README.md, "Pictures from NASA's library"): when to search, the date window, the most kept, the cap on a day's requests.
+    "NASA_IMAGES": "on",
+    "NASA_IMAGES_HORIZON_DAYS": "14",
+    "NASA_IMAGES_LEAD_HOURS": "24",
+    "NASA_IMAGES_AFTER_DAYS": "7",
+    "NASA_IMAGES_WINDOW_BEFORE_DAYS": "60",
+    "NASA_IMAGES_WINDOW_AFTER_DAYS": "14",
+    "NASA_IMAGES_MAX": "12",
+    "NASA_IMAGES_DAILY_REQUESTS": "100",
+    "NASA_IMAGES_PER_TICK": "2",
     // How long a Launch that flew or was scrubbed stays in the list after its Target time (issue #47).
     "LL2_RECENT_HORIZON_HOURS": "48",
     // How long after it ends an Event stays in the list (issue #28).

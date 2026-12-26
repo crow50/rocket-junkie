@@ -2,6 +2,7 @@
 // queries, whatever the number of Events, and is served from the stored copies of src/api/read-cache.ts.
 
 import { eventGroup } from "../events/groups";
+import { imagesFor } from "./images";
 import { targetTimeTbd } from "../ll2/precision";
 import { SOURCE_NAME } from "../ll2/shape";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
@@ -178,8 +179,9 @@ export function listedAt(now: number, recentHours: number) {
 export const listedEvents = (db: D1Database, ranking: StreamRanking, now: number, recentHours: number) =>
   events(db, IN_WINDOW, ranking, listedAt(now, recentHours));
 
-/** The `event` of `GET /events/:id`, or null when there is no such Event. */
+/** The `event` of `GET /events/:id`, with its `images`, or null when there is no such Event. */
 export async function eventById(db: D1Database, id: number, ranking: StreamRanking) {
   const [event] = await events(db, { sql: "SELECT id FROM event WHERE id = ?", binds: [id] }, ranking, () => true);
-  return event ?? null;
+  // Pictures are on the Event's own page only, not in the list (#31).
+  return event ? { ...event, images: await imagesFor(db, "event", id) } : null;
 }

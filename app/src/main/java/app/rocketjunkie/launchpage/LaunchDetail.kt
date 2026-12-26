@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchpage
 
+import app.rocketjunkie.imagery.NasaImage
 import app.rocketjunkie.launchlist.ApiLaunch
 import java.time.Instant
 
@@ -63,4 +64,6 @@ data class LaunchDetail(
     val nextLaunchId: String?,
     /** The rocket's configuration, boosters and landings; null until the Launch has had a detailed lookup (#60). */
     val rocketDetail: ApiRocketDetail? = null,
+    /** Pictures from NASA's library that matched this Launch, newest first (#31). Only the detail has them, never the list. */
+    val images: List<NasaImage> = emptyList(),
 )

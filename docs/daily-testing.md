@@ -37,6 +37,11 @@ with "Run workflow". Updating over the installed one keeps your data.
   hours hold them like launch alerts. When the Worker says a followed event's date moved, or its webcast went live or ended, you get the alert at once ("Stream is live") and a tap opens
   the event's page, playing that stream; this needs a real event, so it is only seen when one happens (spacewalks are the likeliest).
 - **Landing sky (#16):** on a launch page whose booster lands on land (a landing zone, Starbase), the landing card says "Cloud over the landing site: NN% (forecast by ... for ...)"; at the launch site itself it says so and gives no second reading. A drone-ship landing shows none.
+- **Pictures from NASA (#31):** on the page of a Launch or Event NASA is involved in (a Crew mission, a cargo run to the station, an Artemis
+  step), a "From NASA" strip of pictures appears, each with "Image: NASA/<photographer>" under it and the line that NASA does not endorse
+  Rocket Junkie. Tap one: it opens full size, its credit opens its page in NASA's library, and "Why am I seeing this?" says it is our
+  match by name and date, with the keyword, the window and the credit. A Starlink Launch has none, and then there is no section at all.
+  The Worker looks for pictures when a Launch is within 14 days, the day before, and daily for a week after.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 
@@ -45,7 +50,7 @@ with "Run workflow". Updating over the installed one keeps your data.
 - Landing sites' weather (#16) for a drone ship: it moves and has no coordinates, so it has none; a landing zone on land has it.
 - Quiet hours and battery-saver measurements for alerts (#39); a real event alert on your phone (#116: built, never seen); alerts only when the app is in the background (#106).
 - "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
-- Events such as spacewalks and dockings (#28, #29), pictures (#30, #31), and the Launch page's planned timeline (#107)
+- Pictures from LL2 and mission patches (#30), live Earth-view streams (later part of #31), and the Launch page's planned timeline (#107)
   and reworked Landing card and Read up (#98, waiting on your answers there).
 - A flight tracker (#55), a start-to-finish stage tracking (#117), and Launches matched to third-party streams (#9).
 - Ads and the Supporter pack (#21, #22), the privacy policy and store listing (#26), the Play release (#27).
