@@ -3,6 +3,8 @@ package app.rocketjunkie.launchpage
 import android.content.res.Resources
 import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.TimeDisplay
+import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.greatCircleKm
 
 /** Which heading a card of the rocket's detail sits under. */
 enum class RocketSection { ROCKET, LANDING }
@@ -22,6 +24,8 @@ fun rocketCards(
     resources: Resources,
     /** The Launch has lifted off, so a landing with no outcome is one LL2 has not reported, not one still to come. */
     launched: Boolean = false,
+    /** The Pad's position, to tell a landing at the launch site from one elsewhere (#16). */
+    pad: GeoPoint? = null,
 ): List<RocketCard> {
     fun s(id: Int, vararg args: Any) = resources.getString(id, *args)
     val cards = mutableListOf<RocketCard>()
@@ -82,12 +86,30 @@ fun rocketCards(
                 else -> null
             },
             l.downrangeKm?.let { s(R.string.landing_downrange, format.distance(it)) },
-        )
+        ) + landingSky(l, pad, display, resources)
         val label = if (boosters.size > 1 && b.serialNumber != null) s(R.string.landing_label_for, b.serialNumber) else s(R.string.landing_label)
         if (l.location != null || lines.isNotEmpty()) cards += RocketCard(RocketSection.LANDING, label, l.location?.name, lines)
     }
     return cards
 }
+
+/**
+ * The cloud over a landing site (#16), as lines under its card. A site within a kilometre of the Pad is the launch site, whose cloud is
+ * already given with the Visibility sheet, so it says so and adds no second reading of the same place. A site with no forecast, or none
+ * to place (a drone ship has no coordinates), says nothing.
+ */
+private fun landingSky(l: ApiLanding, pad: GeoPoint?, display: TimeDisplay, resources: Resources): List<String> {
+    val at = l.position
+    if (at != null && pad != null && greatCircleKm(at, pad) <= SAME_PLACE_KM) return listOf(resources.getString(R.string.landing_at_pad))
+    val w = l.weather ?: return emptyList()
+    return listOfNotNull(
+        resources.getString(R.string.landing_sky, w.skyCoverPercent, w.source, display.timeOfDay(w.forecastFor)),
+        w.credit,
+    )
+}
+
+/** Places this close are one place (the Worker's rule for sharing a forecast). */
+private const val SAME_PLACE_KM = 1.0
 
 private fun boosterLabel(type: String?, resources: Resources): String = when (type) {
     "Core" -> resources.getString(R.string.booster_core)

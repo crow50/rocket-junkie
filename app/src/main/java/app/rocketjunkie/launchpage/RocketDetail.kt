@@ -1,5 +1,7 @@
 package app.rocketjunkie.launchpage
 
+import app.rocketjunkie.launchlist.PadWeather
+import app.rocketjunkie.visibility.GeoPoint
 import java.time.Instant
 
 /**
@@ -47,7 +49,11 @@ data class ApiLanding(
     val description: String?,
     val downrangeKm: Double?,
     val location: Named?,
+    /** Where it lands, when the API gives coordinates (a landing zone does; a drone ship moves and has none) (#16). */
+    val position: GeoPoint? = null,
     val type: Named?,
+    /** The forecast sky cover at the landing site for the Launch's Target time, from our Worker; null when there is none. */
+    val weather: PadWeather? = null,
 )
 
 data class ApiBooster(

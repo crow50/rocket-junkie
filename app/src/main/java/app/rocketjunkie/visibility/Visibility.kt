@@ -88,7 +88,7 @@ private val PRECISIONS_KNOWN_TO_THE_HOUR = setOf("Second", "Minute", "Hour")
 
 private const val EARTH_RADIUS_KM = 6_371.0
 
-private fun greatCircleKm(a: GeoPoint, b: GeoPoint): Double {
+internal fun greatCircleKm(a: GeoPoint, b: GeoPoint): Double {
     val lat1 = Math.toRadians(a.latitude)
     val lat2 = Math.toRadians(b.latitude)
     val dLat = lat2 - lat1

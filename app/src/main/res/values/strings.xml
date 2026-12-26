@@ -294,6 +294,8 @@
     <string name="landing_none">No landing planned</string>
     <string name="landing_downrange">%1$s downrange</string>
     <string name="landing_type">%1$s (%2$s)</string>
+    <string name="landing_at_pad">Lands at the launch site. Its cloud forecast is the pad\'s, under the visibility chip.</string>
+    <string name="landing_sky">Cloud over the landing site: %1$d%% (forecast by %2$s for %3$s)</string>
     <string name="fact_pad">Lifts off from</string>
     <string name="open_map">Open map ↗</string>
 </resources>

@@ -72,8 +72,8 @@ object LaunchListJson {
         )
     }
 
-    /** The API's `weather`, or null when there is none or it is not readable. */
-    private fun padWeather(o: JSONObject): PadWeather? {
+    /** The API's `weather` of a Launch or of a landing, or null when there is none or it is not readable. */
+    internal fun padWeather(o: JSONObject): PadWeather? {
         val w = o.optJSONObject("weather") ?: return null
         val sky = w.optDouble("skyCoverPercent", Double.NaN)
         if (sky.isNaN() || sky < 0 || sky > 100) return null
