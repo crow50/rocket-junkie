@@ -55,8 +55,9 @@ class ListKeepsItsPlaceTest {
         composeRule.onNodeWithText("Back").performClick()
     }
 
-    private fun openEventAndGoBack(id: String) {
-        composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + id).performClick()
+    /** [tag] is the Event's row, or its spotlight card when it is the next item (#156). */
+    private fun openEventAndGoBack(tag: String) {
+        composeRule.onNodeWithTag(tag).performClick()
         composeRule.onNodeWithText("Back").performClick()
     }
 
@@ -93,7 +94,8 @@ class ListKeepsItsPlaceTest {
         composeRule.onNodeWithText("Events").performClick()
         absent("Hour precision, Go")
 
-        openEventAndGoBack("e1")
+        // With the Events chip on, the Cygnus Berthing is the next item: the spotlight card.
+        openEventAndGoBack(LaunchListTags.EVENT_SPOTLIGHT_PREFIX + "e1")
 
         chipsOn(1)
         shown("Cygnus Berthing", "Press events")
@@ -107,7 +109,7 @@ class ListKeepsItsPlaceTest {
         composeRule.onNodeWithText("Press events").performClick()
         shown("Crew Briefing")
 
-        openEventAndGoBack("p1")
+        openEventAndGoBack(LaunchListTags.EVENT_ROW_PREFIX + "p1")
 
         chipsOn(2)
         shown("Crew Briefing", "Cygnus Berthing")
