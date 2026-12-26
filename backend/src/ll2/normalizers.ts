@@ -30,6 +30,7 @@ import type { Settings } from "./settings";
 import { ll2Assertion, type Ll2Launch } from "./shape";
 import { references } from "./references";
 import { rocketDetail } from "./rocket-detail";
+import { timeline } from "./timeline";
 import { streams } from "./streams";
 import { launchPollStates, setLaunchPollState, type LaunchPollState } from "./state";
 
@@ -296,4 +297,4 @@ export const launchAndPad: Normalizer = {
   },
 };
 
-export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references, rocketDetail];
+export const DEFAULT_NORMALIZERS: Normalizer[] = [launchAndPad, streams, references, rocketDetail, timeline];

@@ -344,6 +344,29 @@ function withLandingWeather(detail: { vehicle: unknown; boosters: unknown; prove
   return { ...detail, boosters };
 }
 
+interface TimelineRow extends ProvenanceRow {
+  steps: string;
+}
+
+/**
+ * A Launch's planned timeline (#107): the steps LL2 listed in its last detailed response that showed one, with the retrieval they came
+ * from. Null until a detailed lookup has shown a timeline; `steps` is empty when LL2 lists none. Always Asserted. On the Launch's own page
+ * only: the list is already large.
+ */
+async function timelineFor(db: D1Database, launchId: number) {
+  const row = await db
+    .prepare(
+      `SELECT t.steps, 'Asserted' AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name,
+         ag.version AS p_agent_version, ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url
+       FROM launch_timeline t
+       JOIN prov_activity ac ON ac.id = t.activity_id JOIN prov_agent ag ON ag.id = ac.agent_id
+       WHERE t.launch_id = ?`,
+    )
+    .bind(launchId)
+    .first<TimelineRow>();
+  return row ? { steps: JSON.parse(row.steps) as unknown, provenance: provenance(row) } : null;
+}
+
 interface Related {
   rocketDetail: Awaited<ReturnType<typeof rocketDetails>>;
   streams: Map<number, StreamRow[]>;
@@ -440,5 +463,5 @@ export async function launchById(db: D1Database, id: number, ranking: StreamRank
   // A Launch's own page carries the Streams matched from YouTube (the list does not unless the owner has allowed it, #9) and the pictures
   // from NASA's library (#31, never in the list).
   const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking, true);
-  return launch ? { ...launch, images: await imagesFor(db, "launch", id) } : null;
+  return launch ? { ...launch, timeline: await timelineFor(db, id), images: await imagesFor(db, "launch", id) } : null;
 }

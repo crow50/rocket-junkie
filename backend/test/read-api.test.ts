@@ -354,7 +354,7 @@ describe("GET /launches/:id", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("etag")).toMatch(/^"[^"]+"$/);
     // The page carries the pictures from NASA's library (#31); the list does not.
-    expect(await res.json()).toEqual({ dataAsOf: "2026-12-10T12:00:00.000Z", launch: { ...listed, images: [] } });
+    expect(await res.json()).toEqual({ dataAsOf: "2026-12-10T12:00:00.000Z", launch: { ...listed, timeline: null, images: [] } });
   });
 
   it("answers 404 for an id we do not hold and for anything that is not one of our Launch ids", async () => {
@@ -448,7 +448,7 @@ describe("Scrubbed tries (#6)", () => {
     // The list shows only the live try.
     const listed = (await body("/launches")).launches;
     expect(listed.map((l: { id: string }) => l.id)).toEqual([String(c)]);
-    expect({ ...latest, images: undefined }).toEqual(listed[0]);
+    expect({ ...latest, timeline: undefined, images: undefined }).toEqual(listed[0]);
   });
 
   it("lists a scrubbed try still waiting for its next try, marked as scrubbed", async () => {

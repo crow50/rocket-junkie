@@ -347,6 +347,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
     "scrub": null,
     "previousLaunchId": null,
     "nextLaunchId": null,
+    "timeline": null,
     "images": [],
     "provenance": {
       "class": "Asserted",
@@ -387,6 +388,7 @@ shows. An unknown id, an id in any other form, or an Unverified Launch gets `404
 | `streams` | array | Streams attached to the Launch (see below). Empty if none. |
 | `references` | array | References attached to the Launch (see below). Empty if none. |
 | `scrub` | object or null | Set when this try was inferred Scrubbed (see [Scrubbed tries](#scrubbed-tries)); otherwise `null`. |
+| `timeline` | object or null | Only in `GET /launches/:id`, not in the list. The Launch's planned timeline (see [Timeline](#timeline)). `null` until a detailed lookup has shown one. |
 | `images` | array | Only in `GET /launches/:id`, not in the list. Pictures from NASA's image library that matched this Launch (see [Images from NASA](#images-from-nasa)). Empty if none. |
 | `previousLaunchId` | string or null | The id of the scrubbed try this one follows, if any. |
 | `nextLaunchId` | string or null | The id of the try that followed this one after its scrub, if any yet. |
@@ -668,6 +670,30 @@ through `GET /launches/:id`.
 between rule versions, so show it as is; do not parse it. The `provenance` is always `Derived`: the
 scrub is inferred by us and must be labelled so. `retrievedAt` and `sourceUrl` identify the LL2
 response that showed the move.
+
+### Timeline
+
+`timeline` ([#107](https://github.com/crow50/rocket-junkie/issues/107)) is the Launch's **planned** steps as Launch Library 2 lists them in its `detailed` response, from before liftoff to after it. It is on the Launch's own page only, never in `GET /launches`, which is already large. It comes with the lookups of [ADR-0006](adr/0006-stream-details-fetched-at-milestones.md), so it is `null` until the Launch has had one that shows a timeline, and a response that has no timeline never removes it. When LL2 lists no steps (Electron's lookup) `steps` is an empty list. A scrubbed try keeps the timeline it had. It is a plan, not a report of what happened.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `steps` | array | In LL2's order. A step can repeat (Falcon 9 lists "Fairing Separation" twice, three seconds apart); they are kept as given. |
+| `provenance` | object | The retrieval it came from: `class` (always `Asserted`), `agent`, `method` (`timeline`), `retrievedAt` and `sourceUrl`. |
+
+A step has `offsetSeconds` (whole seconds from liftoff, **negative before it**: -2280 is T minus 38 minutes), `name` (LL2's abbreviation, such as "Max-Q" or "Stage 1 Landing"; names not seen before are passed through) and `description`
+(`null` when LL2 gives none). A step whose time or name cannot be read is left out. The clock time of a step is the Launch's `targetTime` plus its offset, worked out by the client, so it moves when the Target time does; a client shows
+offsets only when the Target time is `dateTbd` or `timeTbd`.
+
+This is the first step of Falcon 9 Block 5 | USSF-494, from a real LL2 response captured on 2026-12-19 (`backend/test/fixtures/ll2/captured/lookup-detailed-0825dab9-0f0f-4855-818e-3e88038d5799.json`, 19 steps, the last at T plus 8 minutes 23 seconds):
+
+<!-- timeline-example -->
+```json
+{
+  "offsetSeconds": -2280,
+  "name": "GO for Prop Load",
+  "description": "Launch director verifies go for propellant load"
+}
+```
 
 ### Images from NASA
 
