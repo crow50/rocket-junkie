@@ -6,6 +6,7 @@
     "name": "Scrubbed try",
     "status": "To Be Confirmed",
     "statusAbbrev": "Go",
+    "state": "scrubbed",
     "targetTime": "2026-12-14T02:00:00Z",
     "targetTimePrecision": "Minute",
     "dateTbd": false,
@@ -49,6 +50,7 @@
       "method": "ll2-sweep",
       "retrievedAt": "2026-12-14T10:00:00.000Z",
       "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
-    }
+    },
+    "overdueAfter": null
   }
 }

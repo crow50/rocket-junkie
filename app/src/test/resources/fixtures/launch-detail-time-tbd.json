@@ -6,6 +6,7 @@
     "name": "Day precision",
     "status": "To Be Determined",
     "statusAbbrev": "Go",
+    "state": "to-be-confirmed",
     "targetTime": "2026-12-20T00:00:00Z",
     "targetTimePrecision": "Day",
     "dateTbd": false,
@@ -36,6 +37,7 @@
       "method": "ll2-sweep",
       "retrievedAt": "2026-12-14T10:00:00.000Z",
       "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
-    }
+    },
+    "overdueAfter": "2026-12-21T00:00:00.000Z"
   }
 }

@@ -4,11 +4,9 @@ import app.rocketjunkie.visibility.GeoPoint
 import java.time.Instant
 
 /**
- * The read API's `state` category (issue #5), which tells the row how to show its timing.
- *
- * The backend does not serve `state` yet (the merged #5 returns only `status` as Launch Library 2
- * gives it). Until it does, [fromStatus] derives the category on the phone from the status name.
- * When the API starts sending `state`, [fromWire] takes precedence and nothing else changes.
+ * The read API's `state` category (issues #5, #47), which tells the row how to show its timing. The
+ * Worker maps each Launch Library 2 status to it (a scrub is ours and wins); the phone only reads it.
+ * A response without one reads as [UNKNOWN]; the status name is still shown as given.
  */
 enum class LaunchState {
     GO,
@@ -36,23 +34,6 @@ enum class LaunchState {
             "scrubbed" -> SCRUBBED
             "unknown" -> UNKNOWN
             else -> null
-        }
-
-        /**
-         * Maps a Launch Library 2 status name to a category. Unseen names are [UNKNOWN]; the
-         * name itself is still shown as given. A scrub is ours, not LL2's, so [scrubbed] wins.
-         */
-        fun fromStatus(status: String?, scrubbed: Boolean): LaunchState {
-            if (scrubbed) return SCRUBBED
-            return when (status?.trim()?.lowercase()) {
-                "go for launch" -> GO
-                "to be confirmed", "to be determined" -> TO_BE_CONFIRMED
-                "on hold" -> HOLD
-                "launch in flight" -> IN_FLIGHT
-                "launch successful", "payload deployed" -> SUCCESS
-                "launch failure", "launch was a partial failure" -> FAILURE
-                else -> UNKNOWN
-            }
         }
     }
 }
@@ -88,7 +69,7 @@ data class ApiLaunch(
     /** Where the Pad is, when the API gives both coordinates. Visibility is worked out from it. */
     val padPosition: GeoPoint? = null,
     val state: LaunchState,
-    /** The API's `overdue` flag, or, until it is served, our own reading of the same rule. */
+    /** Whether the server's time has reached the API's `overdueAfter` (null there: never overdue). */
     val overdue: Boolean,
     /** The best Stream to watch, if any may be shown. */
     val watchUrl: String? = null,

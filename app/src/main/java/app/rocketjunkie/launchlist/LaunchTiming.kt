@@ -91,24 +91,6 @@ object LaunchTiming {
             ?: next.firstOrNull()
     }
 
-    /**
-     * Our reading of the API's `overdue` rule, used until the backend serves the flag: the target
-     * time and the launch window have both passed (as of [asOf], the server's time), the Launch is
-     * not in flight, finished or Scrubbed, and it has a time to be late for.
-     */
-    fun isOverdue(
-        state: LaunchState,
-        dateTbd: Boolean,
-        timeTbd: Boolean,
-        targetTime: Instant?,
-        windowEnd: Instant?,
-        asOf: Instant,
-    ): Boolean {
-        if (state.isOutcome || state == LaunchState.IN_FLIGHT || dateTbd || targetTime == null) return false
-        if (timeTbd) return !asOf.isBefore(dayEnd(targetTime))
-        return !targetTime.isAfter(asOf) && (windowEnd == null || !windowEnd.isAfter(asOf))
-    }
-
     /** The UTC calendar day of a Day-precision (or coarser) target time. */
     private fun dayStart(t: Instant): Instant = t.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
 
