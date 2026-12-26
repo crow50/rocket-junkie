@@ -338,4 +338,14 @@
     <string name="supporter_notice_restored">Restored. The ad is removed.</string>
     <string name="supporter_notice_nothing">No purchase to restore on this Google account.</string>
     <string name="supporter_notice_unavailable">Google Play could not be reached. Try again later.</string>
+    <!-- The planned timeline (#107) -->
+    <string name="section_timeline">Timeline</string>
+    <string name="timeline_planned">Planned: the steps Launch Library 2 lists for this launch, from liftoff. A plan, not a report of what happened.</string>
+    <string name="timeline_subject">Timeline</string>
+    <string name="statement_timeline">It\'s the steps they list as planned for this launch, measured from liftoff. A plan, not a report of what happened.</string>
+    <string name="timeline_show_fewer">Show fewer steps</string>
+    <plurals name="timeline_show_all">
+        <item quantity="one">Show all %d step</item>
+        <item quantity="other">Show all %d steps</item>
+    </plurals>
 </resources>

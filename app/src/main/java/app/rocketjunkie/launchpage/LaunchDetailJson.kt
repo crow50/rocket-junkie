@@ -48,7 +48,20 @@ object LaunchDetailJson {
             previousLaunchId = text(o, "previousLaunchId"),
             nextLaunchId = text(o, "nextLaunchId"),
             rocketDetail = rocketDetail(o.optJSONObject("rocketDetail")),
+            timeline = timeline(o.optJSONObject("timeline")),
             images = NasaImagesJson.parse(o.optJSONArray("images")),
+        )
+    }
+
+    /** A step is left out when it has no whole offset or no name; a timeline with no Provenance is not shown, as nothing here is. */
+    private fun timeline(o: JSONObject?): ApiTimeline? {
+        if (o == null) return null
+        return ApiTimeline(
+            steps = items(o.optJSONArray("steps")) { step ->
+                val offset = (step.opt("offsetSeconds") as? Number)?.toLong() ?: return@items null
+                TimelineStep(offset, text(step, "name") ?: return@items null, text(step, "description"))
+            },
+            provenance = provenance(o.optJSONObject("provenance")) ?: return null,
         )
     }
 

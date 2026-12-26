@@ -64,6 +64,8 @@ data class LaunchDetail(
     val nextLaunchId: String?,
     /** The rocket's configuration, boosters and landings; null until the Launch has had a detailed lookup (#60). */
     val rocketDetail: ApiRocketDetail? = null,
+    /** The planned timeline (#107); null until a detailed lookup has shown one. Only the detail has it, never the list. */
+    val timeline: ApiTimeline? = null,
     /** Pictures from NASA's library that matched this Launch, newest first (#31). Only the detail has them, never the list. */
     val images: List<NasaImage> = emptyList(),
 )
