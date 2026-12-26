@@ -81,6 +81,7 @@ import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.events.ListEntry
 import app.rocketjunkie.events.EventFilter
 import app.rocketjunkie.events.ApiEvent
+import app.rocketjunkie.events.eventFollowKey
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.LocalUsage
@@ -506,7 +507,7 @@ private fun ListEntryView(
     when (entry) {
         is ListEntry.OfLaunch ->
             LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimate(entry.row), onSetHome, onResetTuning, skyForecast)
-        is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch)
+        is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch, eventFollowKey(entry.row.event.id) in followed, onFollow)
     }
 }
 
@@ -682,11 +683,18 @@ private fun eventTypeLabel(typeName: String?): String? = when (typeName) {
 }
 
 /**
- * An Event's row (#28): the day, its type and name, the timing, and whether there is a Stream. Tapping opens its
+ * An Event's row (#28): the day, its type and name, the timing, and whether there is a Stream, with the Follow star (#155). Tapping opens its
  * Stream, or its Launch when it has no Stream; one with neither is not tappable. With both, "Launch" opens the Launch.
  */
 @Composable
-private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiEvent) -> Unit, onOpenLaunch: (String) -> Unit) {
+private fun EventRowView(
+    row: EventRow,
+    display: TimeDisplay,
+    onOpenEvent: (ApiEvent) -> Unit,
+    onOpenLaunch: (String) -> Unit,
+    followed: Boolean,
+    onFollow: (String, Boolean) -> Unit,
+) {
     val event = row.event
     val stream = event.visibleStreams.firstOrNull()
     val launchId = event.launchIds.firstOrNull()
@@ -701,7 +709,7 @@ private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiE
                     .weight(1f)
                     .clickable { onOpenEvent(event) }
                     .semantics(mergeDescendants = true) { testTag = LaunchListTags.EVENT_ROW_PREFIX + event.id }
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (launchId != null) 0.dp else 12.dp),
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 EventDateTile(event, display)
@@ -722,8 +730,10 @@ private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiE
             }
             // Beside the row's own tap target, so it opens the Launch while the row opens the page.
             if (launchId != null) {
-                TextButton(onClick = { onOpenLaunch(launchId) }, modifier = Modifier.padding(end = 4.dp)) { Text(stringResource(R.string.event_open_launch)) }
+                TextButton(onClick = { onOpenLaunch(launchId) }) { Text(stringResource(R.string.event_open_launch)) }
             }
+            // The same star as a Launch's, through the same FollowStore as the Event page (#155): the key is the Event's follow key.
+            FollowButton(event.name, followed, { onFollow(eventFollowKey(event.id), it) })
         }
     }
 }
