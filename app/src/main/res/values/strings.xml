@@ -298,4 +298,24 @@
     <string name="landing_sky">Cloud over the landing site: %1$d%% (forecast by %2$s for %3$s)</string>
     <string name="fact_pad">Lifts off from</string>
     <string name="open_map">Open map ↗</string>
+    <!-- Pictures from NASA's image library (#31) -->
+    <string name="section_from_nasa">From NASA</string>
+    <string name="nasa_credit">Image: %1$s</string>
+    <string name="nasa_no_endorsement">Pictures from NASA\'s image library. NASA does not endorse Rocket Junkie.</string>
+    <string name="nasa_open_picture">%1$s. Opens the picture full size.</string>
+    <string name="nasa_close">Close</string>
+    <string name="nasa_open_library">Open in NASA\'s library ›</string>
+    <string name="nasa_why">Why am I seeing this?</string>
+    <string name="nasa_picture_of">Picture from NASA: %1$s</string>
+    <string name="statement_nasa_launch">A picture from NASA\'s image library that matched this mission by name and date. It is our match, not NASA\'s statement that the picture belongs to this mission.</string>
+    <string name="statement_nasa_event">A picture from NASA\'s image library that matched this event by name and date. It is our match, not NASA\'s statement that the picture belongs to this event.</string>
+    <string name="nasa_evidence">Its keyword “%1$s” equals %2$s, “%3$s”. Its date is between %4$s and %5$s, the window around %6$s, and its credit, %7$s, starts with NASA.</string>
+    <string name="nasa_evidence_unknown">Its keyword “%1$s” equals a name of this page, “%2$s”. Its credit, %3$s, starts with NASA.</string>
+    <string name="nasa_form_mission_name">the mission name</string>
+    <string name="nasa_form_mission_name_without_parenthesis">the mission name without its parenthesis</string>
+    <string name="nasa_form_mission_name_parenthesis_text">the text inside the mission name\'s parenthesis</string>
+    <string name="nasa_form_event_name">the event\'s name</string>
+    <string name="nasa_form_related_mission_name">the mission name of a launch this event is about</string>
+    <string name="nasa_form_related_mission_name_without_parenthesis">the mission name, without its parenthesis, of a launch this event is about</string>
+    <string name="nasa_form_related_mission_name_parenthesis_text">the text inside the mission name\'s parenthesis, of a launch this event is about</string>
 </resources>

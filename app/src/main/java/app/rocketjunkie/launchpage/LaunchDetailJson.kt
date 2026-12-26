@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchpage
 
+import app.rocketjunkie.imagery.NasaImagesJson
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListJson.instant
@@ -47,6 +48,7 @@ object LaunchDetailJson {
             previousLaunchId = text(o, "previousLaunchId"),
             nextLaunchId = text(o, "nextLaunchId"),
             rocketDetail = rocketDetail(o.optJSONObject("rocketDetail")),
+            images = NasaImagesJson.parse(o.optJSONArray("images")),
         )
     }
 

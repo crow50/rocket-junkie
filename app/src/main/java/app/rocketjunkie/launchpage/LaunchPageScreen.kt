@@ -54,6 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.imagery.NasaSection
+import app.rocketjunkie.imagery.NasaSubject
+import app.rocketjunkie.imagery.nasaWhyKey
+import app.rocketjunkie.imagery.nasaWhys
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.Centered
@@ -189,7 +193,7 @@ private fun LoadedPage(
     val launch = detail.launch
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
     val visibility = remember(launch, home, visibilityConfig, skyForecast) { launchVisibility(launch, home, visibilityConfig, skyForecast) }
-    val whys = whys(state)
+    val whys = whys(state, display)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
     val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
@@ -339,6 +343,9 @@ private fun LoadedPage(
                 }
             }
 
+            // Pictures from NASA's library that matched this mission, when there are any (#31).
+            NasaSection(detail.images, onWhy = { openWhy = nasaWhyKey(it) })
+
             if (pages.isNotEmpty()) {
                 SectionLabel(stringResource(R.string.section_read_up))
                 CardGroup(pages) { reference ->
@@ -383,8 +390,9 @@ private fun referenceKey(reference: ApiReference) = "reference:${reference.id}"
 
 /** Everything on the page that can be explained: each Stream, Reference and inferred fact. */
 @Composable
-private fun whys(state: LaunchPageState.Loaded): Map<String, Why> = buildMap {
+private fun whys(state: LaunchPageState.Loaded, display: TimeDisplay): Map<String, Why> = buildMap {
     val detail = state.detail
+    putAll(nasaWhys(detail.images, NasaSubject.LAUNCH, display))
     val resources = LocalContext.current.resources
     detail.streams.forEach {
         put(streamKey(it), Why(streamTitle(it), it.provenance, statement = stringResource(R.string.statement_stream)))

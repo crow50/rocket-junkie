@@ -1,5 +1,7 @@
 package app.rocketjunkie.events
 
+import app.rocketjunkie.imagery.NasaImage
+import app.rocketjunkie.imagery.NasaImagesJson
 import app.rocketjunkie.launchlist.DataFreshness
 import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.CachedLaunches
@@ -40,6 +42,8 @@ data class EventDetail(
     val streams: List<ApiStream>,
     val references: List<EventReference>,
     val provenance: Provenance?,
+    /** Pictures from NASA's library that matched this Event, newest first (#31). */
+    val images: List<NasaImage> = emptyList(),
 )
 
 class ParsedEvent(val dataAsOf: Instant?, val serverTime: Instant, val detail: EventDetail)
@@ -71,6 +75,7 @@ object EventDetailJson {
                     }
                 }.filterNotNull(),
                 provenance = LaunchDetailJson.provenance(o.optJSONObject("provenance")),
+                images = NasaImagesJson.parse(o.optJSONArray("images")),
             ),
         )
     }

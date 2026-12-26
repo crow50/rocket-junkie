@@ -259,6 +259,20 @@ once on a 5xx, and have their `Expires` honoured (kept between 15 minutes and 6 
 as hourly points; a failed fetch keeps the old one and tries again in 15 minutes. The read API's `weather`, and the `weather` of each landing in `rocketDetail`, is the point nearest the
 Target time (docs/api.md). No phone, and nothing about a user, is involved.
 
+### Pictures from NASA's library
+
+For the Launches and Events that NASA is involved in, the Worker keeps the metadata of pictures from NASA's image and video library
+([#31](https://github.com/crow50/rocket-junkie/issues/31); `src/imagery/`, migration 0012, ADR-0012). It uses no key and keeps no files: the phone
+loads a picture straight from NASA's storage. Like the weather step it reads one row (`poll_state.nasa_next_due`) and stops when nothing is due.
+A Launch (its live try, with a mission name and a Target time that is not Date TBD) or an Event (with a name and a date) is searched when its time
+comes within `NASA_IMAGES_HORIZON_DAYS`, again `NASA_IMAGES_LEAD_HOURS` before it, and daily for `NASA_IMAGES_AFTER_DAYS` after it. One search is made
+for each name to look for (up to four): a mission name in full, with a trailing parenthesis removed and as the text inside it, and for an Event also its
+own name and the missions of the Launches it is about. The rule that keeps an item is in `src/imagery/match.ts` and docs/api.md: a keyword equal to
+the name (normalised), a date from 60 days before to 14 days after, a credit starting with `NASA`, and an image. At most `NASA_IMAGES_MAX` are kept for
+one Launch or Event, newest first; what no longer matches (a moved Target time, a picture the library dropped) is removed, and a repeated search that
+finds the same writes nothing. A failure keeps what is stored and is retried after 15 minutes, then 30, up to 6 hours. A day's library requests are
+capped at `NASA_IMAGES_DAILY_REQUESTS` (UTC day). Each picture's Provenance is Derived and lists the inputs that matched.
+
 ### Settings
 
 All settings are vars in `wrangler.jsonc`, except the API key (`LL2_API_KEY`) and the FCM service account
@@ -298,6 +312,14 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `WEATHER_FORECASTS` | `on` | `off` stops the forecast fetches (issue #16). They also stop while `CONTACT_URL` is empty. |
 | `WEATHER_DAYS` | `7` | Pads of Launches within this many days get a forecast |
 | `WEATHER_PADS_PER_TICK` | `3` | Forecasts fetched in one tick, so a tick stays within the Worker's subrequest limit |
+| `NASA_IMAGES` | `on` | `off` stops the searches of NASA's image library (issue #31). They also stop while `CONTACT_URL` is empty. |
+| `NASA_IMAGES_HORIZON_DAYS` | `14` | A Launch or Event is first searched when its time is this many days away |
+| `NASA_IMAGES_LEAD_HOURS` | `24` | Searched again this many hours before it |
+| `NASA_IMAGES_AFTER_DAYS` | `7` | Then once a day for this many days after it |
+| `NASA_IMAGES_WINDOW_BEFORE_DAYS`, `NASA_IMAGES_WINDOW_AFTER_DAYS` | `60`, `14` | A picture's date must be from this many days before to this many after the time |
+| `NASA_IMAGES_MAX` | `12` | Pictures kept for one Launch or Event, newest first |
+| `NASA_IMAGES_DAILY_REQUESTS` | `100` | Library requests a day, over everything; the library's own limit is not documented, so this is gentle |
+| `NASA_IMAGES_PER_TICK` | `2` | Launches and Events searched in one tick |
 | `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
 
 When the budget runs short, Stream lookups that can wait give way first, then sweeps, then the other

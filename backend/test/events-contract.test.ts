@@ -45,7 +45,9 @@ it("the Event example in docs/api.md is what the read API builds for the real ca
   expect(found.map((e) => e.path)).toEqual(["/events/1"]);
   const one = await eventById(db, 1, DEFAULT_RANKING);
   expect(JSON.parse(JSON.stringify(one))).toEqual(found[0]!.body);
-  // And the list holds the same Event.
+  // And the list holds the same Event, without the `images` only its own page carries (#31).
   const list = await listedEvents(db, DEFAULT_RANKING, NOW, 24);
-  expect(JSON.parse(JSON.stringify(list))).toEqual([found[0]!.body]);
+  const { images, ...withoutImages } = found[0]!.body as Record<string, unknown>;
+  expect(images).toEqual([]);
+  expect(JSON.parse(JSON.stringify(list))).toEqual([withoutImages]);
 });

@@ -3,6 +3,7 @@
 // invocation (50 on the free plan), so nothing here queries once per Launch.
 
 import { launchState, overdueAfter } from "../launch-state";
+import { imagesFor } from "./images";
 import { targetTimeTbd } from "../ll2/precision";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
 import { skyCoverAt } from "../weather/forecast";
@@ -418,8 +419,9 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
 export const upcomingLaunches = (db: D1Database, ranking: StreamRanking, recentCutoff?: string) =>
   launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentScope(recentCutoff)), ranking);
 
-/** The `launch` of `GET /launches/:id`, or null when there is no such Launch. */
+/** The `launch` of `GET /launches/:id`, with its `images`, or null when there is no such Launch. */
 export async function launchById(db: D1Database, id: number, ranking: StreamRanking) {
   const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking);
-  return launch ?? null;
+  // Pictures are on the Launch's own page only, not in the list (#31).
+  return launch ? { ...launch, images: await imagesFor(db, "launch", id) } : null;
 }

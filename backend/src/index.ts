@@ -7,6 +7,7 @@ import { runTick } from "./ll2/poller";
 import { ACTIVITY, errorClass, metricsFor } from "./metrics";
 import { parseEventRecentHours, parseRecentHorizonHours, parseSettings, parseStreamRanking } from "./ll2/settings";
 import { pushPublisher } from "./push/settings";
+import { imagerySettings, refreshImagery } from "./imagery/refresh";
 import { refreshWeather, weatherSettings } from "./weather/refresh";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
 
@@ -159,6 +160,13 @@ export const createHandler = () => ({
     ctx.waitUntil(
       refreshWeather({ db: env.DB, settings: weatherSettings(env as unknown as Record<string, unknown>), fetch: send, now: () => Date.now() }).catch((err) => {
         metrics.record({ activity: ACTIVITY.error, used: "weather", outcome: errorClass(err) });
+        reportError(err);
+      }),
+    );
+    // Pictures from NASA's library for the Launches and Events it may have them for (#31). Its own step as well.
+    ctx.waitUntil(
+      refreshImagery({ db: env.DB, settings: imagerySettings(env as unknown as Record<string, unknown>), fetch: send, now: () => Date.now() }).catch((err) => {
+        metrics.record({ activity: ACTIVITY.error, used: "nasa-images", outcome: errorClass(err) });
         reportError(err);
       }),
     );
