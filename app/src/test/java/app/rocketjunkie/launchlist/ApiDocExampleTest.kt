@@ -42,7 +42,7 @@ class ApiDocExampleTest {
                     rocket = "Falcon 9 Block 5", padName = "Space Launch Complex 40",
                     padPosition = GeoPoint(28.56194122, -80.57735736),
                     state = LaunchState.GO, overdue = false,
-                    watchUrl = "https://www.youtube.com/watch?v=exampleVid1",
+                    // The list carries no Stream matched from YouTube (#9, docs/api.md), so the documented list has nothing to watch.
                 ),
                 ApiLaunch(
                     id = "2", name = "Electron | Synthetic Payload A", status = "To Be Determined",
