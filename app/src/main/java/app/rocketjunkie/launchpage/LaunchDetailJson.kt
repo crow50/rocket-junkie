@@ -1,5 +1,6 @@
 package app.rocketjunkie.launchpage
 
+import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListJson.instant
 import app.rocketjunkie.launchlist.LaunchListJson.text
@@ -95,8 +96,17 @@ object LaunchDetailJson {
         description = text(o, "description"),
         downrangeKm = number(o, "downrangeKm"),
         location = o.optJSONObject("location")?.let(::named),
+        position = position(o),
         type = o.optJSONObject("type")?.let(::named),
+        weather = LaunchListJson.padWeather(o),
     )
+
+    /** The landing site's position, only when both coordinates are numbers. */
+    private fun position(o: JSONObject): GeoPoint? {
+        val latitude = number(o, "latitude") ?: return null
+        val longitude = number(o, "longitude") ?: return null
+        return GeoPoint(latitude, longitude)
+    }
 
     private fun named(o: JSONObject): Named? = text(o, "name")?.let { Named(it, text(o, "abbrev")) }
 

@@ -330,7 +330,7 @@ private fun LoadedPage(
                 val format = remember(locale) { RocketFormat(locale) }
                 val resources = LocalContext.current.resources
                 val launched = launch.state == LaunchState.IN_FLIGHT || launch.state.isOutcome
-                val cards = rocketCards(rocketDetail, format, display, resources, launched)
+                val cards = rocketCards(rocketDetail, format, display, resources, launched, launch.padPosition)
                 for (section in RocketSection.entries) {
                     val ofSection = cards.filter { it.section == section }
                     if (ofSection.isEmpty()) continue

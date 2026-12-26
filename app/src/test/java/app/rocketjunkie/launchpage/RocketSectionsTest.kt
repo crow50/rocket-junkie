@@ -10,6 +10,8 @@ import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.NOW
+import app.rocketjunkie.launchlist.PadWeather
+import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.launchlist.fixture
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -62,6 +64,45 @@ class RocketSectionsTest {
     private fun assertNowhere(vararg parts: String) {
         val shown = texts()
         for (p in parts) assertTrue("\"$p\" in $shown", shown.none { p in it })
+    }
+
+    // Landing-site weather (#16).
+
+    private val sky = PadWeather(skyCoverPercent = 56, forecastFor = java.time.Instant.parse("2026-12-14T06:00:00Z"), source = "National Weather Service", credit = null)
+    private val elsewhere = GeoPoint(28.4858, -80.5444) // a landing zone about 8 km from the Cape's pads
+
+    @Test
+    fun aLandingSiteElsewhereShowsItsOwnCloudWithTheSourceAndTime() {
+        show(withLanding { copy(position = elsewhere, weather = sky) })
+        assertShows("Cloud over the landing site: 56% (forecast by National Weather Service for 06:00 UTC)")
+        assertNowhere("Lands at the launch site")
+    }
+
+    @Test
+    fun aLandingAtThePadIsOneAndSaysSoInsteadOfAnotherReadingOfTheSamePlace() {
+        val pad = base.launch.padPosition!!
+        // 0.4 km away: the same place by the Worker's rule, so the cloud is the pad's and is not shown twice.
+        show(withLanding { copy(position = GeoPoint(pad.latitude + 0.0036, pad.longitude), weather = sky) })
+        assertShows("Lands at the launch site. Its cloud forecast is the pad's, under the visibility chip.")
+        assertNowhere("Cloud over the landing site")
+    }
+
+    @Test
+    fun aDroneShipShowsNoCloudAndNoLaunchSiteNote() {
+        show(withLanding { copy(position = null, weather = null) })
+        assertNowhere("Cloud over", "Lands at the launch site")
+    }
+
+    @Test
+    fun aLandingSiteWithoutAForecastShowsNoCloud() {
+        show(withLanding { copy(position = elsewhere, weather = null) })
+        assertNowhere("Cloud over")
+    }
+
+    @Test
+    fun metNorwaysCreditIsShownWithItsLandingForecast() {
+        show(withLanding { copy(position = elsewhere, weather = sky.copy(source = "MET Norway", credit = "Weather data from MET Norway, CC BY 4.0")) })
+        assertShows("Weather data from MET Norway, CC BY 4.0")
     }
 
     @Test

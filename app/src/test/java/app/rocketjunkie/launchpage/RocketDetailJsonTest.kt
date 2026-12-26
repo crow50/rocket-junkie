@@ -1,6 +1,7 @@
 package app.rocketjunkie.launchpage
 
 import app.rocketjunkie.launchlist.fixture
+import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,6 +56,8 @@ class RocketDetailJsonTest {
         assertNull(landing.success)
         assertEquals(574.0, landing.downrangeKm!!, 0.0)
         assertEquals(Named("Of Course I Still Love You", "OCISLY"), landing.location)
+        assertNull("a drone ship has no coordinates", landing.position)
+        assertNull(landing.weather)
         assertEquals(Named("Autonomous Spaceport Drone Ship", "ASDS"), landing.type)
     }
 
@@ -101,5 +104,19 @@ class RocketDetailJsonTest {
     fun theListsEntryOfALaunchCarriesItToo() {
         val list = """{"launches":[${fixture("launch-detail-rocket.json").let { org.json.JSONObject(it).getJSONObject("launch") }}]}"""
         assertEquals("B1093", LaunchDetailJson.fromList(list, "1", serverTime)!!.rocketDetail!!.boosters!!.single().serialNumber)
+    }
+
+    @Test
+    fun aLandingWithCoordinatesAndAForecastKeepsBoth() {
+        val body = fixture("launch-detail-rocket.json").replace(
+            Regex(""""type": \{\s*"name": "Autonomous Spaceport Drone Ship""""),
+            """"latitude": 28.4858, "longitude": -80.5444,
+              "weather": {"skyCoverPercent": 55.6, "forecastFor": "2026-12-14T06:00:00.000Z", "source": "MET Norway", "credit": "Weather data from MET Norway, CC BY 4.0"},
+              "type": {"name": "Autonomous Spaceport Drone Ship"""",
+        )
+        val landing = LaunchDetailJson.parse(body, serverTime).detail.rocketDetail!!.boosters!!.single().landing!!
+        assertEquals(GeoPoint(28.4858, -80.5444), landing.position)
+        assertEquals(56, landing.weather!!.skyCoverPercent)
+        assertEquals("Weather data from MET Norway, CC BY 4.0", landing.weather!!.credit)
     }
 }
