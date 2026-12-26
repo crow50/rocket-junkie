@@ -41,6 +41,10 @@ import app.rocketjunkie.events.isEventPageKey
 import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.settings.OwnSkyOption
 import app.rocketjunkie.settings.QuietHoursOption
+import app.rocketjunkie.ads.AdConsent
+import app.rocketjunkie.ads.AdSlotState
+import app.rocketjunkie.ads.LocalListAd
+import app.rocketjunkie.ads.UmpConsent
 import app.rocketjunkie.settings.SettingsScreen
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
@@ -50,7 +54,7 @@ import app.rocketjunkie.theme.ThemeStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     companion object {
         /** Id of the Launch whose page to open, set when the user taps an alert. */
         const val EXTRA_LAUNCH_ID = "app.rocketjunkie.LAUNCH_ID"
@@ -111,6 +115,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Google's consent flow for this screen. Open so a test can use one that never reaches Google. */
+    protected open fun createAdConsent(): AdConsent = UmpConsent(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Visible means refreshing: on coming to the foreground, then on the refresh interval.
@@ -136,6 +143,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) takeAlert(intent)
         askForNotificationsWhenFollowing()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
+        // The consent form first, then the one ad of the list (#21); nothing of the ad runs when the Supporter pack has removed ads.
+        val consent = createAdConsent()
+        (application as RocketJunkieApp).ads.start(consent)
         // Read before the first frame, so the app never flashes the wrong theme.
         val themes = ThemeStore(this)
         val reporting = (application as RocketJunkieApp).errorReporting
@@ -157,7 +167,8 @@ class MainActivity : ComponentActivity() {
             }
             RocketJunkieTheme(dark) {
                 // Screens count what only they can see (a stream starting) through this, like everything else here: only if the user opted in.
-                CompositionLocalProvider(LocalUsage provides reporting::record) {
+                val adState by (application as RocketJunkieApp).ads.state.collectAsState()
+                CompositionLocalProvider(LocalUsage provides reporting::record, LocalListAd provides (adState as? AdSlotState.Ready)?.ad) {
                     // The background reaches the screen's edges; what is on it keeps clear of the bars.
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.safeDrawingPadding()) {
@@ -254,6 +265,8 @@ class MainActivity : ComponentActivity() {
                                             quietHours = it
                                             app.quietHoursStore.save(it)
                                         },
+                                        // The way back to the consent form, where the law asks for one (the EEA).
+                                        adPrivacyOptions = if (consent.privacyOptionsRequired) consent::showPrivacyOptions else null,
                                     )
                                 }
                             } else if (id == null) {

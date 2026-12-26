@@ -94,6 +94,8 @@ Each item is either done, with what enforces it, or open, with the ticket that w
   themselves are not stored or proxied by us: the app loads them (through Coil) from `images-assets.nasa.gov`, so NASA sees the phone's
   IP address and the picture asked for, only on a Launch or Event page that has pictures. The app loads only https pictures on `nasa.gov`
   hosts. List this for the privacy policy and the data-safety form ([#26](https://github.com/crow50/rocket-junkie/issues/26)).
+- [x] **The ad network sees the phone.** The Google Mobile Ads SDK (one native advanced ad in the list, #21) collects the IP address, product interactions, diagnostics and device identifiers (the advertising ID, the app set ID),
+  after the consent form and not at all for a Supporter. The list and what Google says are in [ads.md](ads.md#what-the-sdks-collect-input-to-the-play-data-safety-declaration-26). The app does not claim to be non-tracking (ADR-0002).
 - [ ] **Describe this in the privacy policy and Play data-safety form**, including the opt-in crash reports and
   the anonymous usage events ([error-reporting.md](error-reporting.md)). The in-app sheet behind the "Crash
   reports and usage" button is the privacy notice until then. Ticketed in

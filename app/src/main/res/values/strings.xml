@@ -318,4 +318,9 @@
     <string name="nasa_form_related_mission_name">the mission name of a launch this event is about</string>
     <string name="nasa_form_related_mission_name_without_parenthesis">the mission name, without its parenthesis, of a launch this event is about</string>
     <string name="nasa_form_related_mission_name_parenthesis_text">the text inside the mission name\'s parenthesis, of a launch this event is about</string>
+    <!-- One native ad in the list (#21) -->
+    <string name="ad_badge">Ad</string>
+    <string name="ad_description">Advertisement: %1$s</string>
+    <string name="ad_privacy_options">Ad privacy options</string>
+    <string name="ad_privacy_options_detail">Change your choice about ads</string>
 </resources>
