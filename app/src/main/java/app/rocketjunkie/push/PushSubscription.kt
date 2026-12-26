@@ -14,7 +14,7 @@ interface TopicSubscriber {
 
 /**
  * Which topics the phone is on. It joins `all`, which every Launch's message is published to, with the
- * build's topic prefix (the backend's PUSH_TOPIC_PREFIX). Per-Pad and per-agency topics (docs/push.md)
+ * build's topic prefix (the backend's PUSH_TOPIC_PREFIX), and `events`, which every Event's message goes to. Per-Pad and per-agency topics (docs/push.md)
  * are for choosing a Pad or an agency later.
  */
 class PushSubscription(private val topics: TopicSubscriber, private val prefix: String) {
@@ -22,6 +22,8 @@ class PushSubscription(private val topics: TopicSubscriber, private val prefix: 
     fun start() {
         if (!topics.available) return
         topics.subscribe("${prefix}all")
+        // Event changes (#116) are published to this one topic; which Events matter is the phone's Follows.
+        topics.subscribe("${prefix}events")
     }
 }
 

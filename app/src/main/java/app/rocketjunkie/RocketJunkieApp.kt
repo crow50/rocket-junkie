@@ -15,6 +15,7 @@ import app.rocketjunkie.alerts.SharedPreferencesQuietHoursStore
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.alerts.SharedPreferencesStreamLedger
 import app.rocketjunkie.alerts.StreamAlerts
+import app.rocketjunkie.events.DetailStreamsOfEvent
 import app.rocketjunkie.events.EventAlerts
 import app.rocketjunkie.events.EventSource
 import app.rocketjunkie.events.EventsStore
@@ -165,7 +166,7 @@ open class RocketJunkieApp : Application() {
      * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
      * hands each message to this.
      */
-    open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts) { recordUsage(UsageEvent.PushReceived) } }
+    open val pushMessages: PushMessages by lazy { PushMessages(alerts, streamAlerts, eventAlerts, eventStreamAlerts) { recordUsage(UsageEvent.PushReceived) } }
 
     /**
      * "Stream is live" and "Stream ended" alerts (#19). They follow the same quiet hours and Visible override as the rest.
@@ -174,6 +175,16 @@ open class RocketJunkieApp : Application() {
         StreamAlerts(
             follows,
             DetailStreamsOfLaunch(source),
+            SharedPreferencesStreamLedger(this),
+            NotificationAlertScheduler(this, exactAlarms = exactAlarms, quietHours = quietHoursGate),
+        )
+    }
+
+    /** "Stream is live" and "Stream ended" for followed Events (#116): the same alerts, reading the Event's Streams. */
+    private val eventStreamAlerts by lazy {
+        StreamAlerts(
+            follows,
+            DetailStreamsOfEvent(LaunchDetailSource { id, etag -> source.fetchEvent(id, etag) }),
             SharedPreferencesStreamLedger(this),
             NotificationAlertScheduler(this, exactAlarms = exactAlarms, quietHours = quietHoursGate),
         )

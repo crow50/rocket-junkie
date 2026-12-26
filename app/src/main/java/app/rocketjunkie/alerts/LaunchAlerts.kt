@@ -1,5 +1,6 @@
 package app.rocketjunkie.alerts
 
+import app.rocketjunkie.events.EventAlerts
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.LaunchState
 import java.time.Clock
@@ -72,10 +73,20 @@ data class LaunchUpdate(
 class PushMessages(
     private val alerts: LaunchAlerts,
     private val streamAlerts: StreamAlerts? = null,
+    /** The same for followed Events (#116): an `event-update` message goes to these, never to the Launch alerts. */
+    private val eventAlerts: LaunchAlerts? = null,
+    private val eventStreamAlerts: StreamAlerts? = null,
     /** Told that a readable message arrived (counted if the user opted in), never which Launch. */
     private val onReceived: () -> Unit = {},
 ) {
     fun onMessage(data: Map<String, String>) {
+        if (data["type"] == EventAlerts.TYPE) {
+            val update = EventAlerts.fromDataMessage(data) ?: return
+            onReceived()
+            eventAlerts?.onPush(update)
+            if (EventAlerts.changes(data).any { it == "stream-live" || it == "stream-ended" }) eventStreamAlerts?.onStreamChange(update.launchId, update.name)
+            return
+        }
         val update = LaunchUpdate.fromDataMessage(data) ?: return
         onReceived()
         alerts.onPush(update)

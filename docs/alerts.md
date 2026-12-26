@@ -44,8 +44,12 @@ minutes before it starts, not the Launch lead times the user sets, and only if i
 known only to the day, gets none. The wording names the type ("Spacewalk starts in 10 minutes"). When the date moves the phone says so
 ("Spacewalk moved to ..."), and the reminders move with it. They go through the same scheduler, channels, exact-alarm rule, quiet hours
 and restart handling as a Launch's. They are worked out on the phone from the Events the list holds (their own memory, `event_memory`), so
-nothing about which Events a person follows reaches the server. A tap opens the Event's page. Stream live/ended alerts for Events and
-the Worker's push of Event changes are the next part of #116.
+nothing about which Events a person follows reaches the server. A tap opens the Event's page.
+
+The Worker's `event-update` push (docs/push.md) brings a moved date or a webcast going live or ending to a followed Event at once, rather
+than at the next list read. "Stream is live" and "Stream ended" for an Event are the Launch ones (#19): once per Stream, only a
+non-hidden YouTube Stream alerts, one notification per Event, held back inside quiet hours, tapping opens the Event's page playing that Stream.
+Quiet hours and the Visible override look a Launch up by its id, and an Event is never a Launch, so no Event alert is let through for being Visible.
 
 ## Counting how late reminders come
 
