@@ -39,6 +39,9 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.supporter.BillingGateway
+import app.rocketjunkie.supporter.PlayBilling
+import app.rocketjunkie.supporter.SupporterController
 import app.rocketjunkie.telemetry.AppSessions
 import app.rocketjunkie.telemetry.AppVersion
 import app.rocketjunkie.telemetry.ErrorReportsStore
@@ -119,6 +122,20 @@ open class RocketJunkieApp : Application() {
 
     /** The AdMob SDK, which starts only when asked (#21). Tests swap it for one that never touches Google. */
     open val nativeAdSource: NativeAdSource by lazy { AdMobSource(this, BuildConfig.ADMOB_NATIVE_UNIT_ID, BuildConfig.ADMOB_TEST_DEVICE_ID) }
+
+    /** Google Play Billing for the Supporter pack (#22). Tests swap it for a fake. */
+    open val billing: BillingGateway by lazy { PlayBilling(this) }
+
+    /** The Supporter pack's entitlement: the `adsRemoved` flag, checked against Play when the app starts and resumes. */
+    val supporter: SupporterController by lazy {
+        val flag = adsRemoved
+        SupporterController(
+            billing,
+            adsRemoved = { flag.adsRemoved },
+            setAdsRemoved = { (flag as SharedPreferencesAdsRemoved).set(it) },
+            onRemoved = { ads.remove() },
+        )
+    }
 
     /** The list's one ad: asked for after the consent form, and never when the ads are removed. */
     val ads: AdsController by lazy { AdsController(adsRemoved, nativeAdSource, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }

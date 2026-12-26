@@ -323,4 +323,19 @@
     <string name="ad_description">Advertisement: %1$s</string>
     <string name="ad_privacy_options">Ad privacy options</string>
     <string name="ad_privacy_options_detail">Change your choice about ads</string>
+    <!-- The Supporter pack (#22) -->
+    <string name="supporter_section">Support Rocket Junkie</string>
+    <string name="supporter_buy">Support Rocket Junkie</string>
+    <string name="supporter_buy_detail">Remove the ad for good with a one-time purchase of %1$s. It supports development.</string>
+    <string name="supporter_unavailable_detail">Not available right now. Try again later.</string>
+    <string name="supporter_is_supporter">Supporter</string>
+    <string name="supporter_is_supporter_detail">Thank you. The ad is removed and stays removed on this phone.</string>
+    <string name="supporter_restore">Restore purchase</string>
+    <string name="supporter_restore_detail">Bought it before, or on another phone? Get it back.</string>
+    <string name="supporter_notice_thanks">Thank you for supporting Rocket Junkie. The ad is gone.</string>
+    <string name="supporter_notice_pending">Your payment is still processing. The ad goes when Google Play says it is complete.</string>
+    <string name="supporter_notice_failed">The purchase did not go through. Nothing was charged.</string>
+    <string name="supporter_notice_restored">Restored. The ad is removed.</string>
+    <string name="supporter_notice_nothing">No purchase to restore on this Google account.</string>
+    <string name="supporter_notice_unavailable">Google Play could not be reached. Try again later.</string>
 </resources>

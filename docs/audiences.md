@@ -7,7 +7,7 @@ Decided with the owner on 2026-12-20. The words Supporter and Partner are define
 | Audience | How they use it | How it is paid for | Status |
 | --- | --- | --- | --- |
 | **Individual, free** | Anyone watching launches, on the free app. | One native advanced ad in the list ([#21](https://github.com/crow50/rocket-junkie/issues/21)); none on the Launch page or the Watch screen. | In progress |
-| **Supporter** | An individual who prefers no ads. | A one-time purchase, "Remove ads (supports development)" ([#22](https://github.com/crow50/rocket-junkie/issues/22)). Not a subscription. | Planned |
+| **Supporter** | An individual who prefers no ads. | A one-time purchase, "Remove ads (supports development)" ([#22](https://github.com/crow50/rocket-junkie/issues/22)). Not a subscription. See [supporter.md](supporter.md). | Built; waits for the Play account (#25) to be tried |
 | **Partner** | A tourism agency near a launch site that licenses a version for its visitors, as Brevard County's tourism office has with Space Coast Launches. | A licence from the agency, to be worked out. | Later |
 
 ## Order

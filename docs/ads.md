@@ -11,7 +11,7 @@ removes the ad for good.
 2. **Consent first.** The controller asks Google whether this person needs a consent form (the EEA, and the US states that require one), shows it if so, and asks for an ad only if the answer
    is that ads may be requested. A failed update (offline) falls back to the choice made before, and none made means no ads.
 3. Only then does the app start the Mobile Ads SDK (`MobileAds.initialize`) and load one native advanced ad. The SDK's own start-up provider is removed in the manifest, so nothing of it runs before this.
-4. **Hidden when the flag is set.** When `adsRemoved` is set (`SharedPreferencesAdsRemoved`, which #22 writes) the controller does nothing at all: no consent form, no SDK start, no request.
+4. **Hidden when the flag is set.** When `adsRemoved` is set (`SharedPreferencesAdsRemoved`, which #22 writes: [supporter.md](supporter.md)) the controller does nothing at all: no consent form, no SDK start, no request.
 5. The list draws the ad after the third row of Next up (the spotlight is the first), as a card marked "Ad" with the advertiser and a call to action, drawn by Google's `NativeAdView` so the AdChoices icon and the
    attribution come with it. It is never above the spotlight or Next up and never inside the Date TBD group. With fewer than three rows in Next up there is no ad, rather than one under the spotlight. **The placement is the
    owner's to confirm**: it is the one place, `AdPlacement.AFTER_ROW`.
