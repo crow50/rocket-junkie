@@ -3,6 +3,10 @@
 > **DRAFT for EJ's review. Not yet published.**
 > Written from the code and docs in this repository, and spot-checked against the code. Where something could not be
 > confirmed, it is marked as a question. Remove this box before publishing.
+>
+> This policy describes the **release** version of the app and server. Three things differ today and are tracked as
+> issues: Cloudflare invocation logs are on during testing (#168), the weather area is wider than the US (#169), and
+> "Ad privacy options" shows only in the EEA (#170). The policy is true once those are done.
 
 **Effective date:** [DATE - EJ to fill in]
 
@@ -56,13 +60,14 @@ message.
 Reference and weather data, plus records of where that data came from. It holds no accounts, no push tokens, no
 locations of users and no device identifiers.
 
-**Cloudflare's own request logs.** Cloudflare's own request logging (Workers Logs, invocation logs) is switched on for
-the Worker. Those records are kept by Cloudflare, not by us, and they include the request URL and request details, which
-can include your IP address.
+**Cloudflare's own request logs.** For the release, Cloudflare's per-request invocation logs are switched off, so we do
+not keep a Cloudflare record of each request. Workers Logs stays on for the short lines our own code writes (above), which
+hold no IP address. Cloudflare still handles your IP address to deliver each request, and keeps its own standard records
+under its own privacy policy, which we do not control.
 
-> **Question for EJ:** Cloudflare's invocation logs are switched on in the Worker's settings (backend/wrangler.jsonc).
-> Do you want them on at release, and for how long will Cloudflare keep them? The policy cannot give a retention period
-> until you know.
+> **Note for EJ:** Invocation logs are on during testing and record the request URL and details, including the IP address.
+> Turning them off before release is issue #168. If they are ever left on, this paragraph must change and a retention
+> period must be given.
 
 **Rate limiting.** The Worker limits each IP address to 60 requests a minute. It uses your IP address only as the key
 for that counter, and our code does not store or log it. Cloudflare keeps the counter.
@@ -93,8 +98,6 @@ Not every build of the app has this switch. A build only has it when it has our 
 **Crash reports go to our own error server.** This is a GlitchTip server (a tool that works like Sentry), run by the
 developer. It is not run by a third-party company. The server is reached through a Cloudflare Tunnel.
 
-> **Question for EJ:** The ops notes say this server runs on a computer at your home. This draft says only "run by the
-> developer" so as not to publish that. Do you want the policy to name a country, or to say more?
 
 A crash report holds:
 
@@ -159,17 +162,15 @@ made by the app on your phone. Our server is not involved.
 
 - **What is sent:** your Home, rounded to one decimal place (about 11 km). Nothing else about you is sent by the app.
 - **Who gets it:** the National Weather Service (api.weather.gov) or MET Norway (api.met.no). The app uses the National
-  Weather Service for places inside a box that covers most of North America (latitude 17 to 72, longitude -180 to -64),
-  and MET Norway for other places, or where the Service has no forecast. The app sends the request to MET Norway if the
-  National Weather Service does not answer for the place.
+  Weather Service for a place in the US, and MET Norway for any other place, or where the Service has no forecast. If the
+  National Weather Service has no forecast for the place, the app asks MET Norway instead. Near the US border the app's
+  outline of the US is approximate, so a place just outside the border may still go to the National Weather Service.
 - **What they can see:** like any website, they see your phone's IP address, the time, and the User-Agent. The User-Agent
   is "RocketJunkie" with the app version and the project's address. It names the app, not your phone or you.
 - **What is kept on your phone:** the forecast for that rounded place, until it expires (between 15 minutes and 6 hours).
 
-> **Question for EJ:** The setting's text says the National Weather Service covers "a place in the US". The code sends
-> any point inside the box described above to the Service first, including places in Canada, Mexico or the Caribbean
-> that fall inside it (app/src/main/java/app/rocketjunkie/weather/SkyClients.kt, line 163). Should the box be narrowed to
-> the US, or should the policy and the setting's text say that other places in the box may also be sent to the Service?
+> **Note for EJ:** Today the app sends a wider area to the National Weather Service (latitude 17 to 72, longitude -180 to
+> -64, which includes Canada, Mexico and the Caribbean). Narrowing it to the US is issue #169.
 
 ## 6. Your location and Home
 
@@ -204,10 +205,9 @@ Our server knows only the topic names it sends to, not which phone is on which t
 
 The app turns off Firebase Analytics collection in its settings.
 
-> **Question for EJ:** The app's build file includes Google measurement libraries (play-services-measurement-base 20.1.2
-> and firebase-measurement-connector 19.0.0 in app/gradle.lockfile), which come in with the ads SDK. The push document says
-> analytics is not added. Is it right that no analytics data is collected from the app by Google, or does the policy
-> need to say that Google's measurement libraries are present on the phone?
+Google's advertising SDK brings some Google measurement libraries into the app (play-services-measurement-base and
+firebase-measurement-connector). Firebase Analytics collection is switched off in the app's settings, and the app does not
+add Firebase Analytics. What the advertising SDK itself collects is described in section 8.
 
 ## 8. Ads, and Google's consent form
 
@@ -231,20 +231,16 @@ analytics and fraud prevention. According to Google, this includes:
 
 You can reset or delete the advertising ID in Android's settings. The app does not remove the advertising ID permission.
 
-> **Question for EJ:** Outside the European Economic Area and the US states that need a form, the consent flow does not
-> show a form, and the app's ad request sets no limit on personal advertising (app/src/main/java/app/rocketjunkie/ads/AdMobSource.kt,
-> line 56). So ads there may be personalised by default. Is that intended? If so, the policy must say that, and say how a
-> person can opt out.
-
-> **Question for EJ:** The app's Settings shows an "Ad privacy options" row only where Google's flow says it is required
-> (in practice, the European Economic Area). Outside that, how should a person change their ad choice? Should the policy
-> point to Android's settings for the advertising ID?
+Where Google's consent flow does not require a form (outside the European Economic Area and the US states that need one),
+no form is shown, and the app does not limit personalised advertising in the ad request. Ads there may therefore be
+personalised. You can change that in "Ad privacy options" (below) and in Android's ad settings.
 
 > **Question for EJ:** The app sets no child-directed or under-age flag on ad requests. See section 12, and confirm the
 > answer there before publishing.
 
-**Changing your choice.** Where a form is required, Settings shows "Ad privacy options" and opens Google's form again.
-You can also reset the advertising ID in Android's settings.
+**Changing your choice.** Settings always shows "Ad privacy options" (unless the Supporter pack has removed ads). Where a
+consent form is required, it opens Google's form again. Elsewhere it opens Android's ad settings, where you can reset or
+delete the advertising ID or opt out of ad personalisation.
 
 **Removing ads.** The Supporter pack removes the ad for good (section 9). A Supporter's phone never starts the ad SDK, so
 none of the data above is collected from that phone by AdMob.
@@ -320,7 +316,7 @@ information from children under the age required in the user's country.
   weather service. Turn it off at any time; that deletes the forecast kept on your phone.
 - **Home:** you choose whether to set it, and how. You can clear it at any time.
 - **Ads:** where a consent form is shown, you can decline. If you decline, the app shows no ad. You can change your choice
-  later with "Ad privacy options" where that appears. You can also reset the advertising ID in Android's settings.
+  later with "Ad privacy options" in Settings. You can also reset the advertising ID in Android's settings.
 - **Supporter pack:** buy it to remove the ad. This is a one-time purchase, and it is optional.
 - **Notifications:** you decide whether to allow notifications and exact alarms, in Android's settings.
 - **Uninstall:** removes the data on your phone (section 10). It does not remove anything already sent to Google, to a
@@ -349,24 +345,22 @@ Questions about this policy, or requests about your data: email [CONTACT EMAIL A
 
 ## Open questions for EJ
 
+Settled by EJ, no longer open: invocation logs off at release (#168); weather area narrowed to the US (#169); "Ad privacy
+options" shown to everyone (#170); Google measurement libraries and Firebase Analytics stated in section 7; the crash
+server's location stays out of the public text.
+
 1. Which name and address should the policy give as the developer, and does Google Play need a different contact or a postal address for this app?
-2. Cloudflare's invocation logs are switched on in the Worker's settings (backend/wrangler.jsonc). Do you want them on at release, and for how long will Cloudflare keep them? The policy cannot give a retention period until you know.
-3. How long does Cloudflare keep the rate-limit counters, which are keyed on IP address, and does the policy need to say so?
-4. Will the version of the app published on Google Play include the crash and usage addresses? If not, the switch will not appear there and section 4 needs to change.
-5. The ops notes say the crash server runs on a computer at your home. The draft says only "run by the developer" so as not to publish that. Do you want the policy to name a country, or to say more?
-6. Umami may keep a region and a city as well as a country. Is that right, and should the policy say so?
-7. How long do GlitchTip and Umami keep crash reports and usage events, and when do they delete them? Neither has a retention period written down yet.
-8. Does the crash SDK keep reports on the phone that have not been sent? The docs say it is meant to, and this has not been tested. If so, how long, and should the policy say so?
-9. The setting's text says the National Weather Service covers "a place in the US", but the code sends any point in the box latitude 17 to 72, longitude -180 to -64 to the Service first (app/src/main/java/app/rocketjunkie/weather/SkyClients.kt, line 163). Should the box be narrowed to the US, or should the text say that other places in the box may be sent too?
-10. Outside the European Economic Area and the US states that need a form, the ad request sets no limit on personal advertising (app/src/main/java/app/rocketjunkie/ads/AdMobSource.kt, line 56). Are personalised ads intended there? If so, the policy must say so and say how to opt out.
-11. Outside the European Economic Area, how should a person change their ad choice? The "Ad privacy options" row appears only where Google's flow requires it. Should the policy point to Android's settings for the advertising ID?
-12. Does the policy need to say that Google's location service supplies your phone's position when you set Home from your phone's location?
-13. The app's build file includes Google measurement libraries (play-services-measurement-base 20.1.2 and firebase-measurement-connector 19.0.0 in app/gradle.lockfile), which come in with the ads SDK. The push document says analytics is not added. Is it right that no analytics data is collected by Google from the app, or does the policy need to say the libraries are present?
-14. Google publishes its own data disclosure for the Play Billing Library. It has not been checked. Please check it and say what the policy needs to add.
-15. What age rating will the Play listing carry? Confirm the app is not aimed at children, and whether the ad request should be marked as not directed to children. The ad request currently sets neither flag.
-16. Does the YouTube player in the web view set its own cookies, and does the policy need to say so, or is a link to YouTube's privacy policy enough?
-17. Which builds will go to Google Play, and will they carry the crash and usage addresses (set by Gradle properties or CI secrets)? This decides whether the switch exists in the store version.
-18. The developer's name, the contact email address, and the effective date are placeholders. Please fill them in.
+2. How long does Cloudflare keep the rate-limit counters, which are keyed on IP address, and does the policy need to say so?
+3. Will the version of the app published on Google Play include the crash and usage addresses (set by Gradle properties or CI secrets)? If not, the switch will not appear there and section 4 needs to change.
+4. Umami may keep a region and a city as well as a country. Is that right, and should the policy say so?
+5. How long do GlitchTip and Umami keep crash reports and usage events, and when do they delete them? Neither has a retention period written down yet.
+6. Does the crash SDK keep reports on the phone that have not been sent? The docs say it is meant to, and this has not been tested. If so, how long, and should the policy say so?
+7. Does the policy need to say that Google's location service supplies your phone's position when you set Home from your phone's location?
+8. Google publishes its own data disclosure for the Play Billing Library. It has not been checked. Please check it and say what the policy needs to add.
+9. What age rating will the Play listing carry? Confirm the app is not aimed at children, and whether the ad request should be marked as not directed to children. The ad request currently sets neither flag.
+10. Does the YouTube player in the web view set its own cookies, and does the policy need to say so, or is a link to YouTube's privacy policy enough?
+11. Issue #170 makes "Ad privacy options" open Android's ad settings outside the EEA. That was my proposal, not yours: is it what you want? Google's own form cannot be opened there.
+12. The developer's name, the contact email address, the effective date and how significant changes will be announced are placeholders. Please fill them in.
 
 ## Sources checked
 
