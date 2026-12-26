@@ -14,7 +14,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.rocketjunkie.events.EventSource
+import app.rocketjunkie.events.EventsStore
 import app.rocketjunkie.launchlist.FakeSource
+import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.LaunchListEnvironment
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.LaunchListTags
@@ -204,6 +207,13 @@ open class FixtureApp : RocketJunkieApp() {
     /** Play is a fake here (#22): no billing connection is opened. */
     override val billing: FakeBilling = FakeBilling()
 
+    /** The body `GET /events` answers with, or null for no Events (the default); a test app that wants Events says so. */
+    protected open val eventsBody: String? = null
+
+    private val eventsStore by lazy {
+        EventsStore(EventSource { eventsBody?.let { FetchResult.Fresh(it, null, null) } ?: FetchResult.Unavailable(offline = false) })
+    }
+
     override fun launchListEnvironment() = LaunchListEnvironment(
         source = FakeSource(fresh("launches-synthetic.json")),
         cache = listCache,
@@ -211,6 +221,7 @@ open class FixtureApp : RocketJunkieApp() {
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
         home = homeStore.updates,
+        events = eventsStore,
     )
 
     override fun launchPageEnvironment() = LaunchPageEnvironment(
