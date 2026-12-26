@@ -184,16 +184,22 @@ object EventListing {
 sealed interface ListEntry {
     val key: String
     val time: Instant?
+    val group: LaunchGroup
+    val timing: RowTiming
 
     data class OfLaunch(val row: app.rocketjunkie.launchlist.LaunchRow) : ListEntry {
         override val key get() = row.launch.id
         override val time get() = row.launch.targetTime
+        override val group get() = row.group
+        override val timing get() = row.timing
     }
 
     data class OfEvent(val row: EventRow) : ListEntry {
         // Apart from every Launch's key, so the two lists' ids can never collide.
         override val key get() = "event-" + row.event.id
         override val time get() = row.event.date
+        override val group get() = row.group
+        override val timing get() = row.timing
     }
 }
 
@@ -203,5 +209,37 @@ object ListEntries {
         val all = launches.map { ListEntry.OfLaunch(it) } + events.map { ListEntry.OfEvent(it) }
         val byTime = compareBy<ListEntry, Instant?>(nullsLast()) { it.time }.thenBy { it.key }
         return all.sortedWith(if (reverse) byTime.reversed() else byTime)
+    }
+
+    /**
+     * The one item for the large card at the top of the list (#156): the next thing in Next up, from [launches] and [events] as they
+     * are shown, so a filter that narrows them narrows the spotlight too, and none shown means no spotlight. In this order:
+     *  1. a Launch in flight (the rule Launches always had);
+     *  2. an Event that is Underway, so what is happening now comes before what is coming;
+     *  3. the soonest with a countdown, a Launch or an Event, a Launch winning a tie, so an Overdue Launch or a day-only Event does not
+     *     take the place of one still to watch;
+     *  4. the first in Next up, by time.
+     * Both lists are in their own time order already ([LaunchTiming.rows], [EventListing.rows]).
+     */
+    fun spotlight(launches: List<app.rocketjunkie.launchlist.LaunchRow>, events: List<EventRow>): ListEntry? {
+        val nextLaunches = launches.filter { it.group == LaunchGroup.NEXT_UP }
+        val nextEvents = events.filter { it.group == LaunchGroup.NEXT_UP }
+        nextLaunches.firstOrNull { it.launch.state == app.rocketjunkie.launchlist.LaunchState.IN_FLIGHT }?.let { return ListEntry.OfLaunch(it) }
+        nextEvents.firstOrNull { it.timing is RowTiming.Underway }?.let { return ListEntry.OfEvent(it) }
+        val countingLaunch = nextLaunches.firstOrNull { it.timing is RowTiming.Countdown }?.let { ListEntry.OfLaunch(it) }
+        val countingEvent = nextEvents.firstOrNull { it.timing is RowTiming.Countdown }?.let { ListEntry.OfEvent(it) }
+        earlier(countingLaunch, countingEvent)?.let { return it }
+        return earlier(nextLaunches.firstOrNull()?.let { ListEntry.OfLaunch(it) }, nextEvents.firstOrNull()?.let { ListEntry.OfEvent(it) })
+    }
+
+    /** Whichever of the two is first in time; the Launch on a tie, and the one that is there when the other is not. */
+    private fun earlier(launch: ListEntry?, event: ListEntry?): ListEntry? = when {
+        launch == null -> event
+        event == null -> launch
+        else -> {
+            val l = launch.time
+            val e = event.time
+            if (e != null && (l == null || e.isBefore(l))) event else launch
+        }
     }
 }
