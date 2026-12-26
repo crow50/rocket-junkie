@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.rocketjunkie.events.EventListing
 import app.rocketjunkie.events.EventRow
 import app.rocketjunkie.events.ListEntries
+import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.events.ListEntry
 import app.rocketjunkie.events.EventFilter
 import app.rocketjunkie.events.ApiEvent
@@ -172,11 +173,8 @@ fun LaunchListRoute(
         visibilityConfig = tuned,
         skyForecast = sky,
         events = events,
-        // An Event with a Stream opens the Stream (the Event page, #29, brings the in-app player); one with only a Launch opens that.
-        onOpenEvent = { event ->
-            val stream = event.visibleStreams.firstOrNull()
-            if (stream != null) uris.openWebPage(stream.url) else event.launchIds.firstOrNull()?.let(onOpen)
-        },
+        // Every Event row opens the Event's page (#29), whether or not it has a Stream.
+        onOpenEvent = { event -> onOpen(eventPageKey(event.id)) },
         onResetTuning = sightings::reset,
         onAllowExactReminders = exactReminders?.openSettings,
     )
@@ -656,7 +654,6 @@ private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiE
     val event = row.event
     val stream = event.visibleStreams.firstOrNull()
     val launchId = event.launchIds.firstOrNull()
-    val tappable = stream != null || launchId != null
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(18.dp),
@@ -666,9 +663,9 @@ private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiE
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .then(if (tappable) Modifier.clickable { onOpenEvent(event) } else Modifier)
+                    .clickable { onOpenEvent(event) }
                     .semantics(mergeDescendants = true) { testTag = LaunchListTags.EVENT_ROW_PREFIX + event.id }
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (stream != null && launchId != null) 0.dp else 12.dp),
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (launchId != null) 0.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 EventDateTile(event, display)
@@ -687,8 +684,8 @@ private fun EventRowView(row: EventRow, display: TimeDisplay, onOpenEvent: (ApiE
                     }
                 }
             }
-            // Beside the row's own tap target, so it opens the Launch while the row opens the Stream.
-            if (stream != null && launchId != null) {
+            // Beside the row's own tap target, so it opens the Launch while the row opens the page.
+            if (launchId != null) {
                 TextButton(onClick = { onOpenLaunch(launchId) }, modifier = Modifier.padding(end = 4.dp)) { Text(stringResource(R.string.event_open_launch)) }
             }
         }

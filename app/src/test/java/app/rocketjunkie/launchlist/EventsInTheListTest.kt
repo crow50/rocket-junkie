@@ -3,8 +3,6 @@ package app.rocketjunkie.launchlist
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,8 +17,6 @@ import app.rocketjunkie.events.EventGroup
 import java.time.Duration
 import java.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,10 +82,7 @@ class EventsInTheListTest {
                 onOpen = { launchesOpened += it },
                 followed = followed,
                 events = list,
-                onOpenEvent = { event ->
-                    eventsTapped += event.id
-                    event.visibleStreams.firstOrNull()?.let { opened += it.url } ?: event.launchIds.firstOrNull()?.let { launchesOpened += it }
-                },
+                onOpenEvent = { event -> eventsTapped += event.id },
             )
         }
     }
@@ -175,28 +168,23 @@ class EventsInTheListTest {
     }
 
     @Test
-    fun tappingAnEventWithAStreamOpensTheStreamAndOneWithOnlyALaunchOpensTheLaunch() {
+    fun everyEventRowOpensItsPageWhetherOrNotItHasAStream() {
         show()
 
-        composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + "1").performClick()
-        composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + "2").performClick()
+        for (id in listOf("1", "2", "3")) composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + id).performClick()
 
-        assertEquals(listOf("1", "2"), eventsTapped)
-        assertEquals(1, opened.size)
-        assertEquals(listOf("9"), launchesOpened)
+        assertEquals(listOf("1", "2", "3"), eventsTapped)
+        assertEquals(emptyList<String>(), opened)
     }
 
     @Test
-    fun anEventWithNeitherIsNotTappableAndOneWithBothAlsoOffersItsLaunch() {
+    fun anEventThatIsAboutALaunchAlsoOffersTheLaunchBesideTheRow() {
         show()
 
-        val plain = composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + "3").fetchSemanticsNode()
-        assertNull(plain.config.getOrNull(SemanticsActions.OnClick))
-        val streamed = composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + "1").fetchSemanticsNode()
-        assertNotNull(streamed.config.getOrNull(SemanticsActions.OnClick))
-
-        // The live relocation has a Stream and a Launch: "Launch" opens the Launch, apart from the row's own tap.
-        composeRule.onNodeWithText("Launch", substring = false).performClick()
-        assertEquals(listOf("2"), launchesOpened)
+        // Spacewalk One (about Launch 9) and Live Relocation (about Launch 2) each have a "Launch" button.
+        composeRule.onAllNodesWithText("Launch").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Launch")[0].performClick()
+        assertEquals(1, launchesOpened.size)
+        assertEquals(emptyList<String>(), eventsTapped)
     }
 }

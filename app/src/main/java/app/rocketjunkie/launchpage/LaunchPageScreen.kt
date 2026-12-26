@@ -259,7 +259,8 @@ private fun LoadedPage(
         }
 
         WatchPanel(
-            launch = launch,
+            skySeed = launch.id.hashCode(),
+            finished = launch.state.isOutcome,
             entry = selected,
             mode = when {
                 !watching -> WatchMode.Idle // `watching` includes embedded != null, so embedded is set below
@@ -367,7 +368,7 @@ private fun LoadedPage(
 }
 
 /** What one info control explains. */
-private data class Why(
+internal data class Why(
     val subject: String,
     val provenance: Provenance,
     val statement: String? = null,
@@ -402,17 +403,17 @@ private fun whys(state: LaunchPageState.Loaded): Map<String, Why> = buildMap {
 }
 
 @Composable
-private fun streamTitle(stream: ApiStream): String = stream.title ?: stringResource(R.string.stream_untitled)
+internal fun streamTitle(stream: ApiStream): String = stream.title ?: stringResource(R.string.stream_untitled)
 
 @Composable
-private fun WhyButton(subject: String, onClick: () -> Unit) {
+internal fun WhyButton(subject: String, onClick: () -> Unit) {
     val description = stringResource(R.string.why_about, subject)
     TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) { Text("ⓘ") }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: () -> Unit) {
+internal fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: () -> Unit) {
     val sheet = provenanceSheet(why.provenance, why.statement, why.evidence, now, LocalContext.current.resources, display)
     // Read here: the sheet is its own window, which would bring the platform's handler back.
     val uris = LocalUriHandler.current
@@ -432,7 +433,7 @@ private fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: ()
 }
 
 /** What the Watch panel is doing. */
-private sealed interface WatchMode {
+internal sealed interface WatchMode {
     /** Nothing playing: the panel invites a tap. */
     data object Idle : WatchMode
 
@@ -444,7 +445,7 @@ private sealed interface WatchMode {
 
 /** How a Stream says who it comes from. We never call one official ourselves; LL2's own name is shown as LL2's. */
 @Composable
-private fun labelText(label: StreamLabel): String? = when (label) {
+internal fun labelText(label: StreamLabel): String? = when (label) {
     is StreamLabel.Ll2Type -> label.name
     StreamLabel.ThirdPartyMatchedByUs -> stringResource(R.string.stream_third_party)
     StreamLabel.None -> null
@@ -452,14 +453,20 @@ private fun labelText(label: StreamLabel): String? = when (label) {
 
 /** The chosen Stream, large and first: one tap to watch it. Says so where there is none. */
 @Composable
-private fun WatchPanel(
-    launch: ApiLaunch,
+internal fun WatchPanel(
+    /** Seeds the sky behind the panel, so each page keeps its own. */
+    skySeed: Int,
+    /** The thing watched is over: "Replay", and no "coming soon". */
+    finished: Boolean,
     entry: PickerEntry?,
     mode: WatchMode,
     inPip: Boolean,
     why: (@Composable () -> Unit)?,
     onWatch: () -> Unit,
     onFailure: (Int) -> Unit,
+    /** What the panel says where there is no Stream yet; an Event says it in its own words (#29). */
+    noStreamTitle: Int = R.string.stream_none,
+    noStreamHint: Int? = R.string.stream_none_hint,
 ) {
     val stream = entry?.stream
     val uris = LocalUriHandler.current
@@ -471,7 +478,7 @@ private fun WatchPanel(
             // The panel's own sky shows until the player is ready, so the change is not a flash of black. It is
             // behind the player and covered by it: nothing is ever drawn in front of the player.
             Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
-                Sky(launch.id.hashCode(), Modifier.matchParentSize())
+                Sky(skySeed, Modifier.matchParentSize())
                 LocalStreamPlayer.current.Player(
                     videoId = mode.videoId,
                     onError = onFailure,
@@ -508,7 +515,7 @@ private fun WatchPanel(
             .clip(RoundedCornerShape(20.dp))
             .let { if (stream != null && mode is WatchMode.Idle) it.clickable(onClick = onWatch) else it },
     ) {
-        Sky(launch.id.hashCode(), Modifier.matchParentSize())
+        Sky(skySeed, Modifier.matchParentSize())
         CompositionLocalProvider(LocalContentColor provides SkyText) {
             if (stream == null) {
                 Column(
@@ -517,11 +524,11 @@ private fun WatchPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
                     // A try that is over has nothing more coming.
-                    if (launch.state.isOutcome) {
+                    if (finished) {
                         Text(stringResource(R.string.stream_never), style = MaterialTheme.typography.titleMedium)
                     } else {
-                        Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.stream_none_hint), color = SkyDim, textAlign = TextAlign.Center)
+                        Text(stringResource(noStreamTitle), style = MaterialTheme.typography.titleMedium)
+                        noStreamHint?.let { Text(stringResource(it), color = SkyDim, textAlign = TextAlign.Center) }
                     }
                 }
             } else {
@@ -554,7 +561,7 @@ private fun WatchPanel(
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             PlayBadge(68)
                             Text(
-                                stringResource(if (launch.state.isOutcome) R.string.watch_replay else R.string.watch),
+                                stringResource(if (finished) R.string.watch_replay else R.string.watch),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(top = 8.dp),
@@ -621,7 +628,7 @@ private fun When(detail: LaunchDetail, moment: Moment, display: TimeDisplay) {
 
 /** How good the Target time is, in plain words; a name we do not know is shown as given. */
 @Composable
-private fun precisionWords(precision: String): String = when (precision.trim().lowercase()) {
+internal fun precisionWords(precision: String): String = when (precision.trim().lowercase()) {
     "second" -> stringResource(R.string.precision_second)
     "minute" -> stringResource(R.string.precision_minute)
     "hour" -> stringResource(R.string.precision_hour)
@@ -629,11 +636,11 @@ private fun precisionWords(precision: String): String = when (precision.trim().l
 }
 
 @Composable
-private fun Muted(text: String) =
+internal fun Muted(text: String) =
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Fact(label: String, why: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun Fact(label: String, why: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -656,7 +663,7 @@ private fun RocketCardFact(card: RocketCard, why: (@Composable () -> Unit)?) {
 
 /** A card of rows with a line between each. */
 @Composable
-private fun <T> CardGroup(items: List<T>, row: @Composable (T) -> Unit) {
+internal fun <T> CardGroup(items: List<T>, row: @Composable (T) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column {
             items.forEachIndexed { i, item ->
@@ -669,7 +676,7 @@ private fun <T> CardGroup(items: List<T>, row: @Composable (T) -> Unit) {
 
 /** A Stream or Reference: tap the row to use it, or its info button to see where it came from. */
 @Composable
-private fun LinkRow(
+internal fun LinkRow(
     mark: String,
     title: String,
     under: String,
@@ -727,7 +734,7 @@ private fun referenceLabel(reference: ApiReference): String =
  * with the text above and below; the vertical padding keeps it big enough to tap.
  */
 @Composable
-private fun LinkText(text: String, onClick: () -> Unit) {
+internal fun LinkText(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.primary,

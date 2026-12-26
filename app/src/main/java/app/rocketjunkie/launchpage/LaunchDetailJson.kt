@@ -111,6 +111,9 @@ object LaunchDetailJson {
         }
     }
 
+    /** The Streams of a response's `streams` array, those it can read. */
+    internal fun streamsOf(array: JSONArray?): List<ApiStream> = items(array, ::stream)
+
     private fun stream(o: JSONObject): ApiStream? {
         return ApiStream(
             id = text(o, "id") ?: return null,
@@ -139,7 +142,7 @@ object LaunchDetailJson {
     }
 
     /** Null for anything that is not Asserted or Derived: such a match is Unverified to us. */
-    private fun provenance(o: JSONObject?): Provenance? {
+    internal fun provenance(o: JSONObject?): Provenance? {
         if (o == null) return null
         val type = when (text(o, "class")) {
             "Asserted" -> ProvenanceClass.ASSERTED
