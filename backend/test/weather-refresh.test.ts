@@ -56,7 +56,7 @@ const launchByName = async (name: string) => {
 };
 
 beforeEach(async () => {
-  const tables = ["pad_weather", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
+  const tables = ["place_weather", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
   await poll();
@@ -69,7 +69,7 @@ describe("refreshing pad forecasts", () => {
     const report = await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
 
     // Pads of the fixture's Launches in the next 7 days: SLC-40, LC-39A... and Starbase; all in the US here.
-    const rows = await db.prepare("SELECT pad_id, source FROM pad_weather").all<{ pad_id: number; source: string }>();
+    const rows = await db.prepare("SELECT place, source FROM place_weather").all<{ place: string; source: string }>();
     expect(report).toMatchObject({ idle: false, failed: 0 });
     expect(rows.results.length).toBe(report.fetched);
     expect(report.fetched).toBeGreaterThanOrEqual(2);
@@ -95,7 +95,7 @@ describe("refreshing pad forecasts", () => {
     await db.prepare("UPDATE pad SET latitude = 5.2391, longitude = -52.7687").run(); // Kourou
     const s = services();
     await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
-    const sources = await db.prepare("SELECT DISTINCT source FROM pad_weather").all<{ source: string }>();
+    const sources = await db.prepare("SELECT DISTINCT source FROM place_weather").all<{ source: string }>();
     expect(sources.results.map((r) => r.source)).toEqual(["MET Norway"]);
     expect(s.calls.some((u) => u.includes("api.weather.gov"))).toBe(false);
   });
@@ -103,7 +103,7 @@ describe("refreshing pad forecasts", () => {
   it("keeps the old forecast when a fetch fails, and tries again in 15 minutes", async () => {
     const s = services();
     await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
-    const before = await db.prepare("SELECT pad_id, retrieved_at FROM pad_weather ORDER BY pad_id").all();
+    const before = await db.prepare("SELECT place, retrieved_at FROM place_weather ORDER BY place").all();
     s.state.nws = "down";
     s.state.metno = "down";
 
@@ -111,7 +111,7 @@ describe("refreshing pad forecasts", () => {
 
     expect(failed.failed).toBeGreaterThan(0);
     expect(failed.fetched).toBe(0);
-    expect((await db.prepare("SELECT pad_id, retrieved_at FROM pad_weather ORDER BY pad_id").all()).results).toEqual(before.results);
+    expect((await db.prepare("SELECT place, retrieved_at FROM place_weather ORDER BY place").all()).results).toEqual(before.results);
     const next = await db.prepare("SELECT value FROM poll_state WHERE key = 'weather_next_due'").first<string>("value");
     expect(Date.parse(next!)).toBe(T0 + 2 * HOUR + 15 * 60_000);
   });
@@ -158,5 +158,78 @@ describe("the read API", () => {
 
     const launch = await launchByName("Falcon 9 Block 5 | Starlink Group 12-1");
     expect(launch.weather).toMatchObject({ skyCoverPercent: 50, source: "MET Norway", credit: "Weather data from MET Norway, CC BY 4.0" });
+  });
+});
+
+// Landing sites (#16): a booster's landing with coordinates is a place that wants a forecast too, and a landing at the pad's own
+// place is the same forecast, fetched once and stored once.
+describe("landing sites", () => {
+  const STARSHIP = "Starship | Flight 12";
+  const STARLINK = "Falcon 9 Block 5 | Starlink Group 12-1";
+  const OLM_B = { latitude: 25.996603, longitude: -97.158251 }; // 0.4 km from Starbase's pad in the fixture
+  const LZ1 = { latitude: 28.4858, longitude: -80.5444 }; // about 8 km from SLC-40
+
+  const landing = (over: Record<string, unknown>) => ({ attempt: true, success: null, description: null, downrangeKm: null, location: { name: "Landing", abbrev: "L" }, type: null, latitude: null, longitude: null, ...over });
+  /** Gives a Launch the boosters LL2's detailed lookup would have stored. */
+  async function boosters(name: string, landings: unknown[]) {
+    const id = (await db.prepare("SELECT MAX(id) AS id FROM launch WHERE name = ?").bind(name).first<number>("id"))!;
+    const activity = (await db.prepare("SELECT MIN(id) AS id FROM prov_activity").first<number>("id"))!;
+    await db.prepare("INSERT INTO launch_rocket_detail (launch_id, vehicle, boosters, activity_id) VALUES (?, NULL, ?, ?)")
+      .bind(id, JSON.stringify(landings.map((l) => ({ type: "Core", landing: l }))), activity).run();
+  }
+  const apiBoosters = async (name: string) => {
+    client++;
+    const res = await exports.default.fetch("https://example.com/launches", { headers: { "CF-Connecting-IP": `198.51.100.${client % 250}` } });
+    const body = (await res.json()) as { launches: Array<{ name: string; rocketDetail: { boosters: Array<{ landing: { weather: { skyCoverPercent: number; source: string } | null } }> } | null }> };
+    return body.launches.find((l) => l.name === name)!.rocketDetail!.boosters.map((b) => b.landing.weather);
+  };
+  const stored = async () => (await db.prepare("SELECT place, latitude, longitude FROM place_weather ORDER BY place").all<{ place: string; latitude: number; longitude: number }>()).results;
+
+  it("fetches a landing site of its own once, beside the pads, and serves it on the landing", async () => {
+    await boosters(STARLINK, [landing({ ...LZ1, location: { name: "Landing Zone 1", abbrev: "LZ-1" } })]);
+    const s = services();
+    await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
+
+    expect((await stored()).some((p) => Math.abs(p.latitude - LZ1.latitude) < 1e-6)).toBe(true);
+    const [weather] = await apiBoosters(STARLINK);
+    // The Target time is 03:15Z, so the 03:00Z hour: 3 * 4 percent.
+    expect(weather).toMatchObject({ skyCoverPercent: 12, source: "National Weather Service" });
+  });
+
+  it("is the same place as the pad when it is within a kilometre: one fetch, one row, the pad's own forecast", async () => {
+    const without = services();
+    await refreshWeather({ db, fetch: without.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
+    const padsOnly = (await stored()).length;
+    await db.prepare("DELETE FROM place_weather").run();
+    await db.prepare("DELETE FROM poll_state WHERE key = 'weather_next_due'").run();
+
+    await boosters(STARSHIP, [landing(OLM_B)]);
+    const s = services();
+    await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
+
+    expect((await stored()).length).toBe(padsOnly);
+    expect(s.calls.filter((u) => u.includes("/points/")).length).toBe(padsOnly);
+    const [weather] = await apiBoosters(STARSHIP);
+    expect(weather).not.toBeNull();
+    // Starship's Target time is 13:30Z: the forecast hour nearest it, as for the pad.
+    expect(weather!.skyCoverPercent).toBe((await launchByName(STARSHIP)).weather!.skyCoverPercent);
+  });
+
+  it("does not store a second row when a held place's landing refreshes it, whichever of the two came first", async () => {
+    await boosters(STARSHIP, [landing(OLM_B)]);
+    const s = services();
+    await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
+    const rows = await stored();
+    await refreshWeather({ db, fetch: s.fetch, now: () => T0 + 2 * HOUR, settings: { ...settings, perTick: 10 }, log: () => {} });
+    expect((await stored()).map((r) => r.place)).toEqual(rows.map((r) => r.place));
+  });
+
+  it("has none for a drone ship (no coordinates), an unplanned landing, or a landing nobody has a forecast for", async () => {
+    await boosters(STARLINK, [landing({ location: { name: "Of Course I Still Love You", abbrev: "OCISLY" } }), landing({ ...LZ1, attempt: false })]);
+    const s = services();
+    await refreshWeather({ db, fetch: s.fetch, now: () => T0, settings: { ...settings, perTick: 10 }, log: () => {} });
+
+    expect((await stored()).some((p) => Math.abs(p.latitude - LZ1.latitude) < 1e-6)).toBe(false); // attempt false: not wanted
+    expect(await apiBoosters(STARLINK)).toEqual([null, null]);
   });
 });

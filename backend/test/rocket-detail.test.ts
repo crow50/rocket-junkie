@@ -108,6 +108,8 @@ describe("a landing", () => {
       description: "The Falcon 9 first stage B1093 will land on ASDS OCISLY after its 19th flight.",
       downrangeKm: 574,
       location: { name: "Of Course I Still Love You", abbrev: "OCISLY" },
+      latitude: null,
+      longitude: null,
       type: { name: "Autonomous Spaceport Drone Ship", abbrev: "ASDS" },
     });
   });
@@ -176,6 +178,13 @@ describe("the example in docs/api.md", () => {
     expect(block).not.toBeNull();
     const example = JSON.parse(block![1]);
     const { provenance, ...detail } = example;
+    // `weather` on a landing is added when the response is built from the stored forecasts (#16), so the parser does not make it.
+    for (const b of detail.boosters) {
+      if (b.landing) {
+        expect(b.landing).toHaveProperty("weather", null);
+        delete b.landing.weather;
+      }
+    }
     expect(detail).toEqual(rocketDetailOf(real as Obj));
     expect(Object.keys(provenance).sort()).toEqual(["agent", "class", "method", "retrievedAt", "sourceUrl"]);
     expect(provenance).toMatchObject({ class: "Asserted", method: "rocket-detail", agent: { kind: "source", name: "Launch Library 2", version: null } });

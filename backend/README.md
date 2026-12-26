@@ -246,15 +246,17 @@ reads a response's Events with a few queries and writes them in batches, and a r
 An Event's pages (`info_urls`) become References by the Launch rules: https only, never a host in `REFERENCE_SOCIAL_HOSTS`, and of a type in
 `LL2_REFERENCE_LINK_TYPES` or `Official Press Kit`; the others are counted by reason in the store's report.
 
-### Pad weather
+### Pad and landing-site weather
 
 Each tick first reads one row (`poll_state.weather_next_due`); only when it is due does the Worker look for pads of upcoming
-Launches (live tries, within `WEATHER_DAYS`) whose forecast is missing or expired, at most `WEATHER_PADS_PER_TICK` of them.
+Launches (live tries, within `WEATHER_DAYS`) and the landing sites of their boosters that have coordinates (a landing zone on land; a drone
+ship moves and has none) whose forecast is missing or expired, at most `WEATHER_PADS_PER_TICK` of them. Coordinates within a kilometre are one place
+(`src/weather/place.ts`), so a pad and a landing site that close are one fetch and one row.
 `src/weather/` holds the two clients: the National Weather Service (the point, then its forecast grid's `skyCover`) for a pad in
 the US, MET Norway's Locationforecast (`cloud_area_fraction`) otherwise or when the Service does not cover the place. Both
 are called with the pad's public coordinates (cut to four decimals) and a `User-Agent` of `APP_NAME/VERSION (CONTACT_URL)`, retry
-once on a 5xx, and have their `Expires` honoured (kept between 15 minutes and 6 hours). A forecast is stored in `pad_weather`
-as hourly points; a failed fetch keeps the old one and tries again in 15 minutes. The read API's `weather` is the point nearest the
+once on a 5xx, and have their `Expires` honoured (kept between 15 minutes and 6 hours). A forecast is stored in `place_weather`
+as hourly points; a failed fetch keeps the old one and tries again in 15 minutes. The read API's `weather`, and the `weather` of each landing in `rocketDetail`, is the point nearest the
 Target time (docs/api.md). No phone, and nothing about a user, is involved.
 
 ### Settings

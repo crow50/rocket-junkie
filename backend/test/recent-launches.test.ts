@@ -26,7 +26,7 @@ const names = async (cutoff?: string) => (await upcomingLaunches(db, DEFAULT_RAN
 const version = async () => (await db.prepare("SELECT version FROM read_state WHERE id = 1").first<number>("version"))!;
 
 beforeEach(async () => {
-  const tables = ["pad_weather", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
+  const tables = ["place_weather", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
 });

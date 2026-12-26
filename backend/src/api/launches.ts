@@ -6,6 +6,7 @@ import { launchState, overdueAfter } from "../launch-state";
 import { targetTimeTbd } from "../ll2/precision";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
 import { skyCoverAt } from "../weather/forecast";
+import { isPlace, samePlace } from "../weather/place";
 
 interface LaunchRow extends ProvenanceRow {
   id: number;
@@ -24,11 +25,18 @@ interface LaunchRow extends ProvenanceRow {
   pad_name: string | null;
   pad_latitude: number | null;
   pad_longitude: number | null;
-  w_source: string | null;
-  w_source_url: string | null;
-  w_retrieved_at: string | null;
+}
+
+/** A stored forecast for a place (#16). */
+interface PlaceWeatherRow {
+  place: string;
+  latitude: number;
+  longitude: number;
+  source: string;
+  source_url: string;
+  retrieved_at: string;
   /** A JSON array of [epochSeconds, percent]. */
-  w_series: string | null;
+  series: string;
 }
 
 // The live Launch for a source identifier is the latest one sharing it (ADR-0004).
@@ -274,30 +282,51 @@ async function rocketDetails(db: D1Database, scope: Scope) {
 }
 
 /**
- * The forecast sky cover at the pad for this Launch's Target time (#16): the forecast hour nearest the
- * time, from the pad's stored forecast. Null for a Launch without a precise time, or one the forecast
- * does not reach. Always Asserted by the weather service, which the object names.
+ * The forecast sky cover at a place for a Launch's Target time (#16): the forecast hour nearest the time, from the place's stored
+ * forecast. Null for a Launch without a precise time, or one the forecast does not reach. Always Asserted by the weather
+ * service, which the object names. Used for the pad and for each booster's landing site, which may be the same place.
  */
-function weatherJson(r: LaunchRow) {
-  if (r.w_series === null || r.w_source === null || r.target_time === null) return null;
-  const { dateTbd, timeTbd } = targetTimeTbd(r.target_time, r.target_time_precision);
+function weatherJson(forecast: PlaceWeatherRow | undefined, targetTime: string | null, precision: string | null) {
+  if (forecast === undefined || targetTime === null) return null;
+  const { dateTbd, timeTbd } = targetTimeTbd(targetTime, precision);
   if (dateTbd || timeTbd) return null;
-  const sky = skyCoverAt(JSON.parse(r.w_series) as Array<[number, number]>, Date.parse(r.target_time));
+  const sky = skyCoverAt(JSON.parse(forecast.series) as Array<[number, number]>, Date.parse(targetTime));
   if (sky === null) return null;
   return {
     skyCoverPercent: sky.percent,
     forecastFor: new Date(sky.at).toISOString(),
-    source: r.w_source,
+    source: forecast.source,
     // MET Norway's terms require credit (CC BY 4.0).
-    credit: r.w_source === "MET Norway" ? "Weather data from MET Norway, CC BY 4.0" : null,
+    credit: forecast.source === "MET Norway" ? "Weather data from MET Norway, CC BY 4.0" : null,
     provenance: {
       class: "Asserted",
-      agent: { kind: "source", name: r.w_source, version: null },
+      agent: { kind: "source", name: forecast.source, version: null },
       method: "forecast",
-      retrievedAt: r.w_retrieved_at,
-      sourceUrl: r.w_source_url,
+      retrievedAt: forecast.retrieved_at,
+      sourceUrl: forecast.source_url,
     },
   };
+}
+
+/** The stored forecast for the place a pair of coordinates is in (within a kilometre of it), if there is one. */
+const forecastAt = (forecasts: PlaceWeatherRow[], latitude: unknown, longitude: unknown) =>
+  typeof latitude === "number" && typeof longitude === "number" && isPlace(latitude, longitude) ? samePlace(forecasts, latitude, longitude) : undefined;
+
+/**
+ * A Launch's rocket as stored, with each booster's landing given a `weather`: the sky cover forecast at its landing site for the
+ * Launch's Target time (the landing follows liftoff by minutes), or null when the site has no coordinates (a drone ship moves) or
+ * no forecast. A landing at the same place as the pad has the same forecast, from the same stored row.
+ */
+function withLandingWeather(detail: { vehicle: unknown; boosters: unknown; provenance: unknown } | undefined, r: LaunchRow, forecasts: PlaceWeatherRow[]) {
+  if (detail === undefined) return null;
+  if (!Array.isArray(detail.boosters)) return detail;
+  const boosters = detail.boosters.map((b: unknown) => {
+    const landing = (b as { landing?: Record<string, unknown> | null } | null)?.landing;
+    if (!landing || typeof landing !== "object") return b;
+    const weather = weatherJson(forecastAt(forecasts, landing.latitude, landing.longitude), r.target_time, r.target_time_precision);
+    return { ...(b as object), landing: { ...landing, weather } };
+  });
+  return { ...detail, boosters };
 }
 
 interface Related {
@@ -306,6 +335,8 @@ interface Related {
   references: Map<number, ReturnType<typeof referenceJson>[]>;
   scrubs: Scrubs;
   links: Links;
+  /** Every stored forecast: the table is as small as the places upcoming Launches use. */
+  forecasts: PlaceWeatherRow[];
 }
 
 /** A Launch's Streams as listed: in ranked order. Priority only decides the order. */
@@ -317,7 +348,7 @@ function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean)
   return rankStreams(rankable, ranking).map((s) => s.json);
 }
 
-function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links }: Related, ranking: StreamRanking) {
+function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links, forecasts }: Related, ranking: StreamRanking) {
   // One mapping for every client (#47); a scrub we inferred wins over what LL2 says.
   const state = launchState(r.status, scrubs.has(r.id));
   return {
@@ -335,13 +366,13 @@ function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links
     windowEnd: r.window_end,
     rocket: r.rocket_name,
     // From a detailed lookup, so null until the Launch has had one (#60).
-    rocketDetail: rocketDetail.get(r.id) ?? null,
+    rocketDetail: withLandingWeather(rocketDetail.get(r.id), r, forecasts),
     agency: r.agency_name,
     mission: r.mission_name,
     missionDescription: r.mission_description,
     pad: r.pad_name === null ? null : { name: r.pad_name, latitude: r.pad_latitude, longitude: r.pad_longitude },
     // The pad's forecast sky cover at the Target time, from the Worker's own fetch (#16); null when there is none.
-    weather: weatherJson(r),
+    weather: weatherJson(forecastAt(forecasts, r.pad_latitude, r.pad_longitude), r.target_time, r.target_time_precision),
     // A Scrubbed try is frozen with the flag it had; its webcast is over.
     streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1 && !scrubs.has(r.id)),
     references: references.get(r.id) ?? [],
@@ -360,12 +391,10 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
   const { results } = await db
     .prepare(
       `SELECT l.*, p.name AS pad_name, p.latitude AS pad_latitude, p.longitude AS pad_longitude,
-         w.source AS w_source, w.source_url AS w_source_url, w.retrieved_at AS w_retrieved_at, w.series AS w_series,
          ${PROVENANCE_COLUMNS("e")}
        FROM launch l
        JOIN prov_entity e ON e.id = l.entity_id ${PROVENANCE_JOINS("e")}
        LEFT JOIN pad p ON p.id = l.pad_id
-       LEFT JOIN pad_weather w ON w.pad_id = l.pad_id
        WHERE l.id IN (${scope.sql}) AND e.class != 'Unverified'
        ORDER BY l.target_time, l.id`,
     )
@@ -377,6 +406,7 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
     references: await attached(db, "reference", scope, [REFERENCE_COLUMNS], referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
+    forecasts: (await db.prepare("SELECT place, latitude, longitude, source, source_url, retrieved_at, series FROM place_weather").all<PlaceWeatherRow>()).results,
   };
   return results.map((r) => toJson(r, related, ranking));
 }

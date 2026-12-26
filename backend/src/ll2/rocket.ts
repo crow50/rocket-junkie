@@ -3,6 +3,7 @@
 // arrives with the detailed lookups of ADR-0006. Values are as LL2 gives them, in its units, and a
 // value that is missing or of another type is null: this never guesses.
 
+import { isPlace } from "../weather/place";
 import { isObj, str } from "./shape";
 
 export interface RocketVehicle {
@@ -40,6 +41,9 @@ export interface Landing {
   description: string | null;
   downrangeKm: number | null;
   location: Named | null;
+  /** Where it lands, when LL2 gives coordinates: a landing zone on land has them, a drone ship (it moves) does not (#16). */
+  latitude: number | null;
+  longitude: number | null;
   type: Named | null;
 }
 
@@ -109,6 +113,15 @@ function vehicle(configuration: unknown): RocketVehicle | null {
   };
 }
 
+/** The coordinates of a landing location, both or neither. */
+function coordinates(v: unknown): { latitude: number | null; longitude: number | null } {
+  const none = { latitude: null, longitude: null };
+  if (!isObj(v)) return none;
+  const latitude = num(v.latitude);
+  const longitude = num(v.longitude);
+  return latitude !== null && longitude !== null && isPlace(latitude, longitude) ? { latitude, longitude } : none;
+}
+
 function landing(v: unknown): Landing | null {
   if (!isObj(v)) return null;
   return {
@@ -117,6 +130,7 @@ function landing(v: unknown): Landing | null {
     description: str(v.description),
     downrangeKm: num(v.downrange_distance),
     location: named(v.landing_location),
+    ...coordinates(v.landing_location),
     type: named(v.type),
   };
 }
