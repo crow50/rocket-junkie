@@ -28,7 +28,7 @@ class PushSubscriptionTest {
 
         PushSubscription(topics, prefix = "").start()
 
-        assertEquals(listOf("all"), topics.joined)
+        assertEquals(listOf("all", "events"), topics.joined)
     }
 
     @Test
@@ -37,7 +37,7 @@ class PushSubscriptionTest {
 
         PushSubscription(topics, prefix = "test-").start()
 
-        assertEquals(listOf("test-all"), topics.joined)
+        assertEquals(listOf("test-all", "test-events"), topics.joined)
     }
 
     @Test

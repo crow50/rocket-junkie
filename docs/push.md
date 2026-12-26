@@ -114,6 +114,12 @@ An Event that changes is told to phones the same way, as its own message type, `
 uses ("Spacewalk starts in 10 minutes"). `backend/test/fixtures/push/event-update.json` is this message, built by
 `push-event-message.test.ts` and read by the Android test `EventDataMessageTest`.
 
+**On the phone.** `PushMessages` hands an `event-update` to its own `LaunchAlerts` for Events (its own memory, the 1 h and 10 min
+reminders, the date-moved alert), keyed by the follow key `event:<eventId>`, so a Launch with the same number is never touched. A
+`stream-live` or `stream-ended` goes to a second `StreamAlerts` that reads the Event (`GET /events/:id`) instead of a Launch and alerts on
+the same **Stream live** channel; a tap opens the Event's page, with that Stream playing for a live one. Only followed Events do anything.
+The phone joins `events` beside `all` each time the app starts.
+
 ## Best effort
 
 A message that cannot be sent is counted (`push.failed` in the tick's log line, and `push-send-failed` with
