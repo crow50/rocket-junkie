@@ -2,6 +2,7 @@ package app.rocketjunkie.visibility
 
 import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.LaunchState
+import app.rocketjunkie.weather.SkyForecast
 import java.time.Duration
 import java.time.Instant
 
@@ -15,10 +16,51 @@ enum class SightingAnswer { Saw, DidNot, Skipped }
 enum class SightingReason { TooFar, Clouds, NotLooking }
 
 /**
- * One answer, for one Launch. Kept only on this phone and never sent to our server. A [reason] is
- * only given with [SightingAnswer.DidNot]; answers saved before the reason was asked have none.
+ * What the estimate had when the question was answered (#20 part 3): the numbers a later change could tune
+ * from, such as the sky cover threshold. Kept on the phone with the answer and nowhere else.
  */
-data class Sighting(val launchId: String, val answer: SightingAnswer, val reason: SightingReason? = null)
+data class SightingContext(
+    /** Great-circle distance from Home to the Pad, to the nearest kilometre. */
+    val distanceKm: Int,
+    /** The sun at Home at the Target time, in degrees, to the nearest degree. */
+    val sunElevationDegrees: Int,
+    val sun: SunPosition,
+    /** Forecast sky cover at Home from "Weather where you are", or null when that is off or did not reach. */
+    val skyCoverPercent: Int?,
+    /** How far the distances had been tuned from their start when the answer was given, in percent. */
+    val tunedPercent: Int,
+)
+
+/**
+ * One answer, for one Launch. Kept only on this phone and never sent to our server. A [reason] is
+ * only given with [SightingAnswer.DidNot]; answers saved before the reason was asked have none, and
+ * answers saved before the [context] was kept have none.
+ */
+data class Sighting(
+    val launchId: String,
+    val answer: SightingAnswer,
+    val reason: SightingReason? = null,
+    val context: SightingContext? = null,
+)
+
+/**
+ * The context of an answer about [launch] from [home]: what the estimate had, judged by [config] (the
+ * thresholds as tuned so far) with the sky cover from [sky] when the user opted in to it. Null when it has
+ * no estimate, such as a Launch with no Pad position or without a Target time known to the hour.
+ */
+fun sightingContext(launch: ApiLaunch, home: GeoPoint?, config: VisibilityConfig, sky: SkyForecast?): SightingContext? {
+    val pad = launch.padPosition ?: return null
+    val target = launch.targetTime ?: return null
+    if (home == null) return null
+    val estimate = estimateVisibility(home, pad, target, launch.targetTimePrecision, sky?.skyCoverAt(target), config) ?: return null
+    return SightingContext(
+        distanceKm = Math.round(estimate.distanceKm).toInt(),
+        sunElevationDegrees = Math.round(sunElevationDegrees(home, target)).toInt(),
+        sun = estimate.sun,
+        skyCoverPercent = estimate.skyCoverPercent,
+        tunedPercent = config.tunedPercent,
+    )
+}
 
 /**
  * How answers move the Visibility distances (issue #20). Each "Saw it" widens both distances, each

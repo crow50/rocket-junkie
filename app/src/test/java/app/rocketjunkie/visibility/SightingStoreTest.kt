@@ -11,9 +11,9 @@ import org.robolectric.RobolectricTestRunner
 /** Seam: the answers kept on the phone, what they tune, and the reset. A new store stands for a restart. */
 @RunWith(RobolectricTestRunner::class)
 class SightingStoreTest {
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val appContext: Context = ApplicationProvider.getApplicationContext()
 
-    private fun store() = SightingStore(SharedPreferencesSightingPersistence(context))
+    private fun store() = SightingStore(SharedPreferencesSightingPersistence(appContext))
 
     @Test
     fun startsWithNoAnswersAndTheStartingThresholds() {
@@ -99,5 +99,46 @@ class SightingStoreTest {
         store.answer("a", SightingAnswer.DidNot)
 
         assertEquals(-5, store.config.value.tunedPercent)
+    }
+
+    private val context = SightingContext(distanceKm = 142, sunElevationDegrees = -23, sun = SunPosition.Night, skyCoverPercent = 35, tunedPercent = -5)
+
+    @Test
+    fun theContextOfAnAnswerSurvivesARestartAndIsClearedByReset() {
+        val store = store()
+        store.answer("a", SightingAnswer.DidNot, SightingReason.Clouds, context)
+        store.answer("b", SightingAnswer.Saw, context = context.copy(skyCoverPercent = null))
+
+        assertEquals(
+            listOf(
+                Sighting("a", SightingAnswer.DidNot, SightingReason.Clouds, context),
+                Sighting("b", SightingAnswer.Saw, null, context.copy(skyCoverPercent = null)),
+            ),
+            store().sightings.value,
+        )
+
+        store.reset()
+
+        assertTrue(store().sightings.value.isEmpty())
+    }
+
+    @Test
+    fun answersSavedBeforeTheContextWasKeptStillLoadWithNone() {
+        // The earlier format: [launch id, answer, reason].
+        appContext.getSharedPreferences("sightings", Context.MODE_PRIVATE).edit()
+            .putString("answers", """[["old","Saw",""],["older","DidNot","Clouds"]]""").commit()
+
+        assertEquals(
+            listOf(Sighting("old", SightingAnswer.Saw), Sighting("older", SightingAnswer.DidNot, SightingReason.Clouds)),
+            store().sightings.value,
+        )
+    }
+
+    @Test
+    fun aContextThatCannotBeReadIsDroppedButTheAnswerIsKept() {
+        appContext.getSharedPreferences("sightings", Context.MODE_PRIVATE).edit()
+            .putString("answers", """[["a","Saw","",{"km":10,"sun":"Nowhere","tuned":0}],["b","Saw","",{"km":10}]]""").commit()
+
+        assertEquals(listOf(Sighting("a", SightingAnswer.Saw), Sighting("b", SightingAnswer.Saw)), store().sightings.value)
     }
 }

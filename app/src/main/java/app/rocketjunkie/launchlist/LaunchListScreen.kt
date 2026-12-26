@@ -96,6 +96,7 @@ import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
 import app.rocketjunkie.visibility.VisibilityConfig
 import app.rocketjunkie.visibility.launchToAskAbout
+import app.rocketjunkie.visibility.sightingContext
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
@@ -159,10 +160,14 @@ fun LaunchListRoute(
     val uris = LocalUriHandler.current
     val loaded = state as? LaunchListState.Loaded
     // Looked at again each minute, which is as fine as the delay it waits for.
-    val question = remember(loaded?.launches, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
+    val question = remember(loaded?.launches, followed, home, answers, tuned, sky, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
         loaded?.let {
             launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned)
-        }?.let { launch -> SightingQuestion(launch) { answer, reason -> sightings.answer(launch.id, answer, reason) } }
+        }?.let { launch ->
+            SightingQuestion(launch) { answer, reason ->
+                sightings.answer(launch.id, answer, reason, sightingContext(launch, home, tuned, sky))
+            }
+        }
     }
     LaunchListScreen(
         state = state,

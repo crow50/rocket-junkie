@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 
 /** Where the answers are kept between runs. */
 interface SightingPersistence {
@@ -46,10 +47,18 @@ class SightingStore(
     /** The Visibility thresholds as the answers have tuned them. */
     val config: StateFlow<VisibilityConfig> = _config.asStateFlow()
 
-    /** Records the answer for [launchId], and why when it was "Didn't". A Launch is answered once; a second answer is ignored. */
-    fun answer(launchId: String, answer: SightingAnswer, reason: SightingReason? = null): Unit = synchronized(lock) {
+    /**
+     * Records the answer for [launchId], and why when it was "Didn't", with the [context] the estimate had (#20).
+     * A Launch is answered once; a second answer is ignored.
+     */
+    fun answer(
+        launchId: String,
+        answer: SightingAnswer,
+        reason: SightingReason? = null,
+        context: SightingContext? = null,
+    ): Unit = synchronized(lock) {
         if (_sightings.value.any { it.launchId == launchId }) return
-        update(_sightings.value + Sighting(launchId, answer, reason.takeIf { answer == SightingAnswer.DidNot }))
+        update(_sightings.value + Sighting(launchId, answer, reason.takeIf { answer == SightingAnswer.DidNot }, context))
         onEvent(
             when (answer) {
                 SightingAnswer.Saw -> UsageEvent.SightingSaw
@@ -83,14 +92,37 @@ class SharedPreferencesSightingPersistence(context: Context) : SightingPersisten
             val pair = array.optJSONArray(i) ?: return@mapNotNull null
             val answer = SightingAnswer.entries.firstOrNull { it.name == pair.optString(1) } ?: return@mapNotNull null
             val reason = SightingReason.entries.firstOrNull { it.name == pair.optString(2) }
-            pair.optString(0).takeIf { it.isNotEmpty() }?.let { Sighting(it, answer, reason) }
+            val context = pair.optJSONObject(3)?.let(::contextFrom)
+            pair.optString(0).takeIf { it.isNotEmpty() }?.let { Sighting(it, answer, reason, context) }
         }
     }
 
     override fun save(sightings: List<Sighting>) {
         val array = JSONArray()
-        sightings.forEach { array.put(JSONArray().put(it.launchId).put(it.answer.name).put(it.reason?.name ?: "")) }
+        sightings.forEach {
+            array.put(JSONArray().put(it.launchId).put(it.answer.name).put(it.reason?.name ?: "").put(it.context?.let(::contextToJson) ?: JSONObject.NULL))
+        }
         prefs.edit().putString(ANSWERS, array.toString()).apply()
+    }
+
+    private fun contextToJson(c: SightingContext) = JSONObject()
+        .put("km", c.distanceKm)
+        .put("sunDeg", c.sunElevationDegrees)
+        .put("sun", c.sun.name)
+        .put("sky", c.skyCoverPercent ?: JSONObject.NULL)
+        .put("tuned", c.tunedPercent)
+
+    /** A context that is incomplete or not understood is dropped; the answer itself is kept. */
+    private fun contextFrom(o: JSONObject): SightingContext? {
+        val sun = SunPosition.entries.firstOrNull { it.name == o.optString("sun") } ?: return null
+        if (!o.has("km") || !o.has("sunDeg") || !o.has("tuned")) return null
+        return SightingContext(
+            distanceKm = o.optInt("km"),
+            sunElevationDegrees = o.optInt("sunDeg"),
+            sun = sun,
+            skyCoverPercent = if (o.isNull("sky")) null else o.optInt("sky"),
+            tunedPercent = o.optInt("tuned"),
+        )
     }
 
     private companion object {
