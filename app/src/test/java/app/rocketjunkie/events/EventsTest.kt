@@ -38,8 +38,8 @@ class EventsTest {
         streams: List<ApiEventStream> = emptyList(),
     ) = ApiEvent(id, name, type, group, date, precision, dateTbd, timeTbd, duration, "ISS", live, launches, streams)
 
-    private val stream = ApiEventStream("https://www.youtube.com/watch?v=aaaaaaaaaaa", hidden = false, live = false, publisher = "NASA", playbackKind = "youtube")
-    private val hiddenStream = ApiEventStream("https://x.com/nasa/status/1", hidden = true, live = false, publisher = "NASA", playbackKind = "open_link")
+    private val stream = ApiEventStream("s1", "https://www.youtube.com/watch?v=aaaaaaaaaaa", hidden = false, live = false, publisher = "NASA", playbackKind = "youtube")
+    private val hiddenStream = ApiEventStream("s2", "https://x.com/nasa/status/1", hidden = true, live = false, publisher = "NASA", playbackKind = "open_link")
 
     // Reading the body.
 
@@ -79,6 +79,21 @@ class EventsTest {
         assertTrue(flyby.dateTbd)
         assertNull(flyby.date)
         assertNull(EventsJson.parse(body)[2].duration)
+    }
+
+    @Test
+    fun theLiveNowStripTakesAnEventOnlyWhenItsWebcastIsOnAndAStreamIsLiveVisibleAndPlaysInTheApp() {
+        val live = stream.copy(id = "live", live = true)
+        val events = listOf(
+            event("on", date = NOW.plus(Duration.ofHours(2)), live = true, streams = listOf(live)),
+            event("earlier", date = NOW.minus(Duration.ofMinutes(5)), live = true, streams = listOf(live.copy(id = "live2"))),
+            event("webcast-off", live = false, streams = listOf(live)), // the flag counts only while the webcast is on
+            event("not-live-stream", live = true, streams = listOf(stream)),
+            event("hidden-live", live = true, streams = listOf(hiddenStream.copy(live = true))),
+            event("external", live = true, streams = listOf(live.copy(playbackKind = "open_link"))),
+        )
+
+        assertEquals(listOf("earlier" to "live2", "on" to "live"), LiveEvents.of(events).map { it.event.id to it.streamId })
     }
 
     @Test

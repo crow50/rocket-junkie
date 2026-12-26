@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.events.LiveEvent
+import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.theme.Pill
 import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
@@ -44,6 +46,8 @@ internal fun StripView(
     display: TimeDisplay,
     onOpen: (String) -> Unit,
     onWatch: (launchId: String, streamId: String) -> Unit,
+    /** Events with a live Stream (#29); a tap opens the Event's page already playing it. */
+    liveEvents: List<LiveEvent> = emptyList(),
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -52,6 +56,7 @@ internal fun StripView(
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
+        for (live in liveEvents) LiveEventItem(live, onClick = { onWatch(eventPageKey(live.event.id), live.streamId) })
         for (item in items) {
             when (item) {
                 is StripItem.Live -> LiveItem(item, onClick = { onWatch(item.launch.id, item.streamId) })
@@ -77,6 +82,28 @@ private fun LiveItem(item: StripItem.Live, onClick: () -> Unit) {
                 Pill(stringResource(R.string.strip_live_now), LiveRed)
                 Text(launch.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
+                if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = SkyDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveEventItem(live: LiveEvent, onClick: () -> Unit) {
+    val event = live.event
+    Box(
+        modifier = Modifier
+            .width(ItemWidth)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { testTag = LaunchListTags.EVENT_STRIP_PREFIX + event.id },
+    ) {
+        Sky(event.id.hashCode(), Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides SkyText) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(stringResource(R.string.strip_live_now), LiveRed)
+                Text(event.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val where = listOfNotNull(event.typeName?.let { if (it == "EVA") stringResource(R.string.event_type_eva) else it }, event.location).joinToString(" · ")
                 if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = SkyDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

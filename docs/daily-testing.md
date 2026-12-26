@@ -30,8 +30,8 @@ with "Run workflow". Updating over the installed one keeps your data.
   the Followed chip are Launches and Events chips: Launches on shows only launches, Events on only events (and a Press events chip
   appears), neither shows both. Followed leaves events out (they cannot be followed). Tapping any event opens its page (#29): the type and name, a countdown (or
   "Happening now, per the plan"), Watch (the same player and picker as a launch, your language first) or "Stream not yet posted", the
-  launch it is about, duration, place, description, pages to read, and "where this came from". A page you opened before opens offline. The
-  Live now strip does not show events yet, and Follow and event alerts (#116) are not built.
+  launch it is about, duration, place, description, pages to read, and "where this came from". A page you opened before opens offline. An event
+  whose webcast is live also appears in the Live now strip; tapping it opens its page already playing that stream. Follow and event alerts (#116) are not built.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 

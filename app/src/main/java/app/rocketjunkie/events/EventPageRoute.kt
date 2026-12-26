@@ -30,6 +30,8 @@ fun EventPageRoute(
     id: String,
     onBack: () -> Unit,
     onOpenLaunch: (String) -> Unit,
+    /** A Stream to select and start playing, from a live item on the list; null to just open the page. */
+    watchStreamId: String? = null,
 ) {
     val controller = remember(environment, id) {
         EventPageController(id, environment.eventSource, environment.cache, environment.wallClock, environment.elapsedRealtime)
@@ -64,5 +66,6 @@ fun EventPageRoute(
         onRetry = { scope.launch { controller.refresh() } },
         onOpenLaunch = onOpenLaunch,
         launchNames = { names[it] },
+        watchStreamId = watchStreamId,
     )
 }

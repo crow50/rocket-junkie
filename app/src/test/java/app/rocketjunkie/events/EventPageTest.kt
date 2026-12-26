@@ -194,6 +194,43 @@ class EventPageTest {
         composeRule.onAllNodesWithText("Live", substring = false).assertCountEquals(2) // the page's pill and the Stream's own
     }
 
+    private val played = mutableListOf<String>()
+    private val fakePlayer = app.rocketjunkie.watch.StreamPlayer { videoId, _, _ ->
+        androidx.compose.runtime.SideEffect { if (videoId !in played) played += videoId }
+    }
+
+    private fun showWatching(watchStreamId: String?) {
+        val state = loaded(
+            body(
+                streams = listOf(
+                    stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa"),
+                    stream("2", "https://www.youtube.com/watch?v=bbbbbbbbbbb"),
+                ),
+            ),
+        )
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(app.rocketjunkie.watch.LocalStreamPlayer provides fakePlayer) {
+                EventPageScreen(
+                    state = state, moment = Moment(NOW, elapsedMillis = 5_000), onBack = {}, onRetry = {}, onOpenLaunch = {},
+                    watchStreamId = watchStreamId,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun aStreamChosenOnTheStripStartsPlayingWithoutAnotherTap() {
+        showWatching(watchStreamId = "2")
+        assertEquals(listOf("bbbbbbbbbbb"), played)
+    }
+
+    @Test
+    fun withoutAChoiceNothingPlaysUntilTheUserTapsWatchAndAStreamTheEventNoLongerHasPlaysNothing() {
+        showWatching(watchStreamId = null)
+        assertEquals(emptyList<String>(), played)
+    }
+
     @Test
     fun beforeTheDateAndAfterTheEndItIsNotHappeningNow() {
         show(loaded(body(date = NOW.plus(Duration.ofHours(3)))))

@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.rocketjunkie.events.EventListing
 import app.rocketjunkie.events.EventRow
 import app.rocketjunkie.events.ListEntries
+import app.rocketjunkie.events.LiveEvents
 import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.events.ListEntry
 import app.rocketjunkie.events.EventFilter
@@ -106,6 +107,7 @@ import kotlinx.coroutines.delay
 object LaunchListTags {
     const val ROW_PREFIX = "launch-row-"
     const val EVENT_ROW_PREFIX = "event-row-"
+    const val EVENT_STRIP_PREFIX = "strip-event-"
 
     /** The "Live now / Next up" strip, and its items by Launch id. */
     const val STRIP = "strip"
@@ -391,13 +393,15 @@ private fun LoadedList(
         rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
     fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
+    // Events with a Stream live now sit in the strip too, unless the chips narrow the list to launches.
+    val liveEvents = remember(events, filter.showEvents) { if (filter.showEvents) LiveEvents.of(events) else emptyList() }
     val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
         LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
-        if (strip.isNotEmpty() && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch) }
+        if ((strip.isNotEmpty() || liveEvents.isNotEmpty()) && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch, liveEvents) }
         sightingQuestion?.let { item(key = "sighting") { SightingQuestionCard(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.

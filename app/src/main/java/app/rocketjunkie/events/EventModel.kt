@@ -33,6 +33,8 @@ enum class EventGroup {
 
 /** One Stream of an Event: only what the list needs to offer it. */
 data class ApiEventStream(
+    /** Our id for the Stream, which the Event page selects it by. */
+    val id: String,
     val url: String,
     val hidden: Boolean,
     val live: Boolean,
@@ -102,7 +104,7 @@ object EventsJson {
             streams = List(streams?.length() ?: 0) { i ->
                 val s = streams!!.optJSONObject(i)
                 if (s == null) null else text(s, "url")?.let {
-                    ApiEventStream(it, s.optBoolean("hidden"), s.optBoolean("live"), text(s, "publisher"), text(s, "playbackKind"))
+                    ApiEventStream(text(s, "id") ?: it, it, s.optBoolean("hidden"), s.optBoolean("live"), text(s, "publisher"), text(s, "playbackKind"))
                 }
             }.filterNotNull(),
         )
