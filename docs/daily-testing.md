@@ -28,18 +28,21 @@ with "Run workflow". Updating over the installed one keeps your data.
 - **Events (#28):** once the Worker has fetched some (docking, spacewalk, landing and the like), the list shows them beside the
   launches, in time order, with their type, a Stream marker or "Stream not yet posted", and "Live now" while a webcast is on. Below
   the Followed chip are Launches and Events chips: Launches on shows only launches, Events on only events (and a Press events chip
-  appears), neither shows both. Followed leaves events out (they cannot be followed). Tapping any event opens its page (#29): the type and name, a countdown (or
+  appears), neither shows both. Followed shows the events you follow, with the launches you follow. Tapping any event opens its page (#29): the type and name, a countdown (or
   "Happening now, per the plan"), Watch (the same player and picker as a launch, your language first) or "Stream not yet posted", the
   launch it is about, duration, place, description, pages to read, and "where this came from". A page you opened before opens offline. An event
-  whose webcast is live also appears in the Live now strip; tapping it opens its page already playing that stream. Follow and event alerts (#116) are not built.
+  whose webcast is live also appears in the Live now strip; tapping it opens its page already playing that stream. Follow an event with the star at the top right of its page (#116): you get a reminder
+  1 hour and 10 minutes before it starts ("Spacewalk starts in 10 minutes", the type as the Worker gives it), and an alert if its date moves; a
+  tap opens the event's page. No reminder for an event with no date, no time, or a date known only to the day, or one that has started. Quiet
+  hours hold them like launch alerts. Stream live/ended alerts for events and the Worker's push for them come in the next part of #116.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 
 ## Not built yet
 
 - Landing sites' weather (#16): the Worker does not store their coordinates yet.
-- Quiet hours and battery-saver measurements for alerts (#39); alerts for events, date changes and stream-live
-  reminders as follows (#116); alerts only when the app is in the background (#106).
+- Quiet hours and battery-saver measurements for alerts (#39); stream-live and ended alerts for events and push for
+  event changes (#116, the rest); alerts only when the app is in the background (#106).
 - "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
 - Events such as spacewalks and dockings (#28, #29), pictures (#30, #31), and the Launch page's planned timeline (#107)
   and reworked Landing card and Read up (#98, waiting on your answers there).

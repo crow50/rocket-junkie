@@ -3,6 +3,7 @@ package app.rocketjunkie.events
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchlist.Centered
 import app.rocketjunkie.launchlist.LaunchGroup
 import app.rocketjunkie.launchlist.Moment
@@ -79,11 +81,24 @@ fun EventPageScreen(
     launchNames: (String) -> String? = { null },
     /** The Stream to select and start playing, from a live item of the strip; null to just open the page. */
     watchStreamId: String? = null,
+    /** Whether the user follows this Event (#116), and what Follow and Unfollow do; no button without [onFollow]. */
+    followed: Boolean = false,
+    onFollow: ((Boolean) -> Unit)? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.back)) }
+                if (state is EventPageState.Loaded && onFollow != null) {
+                    Spacer(Modifier.weight(1f))
+                    FollowButton(
+                        launchName = state.detail.event.name,
+                        followed = followed,
+                        onFollow = onFollow,
+                        withLabel = true,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
             }
             when (state) {
                 EventPageState.Loading -> Centered {

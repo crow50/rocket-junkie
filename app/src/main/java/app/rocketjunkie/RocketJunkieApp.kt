@@ -15,6 +15,7 @@ import app.rocketjunkie.alerts.SharedPreferencesQuietHoursStore
 import app.rocketjunkie.alerts.SharedPreferencesLaunchMemory
 import app.rocketjunkie.alerts.SharedPreferencesStreamLedger
 import app.rocketjunkie.alerts.StreamAlerts
+import app.rocketjunkie.events.EventAlerts
 import app.rocketjunkie.events.EventSource
 import app.rocketjunkie.events.EventsStore
 import app.rocketjunkie.events.SharedPreferencesEventsCache
@@ -151,6 +152,15 @@ open class RocketJunkieApp : Application() {
         }
     }
 
+    /** Reminders and date-change alerts for followed Events (#116), kept apart from the Launches' so neither cancels the other's. */
+    private val eventAlerts by lazy {
+        LaunchAlerts(
+            follows,
+            NotificationAlertScheduler(this, exactAlarms = exactAlarms, quietHours = quietHoursGate),
+            SharedPreferencesLaunchMemory(this, "event_memory"),
+        ) { EventAlerts.REMINDER_POINTS }
+    }
+
     /**
      * Where a push data message goes (docs/push.md): the Firebase messaging service ([app.rocketjunkie.push.PushService])
      * hands each message to this.
@@ -177,6 +187,7 @@ open class RocketJunkieApp : Application() {
         follows = follows,
         home = homeStore.updates,
         alerts = alerts,
+        eventAlerts = eventAlerts,
         exactAlarms = exactAlarms,
         sightings = sightings,
         ownSky = ownSky,

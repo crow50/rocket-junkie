@@ -59,6 +59,7 @@ fun EventPageRoute(
             emptyMap()
         }
     }
+    val followed by environment.follows.followed.collectAsState()
     EventPageScreen(
         state = state,
         moment = rememberMoment(environment),
@@ -67,5 +68,7 @@ fun EventPageRoute(
         onOpenLaunch = onOpenLaunch,
         launchNames = { names[it] },
         watchStreamId = watchStreamId,
+        followed = eventFollowKey(id) in followed,
+        onFollow = { environment.follows.set(eventFollowKey(id), it) },
     )
 }

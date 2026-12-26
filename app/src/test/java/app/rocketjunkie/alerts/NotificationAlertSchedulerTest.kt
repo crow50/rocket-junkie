@@ -55,6 +55,27 @@ class NotificationAlertSchedulerTest {
     }
 
     @Test
+    fun anEventReminderNamesItsTypeAndOpensTheEventPage() {
+        scheduler.showReminder("event:7", "US EVA-103", Duration.ofMinutes(10), noun = "Spacewalk")
+        scheduler.showReminder("event:8", "Crew-13 Relocation", Duration.ofHours(1))
+
+        val texts = shadowOf(notifications).allNotifications.map { it.extras.getString("android.text") }.toSet()
+        assertEquals(setOf("Spacewalk starts in 10 minutes", "Event starts in 1 h"), texts)
+        val shown = shadowOf(notifications).allNotifications.first { it.extras.getString("android.title") == "US EVA-103" }
+        assertEquals("reminders", shown.channelId)
+        // The Event's follow key is also its page key, so a tap opens its page.
+        assertEquals("event:7", shadowOf(shown.contentIntent).savedIntent.getStringExtra(MainActivity.EXTRA_LAUNCH_ID))
+    }
+
+    @Test
+    fun aMovedEventSaysItMovedNotThatItsTargetTimeDid() {
+        scheduler.post(TargetTimeChanged("event:7", "US EVA-103", Instant.parse("2027-03-01T10:00:00Z"), Instant.parse("2027-03-01T15:00:00Z"), "Spacewalk"))
+        val shown = shadowOf(notifications).allNotifications.single()
+        assertEquals("time_changes", shown.channelId)
+        assertTrue(shown.extras.getString("android.text")!!.startsWith("Spacewalk moved to "))
+    }
+
+    @Test
     fun aScrubIsLabelledAsOurInference() {
         scheduler.post(StatusChanged("l-42", "Falcon 9 | Starlink 12-3", from = "Go for Launch", to = "Scrubbed"))
 

@@ -59,6 +59,11 @@ class EventsStore(private val source: EventSource, private val cache: EventsCach
     private val _events = MutableStateFlow<List<ApiEvent>>(emptyList())
     val events: StateFlow<List<ApiEvent>> = _events.asStateFlow()
 
+    private val _confirmed = MutableStateFlow(false)
+
+    /** Whether the server has answered in this run, so the Events held are no older than that (the saved copy may be). */
+    val confirmed: StateFlow<Boolean> = _confirmed.asStateFlow()
+
     /** Loads the saved copy, once. A copy that cannot be read is ignored. */
     suspend fun restore() = mutex.withLock {
         if (_events.value.isNotEmpty()) return@withLock
@@ -80,10 +85,12 @@ class EventsStore(private val source: EventSource, private val cache: EventsCach
                 etag = result.etag
                 // The same instance when nothing changed, so the list is not redrawn.
                 if (parsed != _events.value) _events.value = parsed
+                _confirmed.value = true
             } catch (e: JSONException) {
                 // Not a list we can read: keep what we have.
             }
-            // Unchanged, no such route yet (an older Worker), or unreachable: what is held stands.
+            is FetchResult.NotModified -> _confirmed.value = true
+            // No such route yet (an older Worker), or unreachable: what is held stands.
             else -> Unit
         }
     }

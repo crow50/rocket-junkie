@@ -385,8 +385,8 @@ private fun LoadedList(
         val shown = if (followedOnly) state.launches.filter { it.id in followed } else state.launches
         if (filter.showLaunches) LaunchTiming.rows(shown, moment.wall, settings.recentFor) else emptyList()
     }
-    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, launchesOnly, eventsOnly, pressToo) {
-        EventListing.rows(events, filter, moment.wall, settings.recentFor)
+    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, pressToo) {
+        EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
     }
     val spotlight = LaunchTiming.spotlight(rows)
     val visibilities = remember(rows, home, visibilityConfig, skyForecast) {

@@ -48,7 +48,7 @@ class NotificationAlertScheduler(
             val lead = reminder.lead.seconds
             val at = reminder.at.toEpochMilli()
             if (reminder.at.isAfter(now)) {
-                setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead, at), exact)
+                setAlarm(at, reminderAlarm(reminder.launchId, reminder.launchName, lead, at, reminder.noun), exact)
                 wanted[lead] = at
             } else if (alreadySet[lead] == at) {
                 // Without exact alarms this one may still be on its way.
@@ -96,7 +96,9 @@ class NotificationAlertScheduler(
                     alert.launchId,
                     alert.launchName,
                     TIME_CHANNEL,
-                    "Target time moved to ${TIME_FORMAT.format(alert.to.atZone(zone))}",
+                    // An Event has a date, not a Target time, and the alert says what kind of thing moved.
+                    (if (isEventAlertKey(alert.launchId)) "${alert.noun ?: "Event"} moved to" else "Target time moved to") +
+                        " ${TIME_FORMAT.format(alert.to.atZone(zone))}",
                 )
         }
     }
@@ -105,8 +107,10 @@ class NotificationAlertScheduler(
      * [dueAt] is when the reminder was due (0 when not known). One that quiet hours would hold past the
      * Target time is dropped: "T-10 min" after liftoff would only be noise.
      */
-    internal fun showReminder(launchId: String, launchName: String, lead: Duration, dueAt: Long = 0) {
-        val text = if (lead.toMinutes() % 60 == 0L) "T-${lead.toHours()} h" else "T-${lead.toMinutes()} min"
+    internal fun showReminder(launchId: String, launchName: String, lead: Duration, dueAt: Long = 0, noun: String? = null) {
+        val text = if (isEventAlertKey(launchId)) {
+            "${noun ?: "Event"} starts in ${if (lead.toMinutes() % 60 == 0L) "${lead.toHours()} h" else "${lead.toMinutes()} minutes"}"
+        } else if (lead.toMinutes() % 60 == 0L) "T-${lead.toHours()} h" else "T-${lead.toMinutes()} min"
         val until = quietHours?.heldUntil(launchId, clock.instant())
         if (until != null && dueAt > 0 && until.toEpochMilli() > dueAt + lead.toMillis()) return
         show(launchId, launchName, REMINDER_CHANNEL, text)
@@ -210,7 +214,7 @@ class NotificationAlertScheduler(
         )
     }
 
-    private fun reminderAlarm(launchId: String, launchName: String, leadSeconds: Long, at: Long = 0): PendingIntent =
+    private fun reminderAlarm(launchId: String, launchName: String, leadSeconds: Long, at: Long = 0, noun: String? = null): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             0,
@@ -220,6 +224,7 @@ class NotificationAlertScheduler(
                 .putExtra(EXTRA_LAUNCH_ID, launchId)
                 .putExtra(EXTRA_LAUNCH_NAME, launchName)
                 .putExtra(EXTRA_LEAD_SECONDS, leadSeconds)
+                .putExtra(EXTRA_NOUN, noun)
                 // When it was due, so the receiver can tell how late the system delivered it.
                 .putExtra(EXTRA_DUE_AT, at),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -247,12 +252,16 @@ class NotificationAlertScheduler(
         internal const val EXTRA_LAUNCH_ID = "app.rocketjunkie.alerts.LAUNCH_ID"
         internal const val EXTRA_LAUNCH_NAME = "app.rocketjunkie.alerts.LAUNCH_NAME"
         internal const val EXTRA_LEAD_SECONDS = "app.rocketjunkie.alerts.LEAD_SECONDS"
+        internal const val EXTRA_NOUN = "app.rocketjunkie.alerts.NOUN"
         internal const val EXTRA_DUE_AT = "app.rocketjunkie.alerts.DUE_AT"
         internal const val EXTRA_HELD_KEY = "app.rocketjunkie.alerts.HELD_KEY"
 
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
     }
 }
+
+/** Whether an alert's id is an Event's follow key (#116) rather than a Launch id. */
+internal fun isEventAlertKey(id: String) = id.startsWith("event:")
 
 /** Shows a reminder when its alarm goes off, and counts how late it was, if the user opted in to usage reports. */
 class ReminderReceiver : BroadcastReceiver() {
@@ -269,6 +278,7 @@ class ReminderReceiver : BroadcastReceiver() {
             launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return,
             lead = Duration.ofSeconds(intent.getLongExtra(NotificationAlertScheduler.EXTRA_LEAD_SECONDS, 0)),
             dueAt = dueAt,
+            noun = intent.getStringExtra(NotificationAlertScheduler.EXTRA_NOUN),
         )
     }
 }

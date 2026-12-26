@@ -4,6 +4,7 @@ import android.os.SystemClock
 import app.rocketjunkie.alerts.ExactAlarmSetup
 import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.LaunchUpdate
+import app.rocketjunkie.events.EventAlerts
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.follow.visibilitiesAtHome
@@ -61,6 +62,8 @@ class LaunchListEnvironment(
     val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
     /** The Events (#28) that sit beside the Launches in the list. None unless the app wires a source. */
     val events: EventsStore = EventsStore(EventSource { FetchResult.Unavailable(offline = false) }),
+    /** The same for followed Events (#116): reminders 1 h and 10 min before, and an alert when the date moves. */
+    val eventAlerts: LaunchAlerts? = null,
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
@@ -120,6 +123,22 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
                         }
                     }
                 }
+            }
+        }
+    }
+
+    init {
+        // The same for followed Events, from the Events the list holds.
+        val eventAlerts = environment.eventAlerts
+        if (eventAlerts != null) {
+            viewModelScope.launch {
+                combine(environment.events.events, environment.follows.followed, environment.events.confirmed) { events, _, confirmed -> events to confirmed }
+                    .collect { (events, confirmed) ->
+                        // Nothing heard of yet says nothing about which Events exist.
+                        if (events.isNotEmpty() || confirmed) {
+                            withContext(Dispatchers.IO) { eventAlerts.sync(events.map(EventAlerts::updateOf), authoritative = confirmed) }
+                        }
+                    }
             }
         }
     }
