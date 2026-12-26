@@ -50,7 +50,7 @@ Change detection reads nothing from D1 that the poll did not already read ([ADR-
 
 | Topic | Who is on it |
 |---|---|
-| `all` | every phone (the app subscribes to this one) |
+| `all` | every phone that follows something (the app joins this one, see "When the phone joins") |
 | `pad-<LL2 Pad id>` | a phone that chose a Pad (later) |
 | `agency-<LL2 agency id>` | a phone that chose an agency (later) |
 
@@ -118,7 +118,7 @@ uses ("Spacewalk starts in 10 minutes"). `backend/test/fixtures/push/event-updat
 reminders, the date-moved alert), keyed by the follow key `event:<eventId>`, so a Launch with the same number is never touched. A
 `stream-live` or `stream-ended` goes to a second `StreamAlerts` that reads the Event (`GET /events/:id`) instead of a Launch and alerts on
 the same **Stream live** channel; a tap opens the Event's page, with that Stream playing for a live one. Only followed Events do anything.
-The phone joins `events` beside `all` each time the app starts.
+The phone joins `events` beside `all`, on the same terms (see "When the phone joins").
 
 ## Best effort
 
@@ -181,10 +181,34 @@ knows topics, not phones.
 ## The phone's half (built)
 
 `PushService` receives a data message and hands it to `RocketJunkieApp.pushMessages`; `PushSubscription`
-joins the topic `all` (with `-Procketjunkie.pushTopicPrefix=...` as the build's prefix, matching the backend's
-`PUSH_TOPIC_PREFIX`) each time the app starts. The Firebase libraries are in, but the Google services Gradle
+joins the topics `all` and `events` (with `-Procketjunkie.pushTopicPrefix=...` as the build's prefix, matching the backend's
+`PUSH_TOPIC_PREFIX`), when it does (below). The Firebase libraries are in, but the Google services Gradle
 plugin is applied **only when `app/google-services.json` exists**. Without it the app builds and runs, the
 subscription says it is unavailable, and push is simply off, so nothing breaks before the file arrives.
+
+### When the phone joins ([#171](https://github.com/crow50/rocket-junkie/issues/171))
+
+Joining a topic is what makes Firebase create the installation id and the registration token and register them
+with Google. So the phone does not join at start: a fresh install that follows nothing makes no call to Firebase
+Messaging or Firebase Installations. The manifest sets `firebase_messaging_auto_init_enabled` to `false`, so Firebase
+does not make a token by itself either.
+
+`PushSubscription.sync(following, notificationsAllowed)` is what `MainActivity` calls, whenever the Follows change,
+whenever the app comes back to the front, and with the answer to the notification question:
+
+| Follows something | Notifications allowed | Result |
+|---|---|---|
+| no | any | not joined; a phone that had joined leaves `all` and `events` |
+| yes | no (refused, or not asked yet) | not joined; a phone that had joined leaves |
+| yes | yes | joins `all` and `events` (once; a joined phone stays joined and makes no further call) |
+
+"Follows something" is any Follow, by hand or automatic, of a Launch or an Event. "Allowed" is Android's own answer
+(`areNotificationsEnabled`), which is yes before Android 13. The question itself is asked at the first Follow, as
+before (`NotificationPermissionPrompt`), so a Follow is when both happen.
+
+Whether the phone has joined is kept on the phone (`push` preferences, `joined`) so a phone that has nothing to
+join or leave never asks Firebase. An install from before this change, which joined at every start and wrote
+nothing down, is treated as joined once, so it leaves at its next start if it follows nothing.
 
 **What Google sees.** Firebase gives each install an installation id and a registration token, which Google
 holds so FCM can reach the phone. They are never sent to our server, which knows topics and not phones (the
