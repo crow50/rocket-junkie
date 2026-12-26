@@ -346,7 +346,7 @@ Questions about this policy, or requests about your data: email [CONTACT EMAIL A
 ## Open questions for EJ
 
 Settled by EJ, no longer open: invocation logs off at release (#168); weather area narrowed to the US (#169); "Ad privacy
-options" shown to everyone (#170); Google measurement libraries and Firebase Analytics stated in section 7; the crash
+options" shown to everyone and, outside the EEA, opening Android's ad settings (#170); Google measurement libraries and Firebase Analytics stated in section 7; the crash
 server's location stays out of the public text.
 
 1. Which name and address should the policy give as the developer, and does Google Play need a different contact or a postal address for this app?
@@ -359,8 +359,7 @@ server's location stays out of the public text.
 8. Google publishes its own data disclosure for the Play Billing Library. It has not been checked. Please check it and say what the policy needs to add.
 9. What age rating will the Play listing carry? Confirm the app is not aimed at children, and whether the ad request should be marked as not directed to children. The ad request currently sets neither flag.
 10. Does the YouTube player in the web view set its own cookies, and does the policy need to say so, or is a link to YouTube's privacy policy enough?
-11. Issue #170 makes "Ad privacy options" open Android's ad settings outside the EEA. That was my proposal, not yours: is it what you want? Google's own form cannot be opened there.
-12. The developer's name, the contact email address, the effective date and how significant changes will be announced are placeholders. Please fill them in.
+11. The developer's name, the contact email address, the effective date and how significant changes will be announced are placeholders. Please fill them in.
 
 ## Sources checked
 
