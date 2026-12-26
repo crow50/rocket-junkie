@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventGroup, isKnownEventType } from "../src/events/groups";
 import { durationSeconds, validateEvent, type Ll2Event } from "../src/events/shape";
+import { parseSettings } from "../src/ll2/settings";
 import { storeEvents, type StoreEventsReport } from "../src/events/store";
 import upcoming from "./fixtures/ll2/captured/events/events-upcoming-detailed.json";
 import previous from "./fixtures/ll2/captured/events/events-previous-normal.json";
@@ -11,13 +12,17 @@ import previous from "./fixtures/ll2/captured/events/events-previous-normal.json
 // SYNTHETIC events, labelled, for what the captures do not hold.
 
 const db = env.DB;
+const RULES = (() => {
+  const s = parseSettings({ APP_NAME: "RocketJunkie", VERSION: "test", CONTACT_URL: "https://example.org/contact" });
+  return { linkTypes: s.referenceLinkTypes, socialHosts: s.socialHosts };
+})();
 const NOW = Date.parse("2026-12-21T12:00:00Z");
 const read = (raw: unknown[]) => raw.map((e) => validateEvent(e)).filter((e): e is Ll2Event => e !== null);
 const realUpcoming = read(upcoming.results);
 const realPrevious = read(previous.results);
 
 const store = (events: Ll2Event[], over: Partial<Parameters<typeof storeEvents>[0]> = {}): Promise<StoreEventsReport> =>
-  storeEvents({ db, events, now: NOW, sourceUrl: "https://ll.thespacedevs.com/2.3.0/events/upcoming/", detailed: true, windowDays: 90, recentDays: 3, ...over });
+  storeEvents({ db, events, now: NOW, sourceUrl: "https://ll.thespacedevs.com/2.3.0/events/upcoming/", detailed: true, windowDays: 90, recentDays: 3, pageRules: RULES, ...over });
 const rows = async (sql: string, ...binds: unknown[]) => (await db.prepare(sql).bind(...binds).all<Record<string, unknown>>()).results;
 const version = async () => (await db.prepare("SELECT version FROM read_state WHERE id = 1").first<number>("version"))!;
 
@@ -169,6 +174,48 @@ describe("replaying a response", () => {
 
     expect(report.updated).toBe(1);
     expect(await rows("SELECT date, retrieved_at FROM event")).toEqual([{ date: "2026-12-22T19:00:00Z", retrieved_at: "2026-12-21T13:00:00.000Z" }]);
+  });
+});
+
+describe("pages to read (#29)", () => {
+  const page = (url: string, typeName: string | null) => ({ url, title: "A page", typeName });
+
+  it("lists https pages of an allowed type, including Official Press Kit, and counts the rest", async () => {
+    const report = await store([
+      synthetic({
+        pages: [
+          page("https://www.nasa.gov/kit", "Official Press Kit"), // allowed for Events
+          page("https://www.nasa.gov/page", "Official Page"), // allowed for Launches too
+          page("http://www.nasa.gov/plain", "Official Page"), // not https
+          page("https://x.com/nasa/status/1", "Official Page"), // social
+          page("https://www.facebook.com/nasa", "Official Page"), // social, by host
+          page("https://www.nasa.gov/untyped", null), // no type
+          page("https://www.nasa.gov/other", "News Article"), // a type not on the list
+        ],
+      }),
+    ]);
+
+    expect(report).toMatchObject({ pagesNotHttps: 1, pagesSocial: 2, pagesUntyped: 1, pagesUnlistedType: 1 });
+    expect((await rows("SELECT url, type_name FROM event_reference ORDER BY id")).map((r) => [r.url, r.type_name])).toEqual([
+      ["https://www.nasa.gov/kit", "Official Press Kit"],
+      ["https://www.nasa.gov/page", "Official Page"],
+    ]);
+  });
+
+  it("matches a social host's subdomains, and a type the owner adds to the setting is allowed", async () => {
+    const wider = { linkTypes: [...RULES.linkTypes, "News Article"], socialHosts: RULES.socialHosts };
+    const report = await store(
+      [synthetic({ pages: [page("https://m.youtube.com/x", "Official Page"), page("https://www.nasa.gov/other", "News Article")] })],
+      { pageRules: wider },
+    );
+    expect(report).toMatchObject({ pagesSocial: 1, pagesUnlistedType: 0 });
+    expect((await rows("SELECT url FROM event_reference")).map((r) => r.url)).toEqual(["https://www.nasa.gov/other"]);
+  });
+
+  it("withdraws a page that a detailed response lists no more, and one that no longer passes the rules counts as unlisted", async () => {
+    await store([synthetic({ pages: [page("https://www.nasa.gov/kit", "Official Press Kit")] })]);
+    await store([synthetic({ pages: [page("https://www.nasa.gov/kit", null)] })], { now: NOW + 60_000 });
+    expect((await rows("SELECT withdrawn_at FROM event_reference")).map((r) => r.withdrawn_at)).toEqual(["2026-12-21T12:01:00.000Z"]);
   });
 });
 

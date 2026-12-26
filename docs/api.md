@@ -820,7 +820,7 @@ fixtures so the link shows:
 | `lastUpdated` | string or null | LL2's own last-updated time. |
 | `launchIds` | array of string | The ids of the Launches LL2 says it is about, as far as we hold them (the live try of each). Empty if none. Only a detailed response says; a normal-level one never removes a link. |
 | `streams` | array | The Event's Streams, in the same shape and ranking as a Launch's (hidden ones included, with `hidden`), and without the withdrawn. Empty if none. Streams often appear only shortly before the Event. |
-| `references` | array | Pages from LL2's `info_urls`: `id`, `url`, `title`, `typeName` (LL2's type for the page) and `provenance`. |
+| `references` | array | Pages from LL2's `info_urls`: `id`, `url`, `title`, `typeName` (LL2's type for the page) and `provenance`. Listed by the Launch rules: https only, never a social media or video host, and only of the types in `LL2_REFERENCE_LINK_TYPES` (`Official Page`) and, for Events, `Official Press Kit`. A page with no type, or a type not on the list, is not listed and is counted, so the owner can add a type to the setting. |
 | `provenance` | object | Always Asserted, by Launch Library 2: `method` `events`, `retrievedAt` is when the stored facts were last retrieved (it moves only when they change) and `sourceUrl`. |
 
 A Stream withdrawn by a detailed response that no longer lists it is not served. A response without a list withdraws nothing.

@@ -23,7 +23,20 @@ export interface StoreEventsInput {
   /** How far ahead Events are kept, and how far back (the Recent ones), in days. */
   windowDays: number;
   recentDays: number;
+  /** Which of an Event's `info_urls` become References (#29): by the Launch rules, plus the Event-only type below. */
+  pageRules: PageRules;
 }
+
+/** What makes a page worth listing: https, a host that is not social media, and a type on the list. */
+export interface PageRules {
+  /** The types a page may have, as for Launches (`LL2_REFERENCE_LINK_TYPES`); "Official Press Kit" is allowed for Events as well. */
+  linkTypes: string[];
+  /** Social media and video hosts, with their subdomains. */
+  socialHosts: string[];
+}
+
+/** The type only Events list: LL2's press kits are about the Event, not the rocket. */
+const EVENT_ONLY_TYPES = ["Official Press Kit"];
 
 export interface StoreEventsReport {
   inserted: number;
@@ -36,6 +49,11 @@ export interface StoreEventsReport {
   outsideWindow: number;
   /** Event types the group table does not know, counted per Event. */
   unseenTypes: number;
+  /** Pages not made References, counted like the Launch ones: not https, a social host, no type, or a type not on the list. */
+  pagesNotHttps: number;
+  pagesSocial: number;
+  pagesUntyped: number;
+  pagesUnlistedType: number;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -122,7 +140,10 @@ const BATCH = 80;
 
 export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsReport> {
   const { db, events, now, sourceUrl, detailed } = input;
-  const report: StoreEventsReport = { inserted: 0, updated: 0, unchanged: 0, notKeptCoarse: 0, notKeptUnrecognised: 0, outsideWindow: 0, unseenTypes: 0 };
+  const report: StoreEventsReport = {
+    inserted: 0, updated: 0, unchanged: 0, notKeptCoarse: 0, notKeptUnrecognised: 0, outsideWindow: 0, unseenTypes: 0,
+    pagesNotHttps: 0, pagesSocial: 0, pagesUntyped: 0, pagesUnlistedType: 0,
+  };
   const retrievedAt = iso(now);
   const held = await load(db, events.map((e) => e.id));
   const writes: D1PreparedStatement[] = [];
@@ -223,11 +244,19 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
       }
     }
 
-    // Pages, the same way.
+    // Pages, the same way, once the rules have chosen which are worth listing.
     if (e.pages !== null) {
       const heldPages = (eventId !== null && held.pages.get(eventId)) || new Map<string, StoredPage>();
       const byUrl = new Map<string, (typeof e.pages)[number]>();
-      for (const p of e.pages) if (!byUrl.has(p.url)) byUrl.set(p.url, p);
+      for (const p of e.pages) {
+        if (byUrl.has(p.url)) continue;
+        const why = pageRefusal(p, input.pageRules);
+        if (why !== null) {
+          report[why]++;
+          continue;
+        }
+        byUrl.set(p.url, p);
+      }
       for (const p of byUrl.values()) {
         const prev = heldPages.get(p.url);
         if (!prev) {
@@ -246,6 +275,17 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
   }
   for (let i = 0; i < writes.length; i += BATCH) await db.batch(writes.slice(i, i + BATCH));
   return report;
+}
+
+/** Why a page is not listed, or null when it is. Counted, so the owner can add a type to the setting. */
+function pageRefusal(p: { url: string; typeName: string | null }, rules: PageRules): "pagesNotHttps" | "pagesSocial" | "pagesUntyped" | "pagesUnlistedType" | null {
+  const url = new URL(p.url);
+  if (url.protocol !== "https:") return "pagesNotHttps";
+  const host = url.hostname.toLowerCase();
+  if (rules.socialHosts.some((h) => host === h || host.endsWith(`.${h}`))) return "pagesSocial";
+  if (p.typeName === null) return "pagesUntyped";
+  if (![...rules.linkTypes, ...EVENT_ONLY_TYPES].includes(p.typeName)) return "pagesUnlistedType";
+  return null;
 }
 
 /** For callers that record where the facts came from. */

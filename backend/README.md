@@ -243,6 +243,8 @@ five minutes on while an Event with an hour-or-better date is within `EVENTS_HOT
 hour on otherwise. The tick's wake time includes the next fetch, the moment an Event becomes hot and the moment one leaves the list
 (its date, its duration and `EVENTS_RECENT_HOURS`); a tick that finds one has left makes the stored copies out of date once. The step
 reads a response's Events with a few queries and writes them in batches, and a replayed response writes nothing.
+An Event's pages (`info_urls`) become References by the Launch rules: https only, never a host in `REFERENCE_SOCIAL_HOSTS`, and of a type in
+`LL2_REFERENCE_LINK_TYPES` or `Official Press Kit`; the others are counted by reason in the store's report.
 
 ### Pad weather
 
