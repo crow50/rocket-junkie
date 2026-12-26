@@ -68,6 +68,18 @@ describe("whether the Worker pushes", () => {
     expect(JSON.parse(sent.body).message.condition).toBe("'all' in topics || 'pad-80' in topics || 'agency-121' in topics");
   });
 
+  it("also sends Event changes to the events topic, with the same prefix and one access token (#116)", async () => {
+    const { publish, requests } = setup({ FCM_SERVICE_ACCOUNT: secret(), PUSH_TOPIC_PREFIX: "test-" });
+    const event = { event: { id: 12, name: "US EVA-103", typeName: "Spacewalk", date: "2026-12-29T13:00:00Z", datePrecision: "Minute" }, kinds: ["date" as const] };
+
+    await publish!([change]);
+    expect(await publish!.events!([event])).toEqual({ sent: 1, failed: 0, results: [true] });
+
+    const sent = requests.filter((r) => r.url.includes("fcm.googleapis.com")).map((r) => JSON.parse(r.body).message);
+    expect(sent[1].condition).toBe("'test-events' in topics");
+    expect(requests.filter((r) => r.url.includes("oauth2"))).toHaveLength(1);
+  });
+
   it("puts the configured prefix on every topic, so a test deploy never reaches real phones", async () => {
     const { publish, requests } = setup({ FCM_SERVICE_ACCOUNT: secret(), PUSH_TOPIC_PREFIX: "test-" });
 

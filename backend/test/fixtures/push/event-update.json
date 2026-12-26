@@ -1,0 +1,20 @@
+{
+  "_comment": "The FCM HTTP v1 request body for one Event update (#116). Read by backend/test/push-event-message.test.ts and by the Android app's EventDataMessageTest: both must agree on it (docs/push.md).",
+  "message": {
+    "condition": "'events' in topics",
+    "data": {
+      "type": "event-update",
+      "eventId": "12",
+      "name": "US EVA-103",
+      "eventType": "Spacewalk",
+      "date": "2026-12-29T13:00:00Z",
+      "datePrecision": "Minute",
+      "change": "date,stream-live"
+    },
+    "android": {
+      "priority": "high",
+      "ttl": "3600s",
+      "collapse_key": "event-12"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 
 import { FcmClient, PushConfigError } from "./fcm";
 import { isTopicSafe } from "./message";
-import { fcmPublisher, type Publish } from "./publisher";
+import { fcmEventPublisher, fcmPublisher, type Publisher } from "./publisher";
 
 type Env = Record<string, unknown>;
 
@@ -17,14 +17,16 @@ export function pushPublisher(
   fetchFn: typeof fetch,
   now: () => number,
   log: (event: string, data: Record<string, unknown>) => void = (event, data) => console.log(JSON.stringify({ event, ...data })),
-): Publish | undefined {
+): Publisher | undefined {
   const secret = typeof env.FCM_SERVICE_ACCOUNT === "string" ? env.FCM_SERVICE_ACCOUNT.trim() : "";
   if (!secret) return undefined;
   try {
     const prefix = typeof env.PUSH_TOPIC_PREFIX === "string" ? env.PUSH_TOPIC_PREFIX.trim() : "";
     // A topic name allows letters, digits and - _ . ~ %
     if (!isTopicSafe(prefix)) throw new PushConfigError("PUSH_TOPIC_PREFIX has characters a topic name cannot");
-    return fcmPublisher(new FcmClient({ serviceAccount: secret, fetch: fetchFn, now }), prefix);
+    // One client for both, so one access token serves the Launch and the Event messages of a tick.
+    const client = new FcmClient({ serviceAccount: secret, fetch: fetchFn, now });
+    return Object.assign(fcmPublisher(client, prefix), { events: fcmEventPublisher(client, prefix) });
   } catch (e) {
     if (!(e instanceof PushConfigError)) throw e;
     log("push-disabled", { reason: e.message });

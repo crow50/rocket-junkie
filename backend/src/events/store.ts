@@ -6,6 +6,8 @@
 import { isMonthOrFiner } from "../ll2/precision";
 import { SOURCE_NAME } from "../ll2/shape";
 import { hiddenReason } from "../streams";
+import { detectEventChanges } from "../push/changes";
+import type { EventPushChange } from "../push/message";
 import { isKnownEventType } from "./groups";
 import type { Ll2Event } from "./shape";
 
@@ -54,6 +56,8 @@ export interface StoreEventsReport {
   pagesSocial: number;
   pagesUntyped: number;
   pagesUnlistedType: number;
+  /** What changed about Events already held and in the window, for the poller to tell phones of once the writes are done (#116). */
+  changes: EventPushChange[];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -142,7 +146,7 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
   const { db, events, now, sourceUrl, detailed } = input;
   const report: StoreEventsReport = {
     inserted: 0, updated: 0, unchanged: 0, notKeptCoarse: 0, notKeptUnrecognised: 0, outsideWindow: 0, unseenTypes: 0,
-    pagesNotHttps: 0, pagesSocial: 0, pagesUntyped: 0, pagesUnlistedType: 0,
+    pagesNotHttps: 0, pagesSocial: 0, pagesUntyped: 0, pagesUnlistedType: 0, changes: [],
   };
   const retrievedAt = iso(now);
   const held = await load(db, events.map((e) => e.id));
@@ -194,6 +198,14 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
           e.name, e.typeId, e.typeName, e.date, e.datePrecision, e.durationSeconds, e.location, e.description, live, e.lastUpdated, inWindow, retrievedAt, sourceUrl, old.id,
         );
         report.updated++;
+        // Only an Event already in the list is news; one that comes into view or leaves it is not.
+        if (old.in_window === 1 && inWindow === 1) {
+          const kinds = detectEventChanges(
+            { date: old.date, datePrecision: old.date_precision, webcastLive: old.webcast_live },
+            { date: e.date, datePrecision: e.datePrecision, webcastLive: live },
+          );
+          if (kinds.length > 0) report.changes.push({ event: { id: old.id, name: e.name, typeName: e.typeName, date: e.date, datePrecision: e.datePrecision }, kinds });
+        }
       }
     }
 

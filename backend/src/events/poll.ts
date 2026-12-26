@@ -25,6 +25,7 @@ const pageRules = (settings: Settings) => ({ linkTypes: settings.referenceLinkTy
 
 export interface EventsReport {
   outcome: "skipped" | "ok" | "budget";
+  /** Event changes found by this fetch (#116), merged by the poller and published after the tick's writes. */
   upcoming?: StoreEventsReport;
   previous?: StoreEventsReport;
 }

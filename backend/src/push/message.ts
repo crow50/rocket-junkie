@@ -1,7 +1,7 @@
 // Topics and the message a phone receives (issue #17, docs/push.md). The phone parses this in
 // LaunchUpdate.fromDataMessage (Android); both are tested against test/fixtures/push/launch-update.json.
 
-import type { ChangeKind } from "./changes";
+import type { ChangeKind, EventChangeKind } from "./changes";
 
 /** A Launch that changed: the values the phone needs, and where the Launch is. */
 export interface PushChange {
@@ -64,6 +64,50 @@ export function launchUpdateMessage(change: PushChange, prefix = ""): unknown {
         priority: "high",
         ttl: "3600s",
         collapse_key: `launch-${launch.id}`,
+      },
+    },
+  };
+}
+
+/** The one topic Event messages go to (#116): every phone subscribes, and the phone decides from its Follows. */
+export const EVENTS_TOPIC = "events";
+
+/** An Event that changed: the values the phone needs. */
+export interface EventPushChange {
+  event: {
+    /** Our own Event id: what the read API calls `id`. */
+    id: number;
+    name: string;
+    /** LL2's type name, as given, for the phone's wording ("Spacewalk starts in 10 minutes"). */
+    typeName: string | null;
+    date: string | null;
+    datePrecision: string | null;
+  };
+  kinds: EventChangeKind[];
+}
+
+/**
+ * The FCM HTTP v1 request body for [change]: data only, the Event's current values, one topic (`events`, with [prefix]).
+ * A message about an Event replaces an earlier one still waiting for an offline phone.
+ */
+export function eventUpdateMessage(change: EventPushChange, prefix = ""): unknown {
+  const { event } = change;
+  return {
+    message: {
+      condition: `'${prefix}${EVENTS_TOPIC}' in topics`,
+      data: {
+        type: "event-update",
+        eventId: String(event.id),
+        name: event.name,
+        eventType: event.typeName ?? "",
+        date: event.date ?? "",
+        datePrecision: event.datePrecision ?? "",
+        change: change.kinds.join(","),
+      },
+      android: {
+        priority: "high",
+        ttl: "3600s",
+        collapse_key: `event-${event.id}`,
       },
     },
   };
