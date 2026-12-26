@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,8 @@ fun EventPageScreen(
     onOpenLaunch: (String) -> Unit,
     /** The names of Launches the phone knows, to label the card of the one an Event is about. */
     launchNames: (String) -> String? = { null },
+    /** The Stream to select and start playing, from a live item of the strip; null to just open the page. */
+    watchStreamId: String? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -97,7 +100,7 @@ fun EventPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is EventPageState.Loaded -> LoadedEventPage(state, moment, onOpenLaunch, launchNames)
+                is EventPageState.Loaded -> LoadedEventPage(state, moment, onOpenLaunch, launchNames, watchStreamId)
             }
         }
     }
@@ -108,7 +111,7 @@ private fun streamKey(s: ApiStream) = "stream:${s.id}"
 private fun referenceKey(r: EventReference) = "reference:${r.id}"
 
 @Composable
-private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpenLaunch: (String) -> Unit, launchNames: (String) -> String?) {
+private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpenLaunch: (String) -> Unit, launchNames: (String) -> String?, watchStreamId: String?) {
     val detail = state.detail
     val event = detail.event
     val locale = currentLocale()
@@ -133,8 +136,18 @@ private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpen
 
     // Watch: the same ranking and language-first order as a Launch (#7); a chosen Stream is pinned once playing.
     val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
-    var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var playing by rememberSaveable { mutableStateOf(false) }
+    // A Stream chosen on the strip starts the page already watching it, if the Event still has it.
+    val startWith = entries.firstOrNull { it.stream.id == watchStreamId && it.playback is Playback.Embedded }
+    var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
+    var playing by rememberSaveable { mutableStateOf(startWith != null) }
+    // Counted once, however often the page is rotated or restored.
+    var openedPlaying by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startWith?.stream?.id) {
+        if (startWith != null && !openedPlaying) {
+            openedPlaying = true
+            usage(UsageEvent.StreamStartedInApp)
+        }
+    }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second

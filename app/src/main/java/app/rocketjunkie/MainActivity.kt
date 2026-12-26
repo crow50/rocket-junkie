@@ -269,7 +269,10 @@ class MainActivity : ComponentActivity() {
                                 key(id) {
                                     beneathHome.SaveableStateProvider(id) {
                                         if (isEventPageKey(id)) {
-                                            EventPageRoute(pages, id.removePrefix("event:"), onBack = ::back, onOpenLaunch = ::open)
+                                            EventPageRoute(
+                                                pages, id.removePrefix("event:"), onBack = ::back, onOpenLaunch = ::open,
+                                                watchStreamId = watchStream?.takeIf { it.first == id }?.second,
+                                            )
                                         } else {
                                             LaunchPageRoute(
                                                 pages, id, onBack = ::back, onOpenLaunch = ::open,

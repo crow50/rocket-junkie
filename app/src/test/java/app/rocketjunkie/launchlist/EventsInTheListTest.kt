@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,7 +51,7 @@ class EventsInTheListTest {
         withStream: Boolean = false,
     ) = ApiEvent(
         id, name, type, group, date, if (dateTbd) "Month" else "Minute", dateTbd, false, duration, "ISS", live, launches,
-        if (withStream) listOf(ApiEventStream("https://www.youtube.com/watch?v=$id$id$id$id$id$id$id$id$id$id$id".take(43), false, live, "NASA", "youtube")) else emptyList(),
+        if (withStream) listOf(ApiEventStream("s$id", "https://www.youtube.com/watch?v=$id$id$id$id$id$id$id$id$id$id$id".take(43), false, live, "NASA", "youtube")) else emptyList(),
     )
 
     private val events = listOf(
@@ -94,7 +95,9 @@ class EventsInTheListTest {
     fun theDefaultViewMixesLaunchesAndTheEventsThatQualifyAndLeavesOutPressAndStreamlessFlybys() {
         show()
 
-        shown("Hour precision, Go", "Cygnus Berthing", "Spacewalk One", "Plain Docking", "Streamed Flyby", "Landing Today", "Live Relocation", "Month Docking")
+        shown("Hour precision, Go", "Cygnus Berthing", "Spacewalk One", "Plain Docking", "Streamed Flyby", "Landing Today", "Month Docking")
+        // The live one is in the strip as well as in its row.
+        composeRule.onAllNodesWithText("Live Relocation").assertCountEquals(2)
         absent("Lunar Flyby", "Crew Briefing")
     }
 
@@ -151,7 +154,9 @@ class EventsInTheListTest {
     fun anEventRowShowsItsTypeTheSpacewalkNameAndWhetherAStreamIsListed() {
         show()
 
-        shown("Spacewalk", "Spacecraft Berthing", "Live now")
+        shown("Spacewalk", "Spacecraft Berthing")
+        // "Live now" is on the row and on the strip's item.
+        composeRule.onAllNodesWithText("Live now").assertCountEquals(2)
         // Cygnus has a Stream; the plain docking says none is posted yet.
         composeRule.onAllNodesWithText("▶ Stream", substring = true).assertCountEquals(4) // events 1, 5, 8, 9 (no Launch in the fixture has a Stream)
         composeRule.onAllNodesWithText("Stream not yet posted").assertCountEquals(3) // events 2, 3 and the Month docking (7)
@@ -165,6 +170,33 @@ class EventsInTheListTest {
         composeRule.onAllNodesWithText("Date TBD").onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText("Recent").onFirst().assertIsDisplayed()
         shown("Month Docking", "Landing Today")
+    }
+
+    @Test
+    fun anEventWithALiveStreamIsInTheLiveNowStripAndTappingItWatchesThatStreamOnItsPage() {
+        val watched = mutableListOf<Pair<String, String>>()
+        composeRule.setContent {
+            val parsed = parsedFixture()
+            LaunchListScreen(
+                state = LaunchListState.Loaded(parsed.launches, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
+                refreshing = false, moment = Moment(NOW, elapsedMillis = 5_000), settings = LaunchListSettings(), onRefresh = {}, onOpen = {},
+                onWatch = { page, stream -> watched += page to stream }, events = events,
+            )
+        }
+
+        // Event 9 is live with a Stream; the rest are not live.
+        composeRule.onNodeWithTag(LaunchListTags.EVENT_STRIP_PREFIX + "9").assertIsDisplayed()
+        composeRule.onNodeWithTag(LaunchListTags.EVENT_STRIP_PREFIX + "9").performClick()
+
+        // The page key keeps an Event apart from a Launch with the same id.
+        assertEquals(listOf("event:9" to "s9"), watched)
+    }
+
+    @Test
+    fun theLaunchesChipTakesLiveEventsOutOfTheStripToo() {
+        show()
+        composeRule.onNodeWithText("Launches").performClick()
+        composeRule.onAllNodesWithTag(LaunchListTags.EVENT_STRIP_PREFIX + "9").assertCountEquals(0)
     }
 
     @Test
