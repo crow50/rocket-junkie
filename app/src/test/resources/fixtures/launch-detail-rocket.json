@@ -6,6 +6,7 @@
     "name": "Hour precision, Go",
     "status": "Go for Launch",
     "statusAbbrev": "Go",
+    "state": "go",
     "targetTime": "2026-12-14T15:00:00Z",
     "targetTimePrecision": "Hour",
     "dateTbd": false,
@@ -236,6 +237,7 @@
         "retrievedAt": "2026-12-16T11:53:08.244Z",
         "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/05ffd064-8ad7-417e-a36c-905f046c602f/"
       }
-    }
+    },
+    "overdueAfter": "2026-12-14T17:00:00.000Z"
   }
 }

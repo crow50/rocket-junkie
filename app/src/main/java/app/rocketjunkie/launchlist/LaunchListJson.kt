@@ -45,17 +45,11 @@ object LaunchListJson {
         val targetTime = instant(o, "targetTime")
         val precision = text(o, "targetTimePrecision")
         val flags = tbdFlags(o, targetTime, precision)
-        val scrubbed = !o.isNull("scrub") && o.has("scrub")
-        val state = LaunchState.fromWire(text(o, "state")) ?: LaunchState.fromStatus(status, scrubbed)
+        // The Worker says which category a status is (#47), so a status LL2 adds later needs no app release; without it, unknown.
+        val state = LaunchState.fromWire(text(o, "state")) ?: LaunchState.UNKNOWN
         val windowEnd = instant(o, "windowEnd")
-        val overdue = if (o.has("overdueAfter")) {
-            // The API gives the instant (#47); the Launch is overdue at or after it, by the server's time. Null: never.
-            instant(o, "overdueAfter")?.let { !serverTime.isBefore(it) } ?: false
-        } else if (o.has("overdue") && !o.isNull("overdue")) {
-            o.optBoolean("overdue")
-        } else {
-            LaunchTiming.isOverdue(state, flags.first, flags.second, targetTime, windowEnd, serverTime)
-        }
+        // The API gives the instant after which the Launch is overdue; by the server's time it is overdue at or after it. Null: never.
+        val overdue = instant(o, "overdueAfter")?.let { !serverTime.isBefore(it) } ?: false
         val pad = o.optJSONObject("pad")
         return ApiLaunch(
             id = id,

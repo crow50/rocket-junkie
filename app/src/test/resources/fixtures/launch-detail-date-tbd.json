@@ -6,6 +6,7 @@
     "name": "Month precision",
     "status": "To Be Determined",
     "statusAbbrev": "Go",
+    "state": "to-be-confirmed",
     "targetTime": "2027-03-15T00:00:00Z",
     "targetTimePrecision": "Month",
     "dateTbd": true,
@@ -36,6 +37,7 @@
       "method": "ll2-sweep",
       "retrievedAt": "2026-12-14T10:00:00.000Z",
       "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
-    }
+    },
+    "overdueAfter": null
   }
 }

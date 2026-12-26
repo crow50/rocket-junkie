@@ -75,6 +75,17 @@ class LaunchListJsonTest {
     }
 
     @Test
+    fun aLaunchWithoutAStateIsUnknownAndNeverOverdueWhateverItsStatusSays() {
+        val launch = LaunchListJson.parse(
+            """{"dataAsOf":null,"serverTime":"2030-01-01T00:00:00Z","launches":[{"id":"x","name":"X","status":"Launch Successful","targetTime":"2026-12-14T10:00:00Z","targetTimePrecision":"Minute"}]}""",
+            NOW,
+        ).launches.single()
+        assertEquals(LaunchState.UNKNOWN, launch.state)
+        assertEquals("Launch Successful", launch.status) // still shown as given
+        assertFalse(launch.overdue)
+    }
+
+    @Test
     fun readsThePadsPositionWhenBothCoordinatesAreGiven() {
         assertEquals(GeoPoint(28.56194122, -80.57735736), launch("1").padPosition)
     }
@@ -114,13 +125,13 @@ class LaunchListJsonTest {
     }
 
     @Test
-    fun theApisStateAndOverdueFlagArePreferredWhenItServesThem() {
+    fun theApisStateAndOverdueAfterAreWhatTheLaunchIsRead() {
         assertTrue(launch("15").overdue)
         assertEquals(LaunchState.GO, launch("15").state)
     }
 
     @Test
-    fun withoutTheOverdueFlagThePhoneAppliesTheSameRuleAtServerTime() {
+    fun overdueAfterOfTheFixtureLaunchesAppliesAtServerTime() {
         assertTrue("target and window passed", launch("14").overdue)
         assertFalse("target time still ahead", launch("16").overdue)
         assertFalse("in flight is never overdue", launch("8").overdue)
