@@ -9,6 +9,8 @@ import { parseEventRecentHours, parseRecentHorizonHours, parseSettings, parseStr
 import { pushPublisher } from "./push/settings";
 import { imagerySettings, refreshImagery } from "./imagery/refresh";
 import { refreshWeather, weatherSettings } from "./weather/refresh";
+import { refreshYoutube } from "./youtube/refresh";
+import { youtubeSettings } from "./youtube/settings";
 import { flushReports, reportError, sentryOptions } from "./telemetry";
 
 // Entry point. The logging and abuse policy is in docs/security.md: one log line per request
@@ -35,6 +37,7 @@ const readConfig = (env: Cloudflare.Env, ranking: unknown) =>
   JSON.stringify([
     env.VERSION || "dev",
     ranking,
+    youtubeSettings(env as unknown as Record<string, unknown>).inList,
     parseRecentHorizonHours(env as unknown as Record<string, unknown>),
     parseEventRecentHours(env as unknown as Record<string, unknown>),
   ]);
@@ -79,7 +82,9 @@ async function handle(request: Request, env: Cloudflare.Env, { route, id }: Retu
         // The cutoff is the clock at build time; the poller bumps the read version when a recent Launch ages out (#47).
         build: async () => {
           const horizon = parseRecentHorizonHours(env as unknown as Record<string, unknown>) * 3_600_000;
-          return JSON.stringify(await upcomingLaunches(env.DB, ranking(), new Date(Date.now() - horizon).toISOString()));
+          return JSON.stringify(
+            await upcomingLaunches(env.DB, ranking(), new Date(Date.now() - horizon).toISOString(), youtubeSettings(env as unknown as Record<string, unknown>).inList),
+          );
         },
         wrap: (dataAsOf, launches) => `{"dataAsOf":${JSON.stringify(dataAsOf)},"launches":${launches}}`,
       });
@@ -167,6 +172,13 @@ export const createHandler = () => ({
     ctx.waitUntil(
       refreshImagery({ db: env.DB, settings: imagerySettings(env as unknown as Record<string, unknown>), fetch: send, now: () => Date.now() }).catch((err) => {
         metrics.record({ activity: ACTIVITY.error, used: "nasa-images", outcome: errorClass(err) });
+        reportError(err);
+      }),
+    );
+    // Third-party YouTube broadcasts matched to Launches (#9). Its own step, and a no-op without the YOUTUBE_API_KEY secret.
+    ctx.waitUntil(
+      refreshYoutube({ db: env.DB, settings: youtubeSettings(env as unknown as Record<string, unknown>), fetch: send, now: () => Date.now() }).catch((err) => {
+        metrics.record({ activity: ACTIVITY.error, used: "youtube", outcome: errorClass(err) });
         reportError(err);
       }),
     );

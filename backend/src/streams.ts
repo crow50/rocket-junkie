@@ -31,6 +31,12 @@ function youtubeVideoId(url: URL): string | null {
   return id && VIDEO_ID.test(id) && !NOT_VIDEOS.has(id) ? id : null;
 }
 
+/** The YouTube video id a URL names, in any of its forms (watch, youtu.be, live, embed), or null. */
+export function videoIdOf(url: string): string | null {
+  const parsed = parse(url);
+  return parsed ? youtubeVideoId(parsed) : null;
+}
+
 /** `youtube` only when a video id can be extracted; anything else is opened as a link. */
 export function playbackKind(url: string): PlaybackKind {
   const parsed = parse(url);

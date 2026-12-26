@@ -27,7 +27,11 @@ export async function looked(record: Record<string, unknown>, ll2 = fakeLl2()) {
 }
 
 /** The first listed Launch's Streams. */
-const streams = async (): Promise<Record<string, any>[]> => (await read("/launches")).launches[0].streams;
+// Read from the Launch's own page: the list leaves out the Streams we matched from YouTube (#9, docs/api.md).
+const streams = async (): Promise<Record<string, any>[]> => {
+  const id = (await read("/launches")).launches[0].id;
+  return (await read(`/launches/${id}`)).launch.streams;
+};
 
 describe("Streams from a detailed lookup", () => {
   it("are one per distinct URL, with LL2's fields as given", async () => {

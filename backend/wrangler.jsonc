@@ -43,6 +43,22 @@
     "NASA_IMAGES_MAX": "12",
     "NASA_IMAGES_DAILY_REQUESTS": "100",
     "NASA_IMAGES_PER_TICK": "2",
+    // Third-party YouTube broadcasts matched to Launches (issue #9, README.md "Third-party YouTube streams"). The API key is NOT a var: set it with
+    // `npx wrangler secret put YOUTUBE_API_KEY`. Without it nothing is fetched or matched. "off" stops it even with a key.
+    "YOUTUBE_STREAMS": "on",
+    // The allowlist, "channel id:name" pairs. Config, not code.
+    "YOUTUBE_CHANNELS": "UCoLdERT4-TJ82PJOHSrsZLQ:Spaceflight Now,UCSUu1lih2RifWkKtDOJdsBA:NASASpaceflight",
+    "YOUTUBE_LEAD_HOURS": "48",
+    "YOUTUBE_FEED_INTERVAL_MINUTES": "15",
+    "YOUTUBE_CHECK_INTERVAL_MINUTES": "5",
+    "YOUTUBE_LIVE_LEAD_HOURS": "2",
+    "YOUTUBE_WINDOW_BEFORE_HOURS": "8",
+    "YOUTUBE_WINDOW_AFTER_HOURS": "1",
+    "YOUTUBE_LIFTOFF_TOLERANCE_MINUTES": "10",
+    "YOUTUBE_DAILY_UNITS": "2000",
+    "YOUTUBE_RETENTION_DAYS": "30",
+    // Whether GET /launches (the list) carries these Streams. "on" only once the owner has decided: YouTube's rules on ads and YouTube data.
+    "YOUTUBE_STREAMS_IN_LIST": "off",
     // How long a Launch that flew or was scrubbed stays in the list after its Target time (issue #47).
     "LL2_RECENT_HORIZON_HOURS": "48",
     // How long after it ends an Event stays in the list (issue #28).

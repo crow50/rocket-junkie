@@ -117,6 +117,8 @@ interface ReferenceRow extends AttachedRow {
 }
 
 interface StreamRow extends AttachedRow {
+  /** A JSON object, for a Stream matched by rule (#9). */
+  match_inputs: string | null;
   publisher: string | null;
   type_id: string | null;
   type_name: string | null;
@@ -129,9 +131,15 @@ interface StreamRow extends AttachedRow {
 }
 
 const STREAM_COLUMNS = `i.publisher, i.type_id, i.type_name, i.priority, i.language, i.live, i.start_time, i.end_time,
-  i.hidden_reason`;
+  i.hidden_reason, ym.inputs AS match_inputs`;
 
-function streamJson(r: StreamRow, webcastLive: boolean) {
+/**
+ * A Stream we matched from a third party's YouTube channel (#9): Derived by the rule `stream-match`. Its title, times and live state
+ * are YouTube's, so they are held to the API terms (ADR-0013), and its liveness is YouTube's, not LL2's webcast flag.
+ */
+const isThirdParty = (r: ProvenanceRow) => r.p_class === "Derived" && r.p_agent_name === "stream-match";
+
+function streamJson(r: StreamRow, webcastLive: boolean, current: boolean) {
   return {
     id: String(r.item_id),
     url: r.url,
@@ -143,11 +151,13 @@ function streamJson(r: StreamRow, webcastLive: boolean) {
     playbackKind: playbackKind(r.url),
     hidden: r.hidden_reason !== null,
     hiddenReason: r.hidden_reason,
-    // LL2's per-Stream flag is only refreshed by a detailed lookup, so it counts only while on.
-    live: webcastLive && r.live === 1,
+    // LL2's per-Stream flag is only refreshed by a detailed lookup, so it counts only while on. A Stream matched from YouTube is
+    // live as YouTube says, while its Launch is a current try.
+    live: isThirdParty(r) ? current && r.live === 1 : webcastLive && r.live === 1,
     startTime: r.start_time,
     endTime: r.end_time,
-    provenance: provenance(r),
+    // For a matched Stream, the inputs of the rule that held (the channel, the start and window, the signal and the form of the name).
+    provenance: r.match_inputs === null ? provenance(r) : { ...provenance(r), inputs: JSON.parse(r.match_inputs) as unknown },
   };
 }
 
@@ -175,6 +185,8 @@ async function attached<Row extends AttachedRow, Json>(
   scope: Scope,
   columns: string[],
   toJson: (r: Row) => Json,
+  /** Streams matched from YouTube (#9) are left out unless asked for: the list carries them only when the owner has said it may. */
+  thirdParty = true,
 ): Promise<Map<number, Json[]>> {
   const { results } = await db
     .prepare(
@@ -184,8 +196,10 @@ async function attached<Row extends AttachedRow, Json>(
        JOIN prov_entity e ON e.id = a.entity_id ${PROVENANCE_JOINS("e")}
        JOIN ${type} i ON i.id = a.item_id
        JOIN prov_entity ie ON ie.id = i.entity_id
+       ${type === "stream" ? "LEFT JOIN yt_match ym ON ym.attachment_id = a.id" : ""}
        WHERE a.subject_type = 'launch' AND a.item_type = '${type}' AND a.subject_id IN (${scope.sql})
          AND e.class != 'Unverified' AND ie.class != 'Unverified' AND a.withdrawn_activity_id IS NULL
+         ${thirdParty ? "" : "AND NOT (e.class = 'Derived' AND ag.name = 'stream-match')"}
        ORDER BY a.id`,
     )
     .bind(...scope.binds)
@@ -341,10 +355,12 @@ interface Related {
 }
 
 /** A Launch's Streams as listed: in ranked order. Priority only decides the order. */
-function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean) {
+function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean, current: boolean) {
   const rankable = rows.map((row) => {
-    const json = streamJson(row, webcastLive);
-    return { json, typeName: row.type_name, publisher: row.publisher, priority: row.priority, live: json.live, startTime: row.start_time };
+    const json = streamJson(row, webcastLive, current);
+    // A Stream matched from YouTube ranks as an Unofficial Webcast, but its `ll2Type` stays null: that is LL2's claim, not ours.
+    const typeName = isThirdParty(row) ? "Unofficial Webcast" : row.type_name;
+    return { json, typeName, publisher: row.publisher, priority: row.priority, live: json.live, startTime: row.start_time };
   });
   return rankStreams(rankable, ranking).map((s) => s.json);
 }
@@ -375,7 +391,7 @@ function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links
     // The pad's forecast sky cover at the Target time, from the Worker's own fetch (#16); null when there is none.
     weather: weatherJson(forecastAt(forecasts, r.pad_latitude, r.pad_longitude), r.target_time, r.target_time_precision),
     // A Scrubbed try is frozen with the flag it had; its webcast is over.
-    streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1 && !scrubs.has(r.id)),
+    streams: ranked(streams.get(r.id) ?? [], ranking, r.webcast_live === 1 && !scrubs.has(r.id), !scrubs.has(r.id)),
     references: references.get(r.id) ?? [],
     scrub: scrubs.get(r.id) ?? null,
     previousLaunchId: idOrNull(links.previous.get(r.id)),
@@ -388,7 +404,7 @@ function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links
  * The Launches in `scope`, in Target time order, each with its Streams, References and Provenance.
  * Unverified Launches are never shown (ADR-0004: default reads exclude Unverified by class alone).
  */
-async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
+async function launches(db: D1Database, scope: Scope, ranking: StreamRanking, thirdPartyStreams: boolean) {
   const { results } = await db
     .prepare(
       `SELECT l.*, p.name AS pad_name, p.latitude AS pad_latitude, p.longitude AS pad_longitude,
@@ -403,7 +419,7 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
     .all<LaunchRow>();
   const related: Related = {
     rocketDetail: await rocketDetails(db, scope),
-    streams: await attached(db, "stream", scope, [STREAM_COLUMNS], (row: StreamRow) => row),
+    streams: await attached(db, "stream", scope, [STREAM_COLUMNS], (row: StreamRow) => row, thirdPartyStreams),
     references: await attached(db, "reference", scope, [REFERENCE_COLUMNS], referenceJson),
     scrubs: await scrubs(db, scope),
     links: await links(db, scope),
@@ -416,12 +432,13 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking) {
  * The `launches` of `GET /launches`: the live, upcoming Launches, and the recent ones (#47) when [recentCutoff] is
  * given, in Target time order.
  */
-export const upcomingLaunches = (db: D1Database, ranking: StreamRanking, recentCutoff?: string) =>
-  launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentScope(recentCutoff)), ranking);
+export const upcomingLaunches = (db: D1Database, ranking: StreamRanking, recentCutoff?: string, thirdPartyStreams = false) =>
+  launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentScope(recentCutoff)), ranking, thirdPartyStreams);
 
 /** The `launch` of `GET /launches/:id`, with its `images`, or null when there is no such Launch. */
 export async function launchById(db: D1Database, id: number, ranking: StreamRanking) {
-  const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking);
-  // Pictures are on the Launch's own page only, not in the list (#31).
+  // A Launch's own page carries the Streams matched from YouTube (the list does not unless the owner has allowed it, #9) and the pictures
+  // from NASA's library (#31, never in the list).
+  const [launch] = await launches(db, { sql: "?", binds: [id] }, ranking, true);
   return launch ? { ...launch, images: await imagesFor(db, "launch", id) } : null;
 }
