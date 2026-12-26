@@ -42,6 +42,9 @@ with "Run workflow". Updating over the installed one keeps your data.
   Rocket Junkie. Tap one: it opens full size, its credit opens its page in NASA's library, and "Why am I seeing this?" says it is our
   match by name and date, with the keyword, the window and the credit. A Starlink Launch has none, and then there is no section at all.
   The Worker looks for pictures when a Launch is within 14 days, the day before, and daily for a week after.
+- **Third-party streams (#9):** needs the YouTube key set on the Worker. For a SpaceX launch within a day or so, its page can list a stream from Spaceflight Now or NASASpaceflight
+  labelled "Third-party · matched by us", and "Why am I seeing this?" says which rule matched it and on what. The list never shows these streams; only the Launch page and Watch do.
+  A launch whose broadcast does not name it (or whose time is not in the broadcast's window) simply has none.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 
@@ -52,7 +55,7 @@ with "Run workflow". Updating over the installed one keeps your data.
 - "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
 - Pictures from LL2 and mission patches (#30), live Earth-view streams (later part of #31), and the Launch page's planned timeline (#107)
   and reworked Landing card and Read up (#98, waiting on your answers there).
-- A flight tracker (#55), a start-to-finish stage tracking (#117), and Launches matched to third-party streams (#9).
+- A flight tracker (#55) and a start-to-finish stage tracking (#117).
 - Ads and the Supporter pack (#21, #22), the privacy policy and store listing (#26), the Play release (#27).
 - More usage counts (#87, waiting on your decision) and a separate Umami site for debug builds (#88).
 - Not fixed: the `phone tap` near the bottom edge (second half of #86), Remove Home having no confirm (#89), the wait

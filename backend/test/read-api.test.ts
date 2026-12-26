@@ -215,20 +215,12 @@ describe("Streams, References and Provenance", () => {
       live: false,
       startTime: null, endTime: null,
     };
-    const listed = await launchNamed("Falcon 9 Block 5 | Starlink Group 12-1");
+    const inList = await launchNamed("Falcon 9 Block 5 | Starlink Group 12-1");
+    // The list leaves out the Stream we matched (#9: YouTube-derived data stays off the list until the owner decides); the Launch's page has it.
+    expect(inList.streams.map((s: { url: string }) => s.url)).toEqual(["https://www.youtube.com/watch?v=official"]);
+    const listed = ((await (await get(`/launches/${(inList as unknown as { id: string }).id}`)).json()) as { launch: Listed }).launch;
+    // A Stream matched from YouTube ranks as an Unofficial Webcast, so it is above LL2's Stream, which has no type.
     expect(listed.streams).toEqual([
-      {
-        ...bare,
-        url: "https://www.youtube.com/watch?v=official",
-        title: "SpaceX webcast",
-        provenance: {
-          class: "Asserted",
-          agent: { kind: "source", name: "Launch Library 2", version: null },
-          method: "vid_urls",
-          retrievedAt: "2026-12-11T03:00:00.000Z",
-          sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
-        },
-      },
       {
         ...bare,
         url: "https://www.youtube.com/watch?v=thirdparty",
@@ -239,6 +231,18 @@ describe("Streams, References and Provenance", () => {
           method: "channel+window+mission",
           retrievedAt: "2026-12-11T03:05:00.000Z",
           sourceUrl: null,
+        },
+      },
+      {
+        ...bare,
+        url: "https://www.youtube.com/watch?v=official",
+        title: "SpaceX webcast",
+        provenance: {
+          class: "Asserted",
+          agent: { kind: "source", name: "Launch Library 2", version: null },
+          method: "vid_urls",
+          retrievedAt: "2026-12-11T03:00:00.000Z",
+          sourceUrl: `https://ll.thespacedevs.com/2.3.0/launches/${U(1)}/`,
         },
       },
     ]);

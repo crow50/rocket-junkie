@@ -391,7 +391,7 @@ export async function addAttachmentFields(db: D1Database, attachmentId: number, 
  * Withdraw an attachment its source no longer lists: kept for history, hidden from reads. `prov` is
  * the retrieval that showed it gone.
  */
-export async function withdrawAttachment(db: D1Database, attachmentId: number, prov: AssertedInput): Promise<void> {
+export async function withdrawAttachment(db: D1Database, attachmentId: number, prov: AssertedInput | DerivedInput): Promise<void> {
   const activityId = await writeActivity(db, prov);
   await db
     .prepare("UPDATE attachment SET withdrawn_activity_id = ? WHERE id = ? AND withdrawn_activity_id IS NULL")

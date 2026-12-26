@@ -96,33 +96,7 @@ countdown, using the flags below.
         "latitude": 28.56194122,
         "longitude": -80.57735736
       },
-      "streams": [
-        {
-          "id": "1",
-          "url": "https://www.youtube.com/watch?v=exampleVid1",
-          "title": "Starlink Mission",
-          "publisher": null,
-          "ll2Type": null,
-          "language": null,
-          "playbackKind": "youtube",
-          "hidden": false,
-          "hiddenReason": null,
-          "live": false,
-          "startTime": null,
-          "endTime": null,
-          "provenance": {
-            "class": "Derived",
-            "agent": {
-              "kind": "rule",
-              "name": "stream-match",
-              "version": "1"
-            },
-            "method": "channel+window+mission",
-            "retrievedAt": "2026-12-11T02:30:00.000Z",
-            "sourceUrl": null
-          }
-        }
-      ],
+      "streams": [],
       "references": [
         {
           "id": "1",
@@ -485,7 +459,7 @@ withdrawn.
 
 #### Stream fields
 
-Streams come from LL2's stream list, which the poller reads at set moments (see the
+Streams come from LL2's stream list (and, matched by rule, from YouTube: see below), which the poller reads at set moments (see the
 [backend README](../backend/README.md#streams)), so they can lag LL2. A Stream that LL2 stops
 listing is withdrawn and no longer appears here.
 
@@ -500,9 +474,30 @@ listing is withdrawn and no longer appears here.
 | `playbackKind` | string | `youtube`: a video id can be read from the URL (`watch?v=`, `youtu.be/`, `/live/`, `/embed/`), so it can be embedded. `open_link`: open the URL. `direct` is reserved and not produced yet. |
 | `hidden` | boolean | Hide this Stream by default. |
 | `hiddenReason` | string or null | Why it is hidden, to show as is. Set for links to X (`x.com`, `twitter.com`). |
-| `live` | boolean | LL2 says this Stream is live. Always `false` when LL2 says the Launch's webcast is not on, and on a scrubbed try. |
+| `live` | boolean | LL2 says this Stream is live. Always `false` when LL2 says the Launch's webcast is not on, and on a scrubbed try. For a Stream we matched from YouTube (below), YouTube says it, not LL2's flag, and it is `false` on a scrubbed try. |
 | `startTime`, `endTime` | string or null | As LL2 gives them, ISO 8601. |
 | `provenance` | object | See above. |
+
+#### Streams matched from YouTube
+
+A third-party broadcast on an allowlisted channel (Spaceflight Now and NASASpaceflight, in the Worker's settings) is attached to a Launch as a
+Stream of our own when a deterministic rule says it belongs to it ([#9](https://github.com/crow50/rocket-junkie/issues/9),
+[ADR-0013](adr/0013-youtube-data-is-kept-at-most-30-days.md), `backend/src/youtube/match.ts`). It is never fuzzy: all of these must hold, and a
+video that fits more than one Launch is attached to none. The Stream is:
+
+- `playbackKind` `youtube`, `publisher` the channel's name, `ll2Type` `null` (LL2's classification is LL2's; we do not put ours in it), and ranked as an
+  Unofficial Webcast. A client labels it as a third-party Stream matched by us.
+- `provenance` `Derived`: `agent` is the rule `stream-match` with its `version`, `method` is `channel+window+name-signal`, `sourceUrl` is the video's
+  page, and `inputs` names what matched, in our own terms and never YouTube's text: `channelId` and `channelName`, `videoId`, `startTime` (the video's
+  scheduled start, or its actual start once live; never the feed's published time), `windowStart` and `windowEnd` (by default from 8 hours before to 1 hour
+  after the Target time), `signal` (`mission-name-in-title`, `mission-name-in-description` or `liftoff-time-in-description`), `nameForm` (the Launch's mission name
+  `mission-name` in full, `mission-name-without-parenthesis`, or `mission-name-parenthesis-text`; `null` for a stated liftoff time), `name` (that form) and
+  `statedLiftoff` (the UTC liftoff time the description stated, within 10 minutes of the Target time, for that signal).
+- Never the same video as one LL2 lists for the Launch, whatever the URL form (`watch`, `youtu.be`, `live`, `embed`).
+- **Only on `GET /launches/:id`.** `GET /launches` leaves these Streams out until the owner decides that a list screen, which carries an ad, may show
+  anything YouTube-derived (YouTube's rules on ads and YouTube data); the setting is `YOUTUBE_STREAMS_IN_LIST`, `off` by default.
+- `title`, `startTime`, `endTime` and `live` are YouTube's, kept at most 30 calendar days after they were last fetched: they are refreshed while the Launch
+  is near and then become `null`. The id, the URL, the publisher and the Provenance stay.
 
 #### Stream order
 
@@ -510,7 +505,7 @@ The array is ranked, best first. Hidden Streams are ranked like the rest, so a c
 only unhidden ones keeps the order.
 
 1. By LL2 type: Official Webcast, Official Re-stream, Unofficial Webcast, Unofficial Re-stream,
-   Technical Webcast, 24/7 Live Feed, Web Conference, Video, then any other or no type.
+   Technical Webcast, 24/7 Live Feed, Web Conference, Video, then any other or no type. A Stream matched from YouTube ranks as an Unofficial Webcast.
 2. Always last: type Recap, and publisher exactly `The Space Devs` (their post-launch summaries).
 3. Within a group: LL2's priority (higher first), then live first, then the earlier start time.
 

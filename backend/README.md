@@ -273,6 +273,18 @@ one Launch or Event, newest first; what no longer matches (a moved Target time, 
 finds the same writes nothing. A failure keeps what is stored and is retried after 15 minutes, then 30, up to 6 hours. A day's library requests are
 capped at `NASA_IMAGES_DAILY_REQUESTS` (UTC day). Each picture's Provenance is Derived and lists the inputs that matched.
 
+### Third-party YouTube streams
+
+`src/youtube/` (#9, ADR-0013, migration 0013) attaches broadcasts of the allowlisted channels (`YOUTUBE_CHANNELS`: Spaceflight Now and NASASpaceflight) to Launches as Derived Streams.
+It does nothing without the `YOUTUBE_API_KEY` secret (`npx wrangler secret put YOUTUBE_API_KEY`), so a Preview, which holds no secrets, never calls YouTube. Like the weather step it reads one row
+(`poll_state.yt_next_due`) and stops when nothing is due. While a Launch with an hour-or-better Target time is within `YOUTUBE_LEAD_HOURS` it reads each channel's public RSS feed at most every
+`YOUTUBE_FEED_INTERVAL_MINUTES`, and checks every new or changed entry with `videos.list` (part `snippet,liveStreamingDetails`, up to 50 ids a call, 1 unit; never `search.list`). A video matched to a Launch
+within `YOUTUBE_LIVE_LEAD_HOURS` of liftoff is checked again every `YOUTUBE_CHECK_INTERVAL_MINUTES` until its stream ends. The rule (`match.ts`, docs/api.md "Streams matched from YouTube"): an allowlisted channel,
+a start inside the window (`YOUTUBE_WINDOW_BEFORE_HOURS` and `_AFTER_HOURS`), a name signal in the title or description or a stated UTC liftoff time within `YOUTUBE_LIFTOFF_TOLERANCE_MINUTES`, and no second
+Launch that fits. A video LL2 already lists is never added again. Calls stop at `YOUTUBE_DAILY_UNITS` (the UTC day) while stored data keeps being served. A failure (no key aside) stops that run's checks, leaves everything stored
+alone and is retried after 15 minutes, then 30, up to 6 hours. What was fetched from YouTube is cleared at most `YOUTUBE_RETENTION_DAYS` (30) after it was fetched. A run that has work uses a few dozen D1 queries;
+on the Free plan's 50 queries an invocation, a tick that also ingests a whole LL2 window can pass them (see ADR-0007).
+
 ### Settings
 
 All settings are vars in `wrangler.jsonc`, except the API key (`LL2_API_KEY`) and the FCM service account
@@ -320,6 +332,17 @@ without the secret: see [docs/push.md](../docs/push.md).
 | `NASA_IMAGES_MAX` | `12` | Pictures kept for one Launch or Event, newest first |
 | `NASA_IMAGES_DAILY_REQUESTS` | `100` | Library requests a day, over everything; the library's own limit is not documented, so this is gentle |
 | `NASA_IMAGES_PER_TICK` | `2` | Launches and Events searched in one tick |
+| `YOUTUBE_API_KEY` | *(secret, unset)* | A YouTube Data API key restricted to that API. Without it nothing is fetched or matched. Never logged or committed. |
+| `YOUTUBE_STREAMS` | `on` | `off` stops third-party stream matching even with a key (issue #9). |
+| `YOUTUBE_CHANNELS` | *(Spaceflight Now, NASASpaceflight)* | The allowlist: `channel id:name` pairs, comma-separated |
+| `YOUTUBE_LEAD_HOURS` | `48` | Feeds are read while a Launch with an hour-or-better Target time is within this many hours |
+| `YOUTUBE_FEED_INTERVAL_MINUTES`, `YOUTUBE_CHECK_INTERVAL_MINUTES` | `15`, `5` | Feed reads at most this often; matched videos near liftoff are checked this often |
+| `YOUTUBE_LIVE_LEAD_HOURS` | `2` | A matched video is checked every 5 minutes from this long before liftoff, until its stream ends |
+| `YOUTUBE_WINDOW_BEFORE_HOURS`, `YOUTUBE_WINDOW_AFTER_HOURS` | `8`, `1` | The window around the Target time a video's start must fall in |
+| `YOUTUBE_LIFTOFF_TOLERANCE_MINUTES` | `10` | A UTC liftoff time stated in a description counts within this of the Target time |
+| `YOUTUBE_DAILY_UNITS` | `2000` | YouTube API units a day (a `videos.list` call is 1); well under the 10,000 default quota |
+| `YOUTUBE_RETENTION_DAYS` | `30` | What was fetched from YouTube is cleared this long after it was fetched (30 is the most the API terms allow) |
+| `YOUTUBE_STREAMS_IN_LIST` | `off` | `on` lets `GET /launches` carry these Streams; off until the owner decides (ADR-0013) |
 | `LL2_API_KEY` | *(secret, unset)* | The Space Devs API key, sent as `Authorization: Token ...`. Set it with `npx wrangler secret put LL2_API_KEY`. It is never logged or committed. |
 
 When the budget runs short, Stream lookups that can wait give way first, then sweeps, then the other
