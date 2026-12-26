@@ -41,6 +41,9 @@ where you are. It can remind you before a launch you follow.
 [COUNTRY - EJ to fill in]. For the GDPR and the UK GDPR, that is the data controller for what this policy describes.
 Contact: [CONTACT EMAIL ADDRESS - EJ to fill in]. The app's package name is app.rocketjunkie.
 
+**Where the app is offered.** At this time the app is not offered on Google Play in the EU, the EEA, the UK or
+Switzerland (section 19).
+
 > **Question for EJ:** Which name, and what contact details, should the policy give for the developer? See the open
 > questions.
 
@@ -151,8 +154,8 @@ connection. It keeps no IP address. It may also keep a region and a city if it c
 > **Question for EJ:** Umami may keep a region and a city as well as a country. Is that right, and should the policy
 > say so?
 
-**How long it is kept.** Crash reports are deleted automatically after 30 days. Usage events are kept for [12 months -
-EJ to confirm] and then deleted. See section 11.
+**How long it is kept.** Crash reports are deleted automatically after 30 days. Usage events are kept for 12 months and then deleted
+by a monthly clean-up. See section 11.
 
 > **Question for EJ:** If a crash happens while the phone is away from home, the crash SDK is meant to keep the report
 > and send it later. This has not been tested. Does the policy need to say that reports may be kept on the phone until
@@ -301,8 +304,6 @@ The app does not keep an ID for you, and it does not send your phone's Home, fol
 
 ## 11. How long we keep things
 
-Where a period is marked "proposed", EJ has not confirmed it yet.
-
 | What | Where | How long |
 |---|---|---|
 | Everything stored by the app | Your phone | Until you remove it or uninstall the app (section 10) |
@@ -313,8 +314,8 @@ Where a period is marked "proposed", EJ has not confirmed it yet.
 | Counts of what the server does | Cloudflare Analytics Engine | 3 months. They hold no information about any person |
 | Cloudflare's own standard records | Cloudflare | As Cloudflare says in its own privacy policy |
 | Crash reports | Our GlitchTip server | 30 days, then deleted automatically |
-| Usage events | Our Umami server | Proposed: 12 months, then deleted by a scheduled clean-up (Umami has no automatic purge) |
-| Emails you send us | Our mailbox | Proposed: 12 months after we have answered |
+| Usage events | Our Umami server | 12 months, then deleted by a monthly clean-up (Umami has no automatic purge). The clean-up first takes a safety backup, which is deleted after 14 days |
+| Emails you send us | Our mailbox | 12 months after we have answered |
 | Push token, ad data, purchase records, YouTube | Google | As Google says in its own policies. The token ends when you follow nothing, clear the app's data or uninstall |
 | Weather requests | National Weather Service, MET Norway | As they say in their own terms |
 
@@ -445,18 +446,14 @@ companies, and no other company gets that data. We do not sell data about you fo
 > account accepted the Cloudflare DPA, and have you accepted Google's data processing terms in the AdMob and Firebase
 > consoles? The policy relies on both.
 
-## 19. Representatives in the EU and the UK
+## 19. Where the app is offered, and representatives
 
-If the GDPR applies to us because we offer the app to people in the EU, and we have no office there, the law may require
-us to name a representative there (GDPR Article 27). The UK GDPR has the same rule for the UK. The representatives are:
+At this time the app is not offered on Google Play in the EU, the EEA, the UK or Switzerland. We have not aimed it at
+people there. If that changes, we will update this policy first, and will name a representative in the EU and in the UK if
+the law then requires one (GDPR Article 27 and the UK GDPR's matching rule).
 
-- **EU:** [EU REPRESENTATIVE name and address, or delete this line if EJ decides none is needed]
-- **UK:** [UK REPRESENTATIVE name and address, or delete this line if EJ decides none is needed]
-
-If a representative is named, you can write to them about this policy and your rights, as well as to us.
-
-> **Question for EJ:** See the recommendation in the open questions: whether we need one depends on whether the app is
-> offered to people in the EU and UK.
+If you are in one of those places and have the app anyway, sections 15 to 18 and 20 tell you what happens to your data
+and what your rights are, and you can write to [CONTACT EMAIL ADDRESS - EJ to fill in].
 
 ## 20. Your phone's storage and the EU rule on it (ePrivacy)
 
@@ -512,62 +509,46 @@ Questions about this policy, or requests about your data: email [CONTACT EMAIL A
 ## Open questions for EJ
 
 Settled by EJ, no longer open: invocation logs off at release (#168); weather area narrowed to the US (#169); the privacy
-row shown to everyone and, outside the EEA, opening Android's ad settings (#170); Google measurement libraries and
-Firebase Analytics stated in section 7; the crash server's location stays out of the public text.
+row shown to everyone, named "Your privacy choices", and opening Android's ad settings outside the EEA (#170); Google
+measurement libraries and Firebase Analytics stated in section 7; the crash server's location stays out of the public
+text; the app is not offered in the EU, EEA, UK or Switzerland for the first release (section 19; no representatives
+needed until it is); usage events and emails kept 12 months, crash reports 30 days (the Umami clean-up job is set up);
+section 21 (California) kept; the NASA picture disclosure and the rate-limit wording kept as written.
 
-Each question has my recommendation. They are not legal advice.
+What is left is mostly yours to fill in or check. Each has my recommendation. They are not legal advice.
 
 1. **Developer name, country and contact.** The policy needs the controller's identity and contact details (GDPR Article
    13(1)(a)). Recommendation: your own name or a business name, your country, and an email address on a domain you
-   control rather than a personal one. Add a postal address only if Google Play requires one for your account type.
-2. **How to describe where the crash and usage server is.** Recommendation: say the country you are based in, not that it
-   is a computer at your home.
-3. **EU and UK representatives (Article 27).** I read the text of Article 27 in the GDPR and the UK GDPR. It applies only
-   where Article 3(2) applies: you offer the app to people in the EU (or UK), or you monitor their behaviour there. If it
-   applies, the one exemption that could fit, "occasional" processing that is unlikely to risk people's rights, does not
-   fit an app people use every day, so I would not rely on it. Whether Article 3(2) applies turns on whether you
-   *intend* to offer the app there: the Play countries you pick, English only, US-centred data, no euro prices, ads served
-   by Google. I could not read the EDPB's guidelines on this (the link returned a 404), so I cannot say how they read "offer".
-   Recommendation: for the first release, leave the EU and UK countries off the Play listing, and delete section 19. If EU
-   or UK users matter later, have a privacy lawyer confirm, and appoint an EU and a UK representative (paid services
-   exist; I did not check prices) before you turn those countries on. If you list the app in the EU or UK from day one,
-   appoint both now.
-4. **Which Play countries.** This decides question 3. Recommendation: US, Canada and the rest of the world outside the EU,
-   EEA and UK first.
-5. **Does California's law apply?** One of its three tests is getting half or more of your revenue from selling or
-   sharing personal information, and personalised ads count as "sharing". An ad-supported app with little other income may
-   meet it at any size. Recommendation: keep section 21 either way, since it costs nothing. Check what share of revenue
-   AdMob gives.
-6. **Retention periods.** GlitchTip: your ops notes (sentry/README.md) say 30 days is already set, so the policy says 30
-   days. Check that is still true after any GlitchTip upgrade, because a newer GlitchTip may rename the setting. Umami has no
-   automatic purge. Recommendation: 12 months for usage events and 12 months for emails, with a monthly clean-up job on
-   blue for Umami. Say yes and I will set up the job.
-7. **Rate-limit counter retention.** Cloudflare's documentation says the counter works in a 10 or 60 second window per
-   location and does not say when it discards it. Recommendation: keep the wording in section 11 as it is.
-8. **Umami region and city.** Section 4 says Umami may keep them. Recommendation: check Umami's settings; if you cannot
+   control rather than a personal one. Add a postal address only if Google Play requires one for your account type. For
+   the crash and usage server, say the country you are based in (section 17), not that it is a computer at your home.
+2. **Check the Data Privacy Framework list.** I could not read the official list (dataprivacyframework.gov). Cloudflare's
+   own page says both that it is certified to the UK Extension and that it will rely on the extension "once it is
+   approved", which does not agree with itself. Recommendation: look up Cloudflare, Inc. and Google LLC on the list (five
+   minutes) and fix section 17 if either is missing.
+3. **Processor agreements.** Section 18 assumes Cloudflare's data processing agreement and Google's data processing terms
+   are accepted on your accounts. Recommendation: confirm in the Cloudflare dashboard and in the AdMob and Firebase consoles.
+4. **Play listing settings** (not yet recorded; see the note on #24 and #25). Recommendation: leave the EU, EEA, UK and
+   Switzerland unticked in the country list; choose a content rating and target audience for a general audience, not
+   designed for children; leave the ad request's child flags unset.
+5. **Google's data disclosure for Play Billing, for the Play data-safety form.** Google's help pages do not settle whether
+   purchase history through Play Billing must be declared by the developer or is covered by the payment-service exemption.
+   The app sets no obfuscated account ID (checked). Recommendation: decide when you fill in the data-safety form (the
+   declaration is the other part of #26); until then section 9 says only what the app does.
+6. **Umami region and city.** Section 4 says Umami may keep them. Recommendation: check Umami's settings; if you cannot
    switch it off, keep the sentence.
-9. **Unsent crash reports on the phone.** The crash library may keep a report until it can send it. This has not been
+7. **Unsent crash reports on the phone.** The crash library may keep a report until it can send it. This has not been
    tested. Recommendation: crash the app with no network, look at the phone's storage, then add one sentence to sections 4
    and 10 with the result.
-10. **Check the Data Privacy Framework list yourself.** I could not read the official list (dataprivacyframework.gov).
-    Cloudflare's own page says both that it is certified to the UK Extension and that it will rely on the extension "once it
-    is approved", which does not agree with itself. Recommendation: look up Cloudflare, Inc. and Google LLC on the list
-    (five minutes) and fix section 17 if either is missing.
-11. **Processor agreements.** Section 18 assumes Cloudflare's data processing agreement and Google's data processing terms
-    are accepted on your accounts. Recommendation: confirm in the Cloudflare dashboard and in the AdMob and Firebase consoles.
-12. **Google's data disclosure for Play Billing.** Not checked. Recommendation: let me read Google's published disclosure and
-    update section 9.
-13. **Age rating and child-directed ads.** Recommendation: rate the app for a general audience, not designed for
-    children; leave the ad request's child flags unset, and say the same in the Play data-safety form.
-14. **NASA pictures load straight from NASA.** NASA sees your IP address. Recommendation: accept it (section 14 says it);
-    if you want it gone later, the Worker can serve the pictures.
-15. **Does Google's consent form show in the UK and Switzerland?** Sections 8 and 20 say the EEA. Recommendation: test
-    with the consent debug geography set to the UK, and change the wording if the form shows there too.
-16. **Lawyer check.** Recommendation: before you offer the app in the EU or UK, pay a privacy lawyer for an hour to read
-    sections 15 to 21. I checked Google, Cloudflare and the EDPB, but I cannot give legal advice.
-17. **Placeholders.** Developer name, country, contact email, effective date, how big changes are announced, the 12-month
-    figures, and the representatives (or delete section 19).
-
+8. **Does California's law apply?** One of its three tests is getting half or more of your revenue from selling or
+   sharing personal information, and personalised ads count as "sharing". Recommendation: section 21 stays either way; check
+   what share of your revenue AdMob gives, for your own records.
+9. **Lawyer check.** Recommendation: before you offer the app in the EU or UK, pay a privacy lawyer for an hour to read
+   sections 15 to 21, and decide then about representatives. I checked Google, Cloudflare and the EDPB, but I cannot give
+   legal advice.
+10. **Crash and usage addresses in the Play build.** Section 4 says the switch exists only in a build that has the
+    addresses (Gradle properties or CI secrets). Recommendation: set them for the Play release, so the switch is there;
+    otherwise section 4 must say the Play version has no such switch.
+11. **Placeholders.** Developer name, country, contact email, effective date, and how big changes are announced.
 
 ## Sources checked
 
