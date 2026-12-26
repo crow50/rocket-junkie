@@ -343,6 +343,9 @@ private fun LoadedPage(
                 }
             }
 
+            // What LL2 lists as planned for this Launch, once a detailed lookup has shown a timeline (#107). Nothing when there is none.
+            detail.timeline?.takeIf { it.steps.isNotEmpty() }?.let { TimelineSection(it, launch, display, why(TIMELINE)) }
+
             // Pictures from NASA's library that matched this mission, when there are any (#31).
             NasaSection(detail.images, onWhy = { openWhy = nasaWhyKey(it) })
 
@@ -385,6 +388,7 @@ internal data class Why(
 private const val SCRUB = "scrub"
 private const val PREVIOUS = "previous"
 private const val ROCKET = "rocket"
+private const val TIMELINE = "timeline"
 private fun streamKey(stream: ApiStream) = "stream:${stream.id}"
 private fun referenceKey(reference: ApiReference) = "reference:${reference.id}"
 
@@ -401,6 +405,7 @@ private fun whys(state: LaunchPageState.Loaded, display: TimeDisplay): Map<Strin
         put(referenceKey(it), Why(referenceLabel(it), it.provenance, statement = referenceStatement(it, resources)))
     }
     detail.rocketDetail?.let { put(ROCKET, Why(stringResource(R.string.rocket_details), it.provenance, statement = stringResource(R.string.statement_rocket))) }
+    detail.timeline?.let { put(TIMELINE, Why(stringResource(R.string.timeline_subject), it.provenance, statement = stringResource(R.string.statement_timeline))) }
     detail.scrub?.let { scrub ->
         scrub.provenance?.let { put(SCRUB, Why(stringResource(R.string.scrub_this_try), it, evidence = scrub.evidence)) }
     }

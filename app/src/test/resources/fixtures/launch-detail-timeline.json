@@ -1,0 +1,391 @@
+{
+  "_synthetic": "Copied from launch-detail-normal.json, with the timeline of a real capture: the 38 steps of Starship Flight 16, taken from Launch Library 2 on 2026-12-19 (backend/test/fixtures/ll2/captured/lookup-detailed-82873f6f-dc68-46bd-a3cb-456a3871ed27.json), as the Worker serves them (docs/api.md, Timeline). The Launch itself is the normal fixture's: Hour precision, 15:00 UTC.",
+  "dataAsOf": "2026-12-14T11:55:00.000Z",
+  "launch": {
+    "id": "1",
+    "name": "Hour precision, Go",
+    "status": "Go for Launch",
+    "statusAbbrev": "Go",
+    "state": "go",
+    "targetTime": "2026-12-14T15:00:00Z",
+    "targetTimePrecision": "Hour",
+    "dateTbd": false,
+    "timeTbd": false,
+    "windowStart": "2026-12-14T15:00:00Z",
+    "windowEnd": "2026-12-14T17:00:00Z",
+    "rocket": "Falcon 9 Block 5",
+    "agency": "Synthetic Agency",
+    "mission": "Synthetic Mission One",
+    "missionDescription": "A synthetic batch of test satellites.",
+    "pad": {
+      "name": "Space Launch Complex 40",
+      "latitude": 28.56194122,
+      "longitude": -80.57735736
+    },
+    "streams": [
+      {
+        "id": "1",
+        "url": "https://example.test/stream1",
+        "title": "Agency webcast",
+        "publisher": "Synthetic Agency TV",
+        "ll2Type": null,
+        "language": "English",
+        "playbackKind": "youtube",
+        "hidden": false,
+        "hiddenReason": null,
+        "live": true,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-lookup",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+        }
+      },
+      {
+        "id": "2",
+        "url": "https://example.test/stream2",
+        "title": "Post on X",
+        "publisher": "Synthetic Agency",
+        "ll2Type": null,
+        "language": null,
+        "playbackKind": "open_link",
+        "hidden": true,
+        "hiddenReason": "Links to X are hidden",
+        "live": false,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-lookup",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+        }
+      },
+      {
+        "id": "3",
+        "url": "https://example.test/stream3",
+        "title": "Fan stream",
+        "publisher": "Synthetic Spaceflight",
+        "ll2Type": null,
+        "language": "German",
+        "playbackKind": "open_link",
+        "hidden": false,
+        "hiddenReason": null,
+        "live": false,
+        "startTime": null,
+        "endTime": null,
+        "provenance": {
+          "class": "Derived",
+          "agent": {
+            "kind": "rule",
+            "name": "stream-match",
+            "version": "1"
+          },
+          "method": "channel+window+mission",
+          "retrievedAt": "2026-12-14T11:30:00.000Z",
+          "sourceUrl": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "id": "1",
+        "url": "https://en.wikipedia.org/wiki/Falcon_9",
+        "title": null,
+        "kind": "wikipedia",
+        "about": "rocket",
+        "aboutName": "Falcon 9",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "rocket.configuration.wiki_url"
+          ]
+        }
+      },
+      {
+        "id": "2",
+        "url": "https://www.google.com/maps?q=28.56194122,-80.57735736",
+        "title": null,
+        "kind": "map",
+        "about": "pad",
+        "aboutName": "Space Launch Complex 40",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "pad.map_url"
+          ]
+        }
+      },
+      {
+        "id": "3",
+        "url": "https://agency.example/",
+        "title": null,
+        "kind": "official",
+        "about": "agency",
+        "aboutName": "Synthetic Agency",
+        "provenance": {
+          "class": "Asserted",
+          "agent": {
+            "kind": "source",
+            "name": "Launch Library 2",
+            "version": null
+          },
+          "method": "ll2-sweep",
+          "retrievedAt": "2026-12-14T10:00:00.000Z",
+          "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/",
+          "fields": [
+            "launch_service_provider.info_url"
+          ]
+        }
+      }
+    ],
+    "scrub": null,
+    "previousLaunchId": null,
+    "nextLaunchId": null,
+    "provenance": {
+      "class": "Asserted",
+      "agent": {
+        "kind": "source",
+        "name": "Launch Library 2",
+        "version": null
+      },
+      "method": "ll2-sweep",
+      "retrievedAt": "2026-12-14T10:00:00.000Z",
+      "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/synthetic/"
+    },
+    "overdueAfter": "2026-12-14T17:00:00.000Z",
+    "timeline": {
+      "steps": [
+        {
+          "offsetSeconds": -3000,
+          "name": "GO for Prop Load",
+          "description": "Launch director verifies go for propellant load"
+        },
+        {
+          "offsetSeconds": -2165,
+          "name": "Stage 2 LOX Load",
+          "description": "Start of liquid oxygen loading in the second stage"
+        },
+        {
+          "offsetSeconds": -2153,
+          "name": "Stage 1 LOX Load",
+          "description": "Start of liquid oxygen loading in the first stage"
+        },
+        {
+          "offsetSeconds": -2094,
+          "name": "Stage 2 LNG Load",
+          "description": "Start of liquid methane loading in the second stage"
+        },
+        {
+          "offsetSeconds": -2035,
+          "name": "Stage 1 LNG Load",
+          "description": "Start of liquid methane loading in the first stage"
+        },
+        {
+          "offsetSeconds": -1300,
+          "name": "Engine Chill",
+          "description": "Start of engine chilling"
+        },
+        {
+          "offsetSeconds": -170,
+          "name": "Stage 1 Propellant Load Complete",
+          "description": "End of propellant loading in the first stage"
+        },
+        {
+          "offsetSeconds": -130,
+          "name": "Stage 2 Propellant Load Complete",
+          "description": "End of propellant loading in the second stage"
+        },
+        {
+          "offsetSeconds": -30,
+          "name": "GO for Launch",
+          "description": "Launch director verifies go for launch"
+        },
+        {
+          "offsetSeconds": -17,
+          "name": "Flame Deflector Activation",
+          "description": "Activation of the flame deflector ahead of engine ignition"
+        },
+        {
+          "offsetSeconds": -3,
+          "name": "Ignition",
+          "description": "Start of the engine ignition sequence"
+        },
+        {
+          "offsetSeconds": 0,
+          "name": "Excitement Guaranteed",
+          "description": "Excitement guaranteed"
+        },
+        {
+          "offsetSeconds": 0,
+          "name": "Liftoff",
+          "description": "First upwards movement of the rocket"
+        },
+        {
+          "offsetSeconds": 58,
+          "name": "Max-Q",
+          "description": "Maximum dynamic pressure"
+        },
+        {
+          "offsetSeconds": 138,
+          "name": "MECO",
+          "description": "Cut-off of the main engine"
+        },
+        {
+          "offsetSeconds": 140,
+          "name": "Stage 2 Separation",
+          "description": "Separation of the second stage from the first"
+        },
+        {
+          "offsetSeconds": 145,
+          "name": "Booster Boostback Burn Startup",
+          "description": "Start of the booster boostback burn"
+        },
+        {
+          "offsetSeconds": 182,
+          "name": "Booster Boostback Burn Shutdown",
+          "description": "End of the booster boostback burn"
+        },
+        {
+          "offsetSeconds": 364,
+          "name": "Stage 1 Landing Burn",
+          "description": "Start of the first stage landing burn"
+        },
+        {
+          "offsetSeconds": 389,
+          "name": "Stage 1 Landing",
+          "description": "Landing of the first stage"
+        },
+        {
+          "offsetSeconds": 488,
+          "name": "SECO-1",
+          "description": "First cut-off of the second engine"
+        },
+        {
+          "offsetSeconds": 1556,
+          "name": "Orbital Insertion Burn Start",
+          "description": "The spacecraft ignites it's engines to insert itself into orbit"
+        },
+        {
+          "offsetSeconds": 1576,
+          "name": "Orbital Insertion Burn End",
+          "description": "The spacecraft cuts its engines after inserting itself into orbit"
+        },
+        {
+          "offsetSeconds": 2087,
+          "name": "Payload Deployment Sequence Start",
+          "description": "Start of the payload deployment sequence"
+        },
+        {
+          "offsetSeconds": 4510,
+          "name": "Payload Deployment Sequence End",
+          "description": "End of the payload deployment sequence."
+        },
+        {
+          "offsetSeconds": 5256,
+          "name": "Starship Return Check",
+          "description": "Check spacecraft health in case an early abort is needed"
+        },
+        {
+          "offsetSeconds": 25373,
+          "name": "Starship Return Check",
+          "description": "Check spacecraft health in case an early abort is needed"
+        },
+        {
+          "offsetSeconds": 74312,
+          "name": "Starship Return Check",
+          "description": "Check spacecraft health in case an early abort is needed"
+        },
+        {
+          "offsetSeconds": 77727,
+          "name": "Deorbit Burn Start",
+          "description": "Start of the ship's deorbit burn"
+        },
+        {
+          "offsetSeconds": 77737,
+          "name": "Deorbit Burn End",
+          "description": "End of the ship's deorbit burn"
+        },
+        {
+          "offsetSeconds": 79801,
+          "name": "Atmospheric Entry",
+          "description": "Start of the atmospheric re-entry"
+        },
+        {
+          "offsetSeconds": 80947,
+          "name": "Starship Transonic",
+          "description": "Starship passing through the transonic regime"
+        },
+        {
+          "offsetSeconds": 80987,
+          "name": "Starship Subsonic",
+          "description": "Starship reaches a subsonic velocity"
+        },
+        {
+          "offsetSeconds": 81111,
+          "name": "Starship Landing Burn",
+          "description": "Start of the Starship orbital stage landing burn"
+        },
+        {
+          "offsetSeconds": 81112,
+          "name": "Landing Flip",
+          "description": "Flip maneuver to set the orientation for landing"
+        },
+        {
+          "offsetSeconds": 81121,
+          "name": "Starship Landing",
+          "description": "Landing of the Starship orbital stage"
+        },
+        {
+          "offsetSeconds": 81128,
+          "name": "Starship Landing",
+          "description": "Landing of the Starship orbital stage"
+        },
+        {
+          "offsetSeconds": 81129,
+          "name": "Starship Catch",
+          "description": "Starship is caught by the tower"
+        }
+      ],
+      "provenance": {
+        "class": "Asserted",
+        "agent": {
+          "kind": "source",
+          "name": "Launch Library 2",
+          "version": null
+        },
+        "method": "timeline",
+        "retrievedAt": "2026-12-14T11:55:00.000Z",
+        "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/00000000-0000-4000-8000-000000000001/"
+      }
+    }
+  }
+}

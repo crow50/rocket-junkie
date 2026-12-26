@@ -55,6 +55,7 @@ ids match Launches in `launches-synthetic.json`, so a row in the list opens its 
 | --- | --- | --- |
 | `launch-detail-normal.json` | 1 | Mission summary, Streams (one hidden, one Derived) and References |
 | `launch-detail-nasa.json` | 1 | The same Launch with two pictures from NASA's library in `images` (#31): real library items, credited `NASA/Jonathan Shaban` and `NASA/Kim Shiflett` |
+| `launch-detail-timeline.json` | 1 | The same Launch with a planned timeline (#107): the 38 steps of the real capture of Starship Flight 16, from T-50m to T+22h32m9s, 21 of them in the first view (T-1h to T+15m). Hour precision, 15:00 UTC |
 | `launch-detail-two-youtube.json` | 1 | As `normal`, but Streams 1 (live) and 3 are both YouTube videos |
 | `launch-detail-rocket.json` | 1 | As `normal`, with a `rocketDetail`: the real Falcon 9 vehicle, a reused booster (B1093, 19th flight) and its planned drone ship landing |
 | `launch-detail-time-tbd.json` | 3 | Time TBD: no countdown |
