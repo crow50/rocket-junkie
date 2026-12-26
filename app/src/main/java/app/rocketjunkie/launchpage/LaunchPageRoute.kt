@@ -25,6 +25,7 @@ import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.InMemorySightingPersistence
 import app.rocketjunkie.visibility.SightingStore
 import app.rocketjunkie.visibility.launchToAskAbout
+import app.rocketjunkie.visibility.sightingContext
 import app.rocketjunkie.weather.InMemoryOwnSkyPersistence
 import app.rocketjunkie.weather.OwnSky
 import app.rocketjunkie.weather.SkyFetcher
@@ -99,10 +100,14 @@ fun LaunchPageRoute(
     val moment = rememberMoment(environment)
     // The same question as the list's, asked here too: this is where the viewer is while watching the stream.
     // Looked at again each minute, as on the list. One answer clears both.
-    val question = remember(state, followed, home, answers, tuned, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
+    val question = remember(state, followed, home, answers, tuned, sky, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
         (state as? LaunchPageState.Loaded)?.detail?.launch
             ?.let { launchToAskAbout(listOf(it), followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned) }
-            ?.let { launch -> SightingQuestion(launch) { answer, reason -> environment.sightings.answer(launch.id, answer, reason) } }
+            ?.let { launch ->
+                SightingQuestion(launch) { answer, reason ->
+                    environment.sightings.answer(launch.id, answer, reason, sightingContext(launch, home, tuned, sky))
+                }
+            }
     }
     LaunchPageScreen(
         state = state,

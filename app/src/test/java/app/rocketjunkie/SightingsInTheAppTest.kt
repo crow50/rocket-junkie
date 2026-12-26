@@ -21,7 +21,10 @@ import app.rocketjunkie.visibility.InMemorySightingPersistence
 import app.rocketjunkie.visibility.Sighting
 import app.rocketjunkie.visibility.SightingAnswer
 import app.rocketjunkie.visibility.SightingStore
+import app.rocketjunkie.visibility.SunPosition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +55,15 @@ class SightingsInTheAppTest {
         composeRule.onNodeWithText("Saw it").performClick()
 
         composeRule.onAllNodesWithText("Did you see", substring = true).assertCountEquals(0)
-        assertEquals(listOf(Sighting("8", SightingAnswer.Skipped), Sighting("9", SightingAnswer.Saw)), SightingsApp.sightings.sightings.value)
+        val answers = SightingsApp.sightings.sightings.value
+        assertEquals(listOf(Sighting("8", SightingAnswer.Skipped), Sighting("9", SightingAnswer.Saw)), answers.map { it.copy(context = null) })
+        // Each answer keeps what the estimate had (#20 part 3): Home is a few km from the pad, at night, sky cover not known.
+        val context = answers.last().context!!
+        assertTrue("distance ${context.distanceKm} km", context.distanceKm in 1..50)
+        assertEquals(SunPosition.Night, context.sun)
+        assertTrue(context.sunElevationDegrees < -18)
+        assertNull(context.skyCoverPercent)
+        assertEquals(0, context.tunedPercent)
         assertEquals(5, SightingsApp.sightings.config.value.tunedPercent)
         // The answer stays on the phone: no request went out for it.
         assertEquals(requestsBefore, SightingsApp.source.etagsSent.size)

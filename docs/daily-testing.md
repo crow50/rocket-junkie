@@ -22,7 +22,8 @@ with "Run workflow". Updating over the installed one keeps your data.
 - **Follow:** star a Launch; the reminders come at 24 h, 1 h and 10 min before.
 - **Did you see it? (#20):** about five minutes after a followed, Likely or Possible Launch lifts off, a card asks. It is
   on the list and on the Launch page, and one answer clears both. Didn't asks why; only "Too far or too low" tunes the
-  distances. Note how long after liftoff it actually appears.
+  distances. Each answer is kept on the phone with the distance to the pad, the sun's elevation, the sky cover (only if
+  "Weather where you are" is on) and the tuning at that moment; nothing of it is sent. Note how long after liftoff it actually appears.
 - **Watch (#7):** the Stream picker lists your phone's language first; the Next up and Live now Watch buttons open the
   same Stream as the picker's first.
 - **Events (#28):** once the Worker has fetched some (docking, spacewalk, landing and the like), the list shows them beside the
@@ -54,7 +55,7 @@ with "Run workflow". Updating over the installed one keeps your data.
 
 - Landing sites' weather (#16) for a drone ship: it moves and has no coordinates, so it has none; a landing zone on land has it.
 - Quiet hours and battery-saver measurements for alerts (#39); a real event alert on your phone (#116: built, never seen); alerts only when the app is in the background (#106).
-- "Did you see it?": the distance and sky context stored with each answer, and the opt-in share switch (rest of #20).
+- "Did you see it?": the opt-in share switch (rest of #20; the context kept with each answer is built, and is only on the phone).
 - Pictures from LL2 and mission patches (#30), live Earth-view streams (later part of #31), and the Launch page's planned timeline (#107)
   and reworked Landing card and Read up (#98, waiting on your answers there).
 - A flight tracker (#55) and a start-to-finish stage tracking (#117).
