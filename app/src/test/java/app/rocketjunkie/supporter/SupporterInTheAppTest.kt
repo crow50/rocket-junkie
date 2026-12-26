@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.FixtureApp
 import app.rocketjunkie.MainActivity
 import app.rocketjunkie.ads.SharedPreferencesAdsRemoved
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,10 +32,18 @@ class SupporterInTheAppTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
+    private var scenario: ActivityScenario<MainActivity>? = null
+
     private fun launch(owns: List<OwnedPurchase>, price: String? = "\u00a34.99") {
         app.billing.query = OwnedQuery.Reached(owns)
         app.billing.priceText = price
-        ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    // A screen left up keeps its animations running and stops every later Compose test in the same JVM from going idle.
+    @After
+    fun closeTheScreen() {
+        scenario?.close()
     }
 
     private val bought = OwnedPurchase(SUPPORTER_PRODUCT_ID, "tok", PurchaseState.PURCHASED, true)
