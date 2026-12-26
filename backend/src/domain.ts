@@ -609,6 +609,32 @@ export async function setRocketDetail(db: D1Database, launchId: number, next: St
     .run();
 }
 
+/** The stored timeline (a JSON list of steps) of each of the given Launches that has one (#107). */
+export async function timelinesFor(db: D1Database, launchIds: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  for (let i = 0; i < launchIds.length; i += 90) {
+    const chunk = launchIds.slice(i, i + 90);
+    const { results } = await db
+      .prepare(`SELECT launch_id, steps FROM launch_timeline WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .bind(...chunk)
+      .all<{ launch_id: number; steps: string }>();
+    for (const r of results) out.set(r.launch_id, r.steps);
+  }
+  return out;
+}
+
+/** Replace a Launch's timeline with what the source now says, recording the retrieval it came from and how many steps could not be read. */
+export async function setTimeline(db: D1Database, launchId: number, steps: string, dropped: number, prov: AssertedInput): Promise<void> {
+  const activityId = await writeActivity(db, prov);
+  await db
+    .prepare(
+      `INSERT INTO launch_timeline (launch_id, steps, dropped, activity_id) VALUES (?, ?, ?, ?)
+       ON CONFLICT (launch_id) DO UPDATE SET steps = excluded.steps, dropped = excluded.dropped, activity_id = excluded.activity_id`,
+    )
+    .bind(launchId, steps, dropped, activityId)
+    .run();
+}
+
 // ---------- reading ----------
 
 const ITEM_SQL: Record<ItemType, string> = {

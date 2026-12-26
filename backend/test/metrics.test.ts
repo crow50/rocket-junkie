@@ -98,7 +98,7 @@ const baseEnv = {
 
 // D1 storage is shared by the tests in a file, and a refused call stores a backoff, so each test starts empty.
 beforeEach(async () => {
-  const tables = ["launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
+  const tables = ["launch_timeline", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await env.DB.batch([...tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)), env.DB.prepare("DELETE FROM sqlite_sequence")]);
 });

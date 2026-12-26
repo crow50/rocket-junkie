@@ -114,7 +114,7 @@ const streamsOf = async (source: string) => {
 };
 
 beforeEach(async () => {
-  const tables = ["yt_match", "yt_video", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
+  const tables = ["yt_match", "yt_video", "launch_timeline", "launch_rocket_detail", "launch_poll_state", "launch_history", "launch_previous", "attachment_field", "attachment", "fact", "launch", "pad",
     "stream", "reference", "prov_derivation", "prov_entity", "prov_activity", "prov_agent", "poll_state", "poll_call"];
   await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
   logs.length = 0;
