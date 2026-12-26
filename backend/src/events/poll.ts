@@ -21,6 +21,8 @@ const ms = (s: string | null) => (s === null ? null : Date.parse(s));
 /** How far back, in days, a just-finished Event is still kept. */
 export const EVENTS_RECENT_DAYS = 3;
 
+const pageRules = (settings: Settings) => ({ linkTypes: settings.referenceLinkTypes, socialHosts: settings.socialHosts });
+
 export interface EventsReport {
   outcome: "skipped" | "ok" | "budget";
   upcoming?: StoreEventsReport;
@@ -66,7 +68,7 @@ export async function pollEvents(deps: {
     if (upcoming.status === 200 && Array.isArray(results)) {
       report.upcoming = await storeEvents({
         db, events: results.flatMap((r) => validateEvent(r) ?? []), now: upcoming.receivedAt, sourceUrl: upcomingUrl,
-        detailed: true, windowDays: settings.windowDays, recentDays: EVENTS_RECENT_DAYS,
+        detailed: true, windowDays: settings.windowDays, recentDays: EVENTS_RECENT_DAYS, pageRules: pageRules(settings),
       });
     }
     // The ones that have just happened, at normal level, if the budget has room for a second call.
@@ -77,7 +79,7 @@ export async function pollEvents(deps: {
       if (previous.status === 200 && Array.isArray(past)) {
         report.previous = await storeEvents({
           db, events: past.flatMap((r) => validateEvent(r) ?? []), now: previous.receivedAt, sourceUrl: previousUrl,
-          detailed: false, windowDays: settings.windowDays, recentDays: EVENTS_RECENT_DAYS,
+          detailed: false, windowDays: settings.windowDays, recentDays: EVENTS_RECENT_DAYS, pageRules: pageRules(settings),
         });
       }
     }

@@ -1,14 +1,18 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { parseSettings } from "../src/ll2/settings";
 import { storeEvents } from "../src/events/store";
 import type { Ll2Event } from "../src/events/shape";
 import { runTick } from "../src/ll2/poller";
-import { parseSettings } from "../src/ll2/settings";
 import upcoming from "./fixtures/ll2/synthetic/upcoming-normal.json";
 
 // GET /events and GET /events/:id (#28), through the Worker's fetch handler, on events stored the way the poller will.
 
 const db = env.DB;
+const RULES = (() => {
+  const s = parseSettings({ APP_NAME: "RocketJunkie", VERSION: "test", CONTACT_URL: "https://example.org/contact" });
+  return { linkTypes: s.referenceLinkTypes, socialHosts: s.socialHosts };
+})();
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-12-10T12:00:00Z");
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -31,7 +35,7 @@ const stream = (url: string, over: Record<string, unknown> = {}) => ({
   url, title: "Webcast", publisher: "NASA", typeId: "1", typeName: "Official Webcast", priority: 10, language: "English", live: false, startTime: null, endTime: null, ...over,
 });
 const store = (events: Ll2Event[], over: Record<string, unknown> = {}) =>
-  storeEvents({ db, events, now: Date.now(), sourceUrl: "https://ll.thespacedevs.com/2.3.0/events/upcoming/", detailed: true, windowDays: 90, recentDays: 3, ...over } as Parameters<typeof storeEvents>[0]);
+  storeEvents({ db, events, now: Date.now(), sourceUrl: "https://ll.thespacedevs.com/2.3.0/events/upcoming/", detailed: true, windowDays: 90, recentDays: 3, pageRules: RULES, ...over } as Parameters<typeof storeEvents>[0]);
 
 beforeEach(async () => {
   await db.batch(["event_reference", "event_stream", "event_launch", "event", "launch_poll_state", "launch", "pad", "poll_state", "poll_call"].map((t) => db.prepare(`DELETE FROM ${t}`)));
@@ -64,7 +68,7 @@ describe("GET /events", () => {
 
   it("leaves out an Event that ended more than a day ago, one marked outside the window, and a withdrawn Stream", async () => {
     await store([
-      event({ id: "1", name: "Ended long ago", date: at(Date.now() - 3 * 24 * HOUR) }),
+      event({ id: "1", name: "Ended long ago", date: at(Date.now() - 60 * HOUR) }),
       event({ id: "2", name: "Ended an hour ago", date: at(Date.now() - 2 * HOUR), durationSeconds: 3600 }),
       event({ id: "3", name: "Got coarser", date: at(Date.now() + 2 * HOUR) }),
       event({ id: "4", name: "Has streams", streams: [stream("https://www.youtube.com/watch?v=bbbbbbbbbbb"), stream("https://www.youtube.com/watch?v=ccccccccccc")] }),
@@ -103,7 +107,7 @@ describe("GET /events", () => {
 
 describe("GET /events/:id", () => {
   it("serves one Event, including one the list no longer shows", async () => {
-    await store([event({ id: "1", name: "Ended long ago", date: at(Date.now() - 3 * 24 * HOUR) })]);
+    await store([event({ id: "1", name: "Ended long ago", date: at(Date.now() - 60 * HOUR) })]);
     const id = (await db.prepare("SELECT id FROM event").first<number>("id"))!;
 
     expect((await body("/events")).events).toEqual([]);
