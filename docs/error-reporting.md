@@ -84,6 +84,14 @@ Off until the user turns it on in Settings, after a dialog that says what it rev
 National Weather Service (a place in the US) or MET Norway (anywhere else, or where the Service does not cover it) for the
 cloud cover forecast where Home is, and uses it as the sky cover in the Visibility estimate.
 
+"A place in the US" is the 50 states, DC and the territories the Service forecasts for (Puerto Rico, the US Virgin Islands, Guam, the
+Northern Mariana Islands, American Samoa) (#169). The phone decides it from Home itself, against a coarse outline built into the app
+(`UsOutline.kt`, made by `scripts/us_outline.py` from Natural Earth's public-domain borders), and the answer never leaves the phone. A
+place in Canada, Mexico, Cuba or anywhere else outside it goes to MET Norway alone: nothing about it is sent to the Service. The outline
+is the US land widened by about 8 km into the sea and cut at every other country's land, then simplified, so near a land border it is
+good to about 3 km: a place closer than that to the Canadian or Mexican border can fall on either side. A 404 from the Service
+still falls back to MET Norway.
+
 - **What is sent:** Home rounded to one decimal place (about 11 km), nothing else about the user. The services also see the
   phone's IP address and the time, as any website does, and a `User-Agent` of `RocketJunkie/<version> (the project's address)`,
   which names the app, not the phone or its owner.
