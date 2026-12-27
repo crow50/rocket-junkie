@@ -85,6 +85,24 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
 
     private var loop: Job? = null
 
+    private val _autoFollowed = MutableStateFlow<Set<String>?>(null)
+
+    /**
+     * The Launches that were followed by themselves right after Home was set or changed (#89), for the line that says so, or null.
+     * Later rounds, as new Launches come on the list, follow quietly: the line says that they will.
+     */
+    val autoFollowed: StateFlow<Set<String>?> = _autoFollowed.asStateFlow()
+
+    /** Unfollows what that line told of, so none of them is followed again by itself, and takes the line away. */
+    fun undoAutoFollow() {
+        _autoFollowed.value?.forEach(environment.follows::unfollow)
+        _autoFollowed.value = null
+    }
+
+    fun dismissAutoFollowed() {
+        _autoFollowed.value = null
+    }
+
     init {
         viewModelScope.launch {
             controller.restore()
@@ -93,12 +111,24 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
         }
         // Each list that arrives, and each change of Home, may make Launches worth following.
         viewModelScope.launch {
+            var lastHome = environment.home.value
+            var homeJustSet = false
             combine(controller.state, environment.home, environment.sightings.config, environment.ownSky.forecast) { state, home, config, sky ->
                 listOf(state, home, config, sky)
             }.collect { (state, home, config, sky) ->
+                // Home set or changed since the app started (not the one read from storage at start): what that follows is told of.
+                if (home != lastHome) {
+                    lastHome = home as GeoPoint?
+                    homeJustSet = home != null
+                    if (home == null) _autoFollowed.value = null
+                }
                 if (state is LaunchListState.Loaded) {
-                    withContext(Dispatchers.IO) {
+                    val newly = withContext(Dispatchers.IO) {
                         environment.follows.autoFollow(visibilitiesAtHome(state.launches, home as GeoPoint?, config as VisibilityConfig, sky as SkyForecast?))
+                    }
+                    if (homeJustSet) {
+                        homeJustSet = false
+                        if (newly.isNotEmpty()) _autoFollowed.value = newly
                     }
                 }
             }

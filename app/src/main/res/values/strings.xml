@@ -80,6 +80,19 @@
     <string name="home_invalid">Enter a latitude from -90 to 90 and a longitude from -180 to 180.</string>
     <string name="home_save">Save</string>
     <string name="home_remove">Remove</string>
+    <string name="home_remove_title">Remove your Home?</string>
+    <string name="home_remove_body">Launches already followed stay followed. New ones will no longer be followed for you.</string>
+    <string name="home_remove_confirm">Remove Home</string>
+    <string name="home_remove_cancel">Cancel</string>
+    <!-- What setting Home followed (#89). -->
+    <plurals name="auto_followed_title">
+        <item quantity="one">Following %d launch that may be visible from here</item>
+        <item quantity="other">Following %d launches that may be visible from here</item>
+    </plurals>
+    <string name="auto_followed_body">New ones that may be visible are followed too. You can unfollow any launch with its star.</string>
+    <string name="auto_followed_undo">Undo</string>
+    <string name="auto_followed_show">Show followed</string>
+    <string name="auto_followed_ok">OK</string>
 
     <!-- Launch list (issue #11) -->
     <string name="list_loading">Loading launches…</string>

@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -85,6 +86,7 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
     var latitude by rememberSaveable { mutableStateOf(saved?.latitude?.let(::formatCoordinate).orEmpty()) }
     var longitude by rememberSaveable { mutableStateOf(saved?.longitude?.let(::formatCoordinate).orEmpty()) }
     var invalid by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<LocationProblem?>(null) }
     // Typing coordinates is the way round, so it stays folded away until asked for or needed.
     var typing by rememberSaveable { mutableStateOf(false) }
@@ -178,15 +180,28 @@ fun HomeRoute(store: HomeStore, onDone: () -> Unit) {
                 savedAs?.let { (savedLatitude, savedLongitude) ->
                     SavedCard(
                         stringResource(R.string.home_saved_at, savedLatitude, savedLongitude),
-                        onRemove = {
-                            stopSearching()
-                            store.clear()
-                            latitude = ""
-                            longitude = ""
-                            invalid = false
-                            savedAs = null
-                        },
+                        onRemove = { confirmRemove = true },
                     )
+                    // Removing Home is asked about (#89): it stops following for you, but what is already followed stays followed.
+                    if (confirmRemove) {
+                        AlertDialog(
+                            onDismissRequest = { confirmRemove = false },
+                            title = { Text(stringResource(R.string.home_remove_title)) },
+                            text = { Text(stringResource(R.string.home_remove_body)) },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmRemove = false
+                                    stopSearching()
+                                    store.clear()
+                                    latitude = ""
+                                    longitude = ""
+                                    invalid = false
+                                    savedAs = null
+                                }) { Text(stringResource(R.string.home_remove_confirm)) }
+                            },
+                            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.home_remove_cancel)) } },
+                        )
+                    }
                 }
                 Button(
                     onClick = {
