@@ -11,8 +11,8 @@ refresh of the list and whenever a Launch is followed or unfollowed.
 
 | Permission to set exact alarms | Alarm | When it arrives |
 |---|---|---|
-| Given (Alarms and reminders, `SCHEDULE_EXACT_ALARM`) | `setExactAndAllowWhileIdle` | **26 ms after its time** (`window=0`, `exactAllowReason=permission`). Android also limits alarms that go off in Doze (about one per 9 minutes per app, from its documentation), so two reminders due together can arrive minutes apart; not measured. |
-| Not given | `setAndAllowWhileIdle` | Android chooses, within a window: **`window=+1h`** for reminders 14 to 15 hours ahead. Delivery not measured; it is expected to be about as late as the plain `set` call used before #39 (2 min 8 s late for a reminder due in 3 min). |
+| Given (Alarms and reminders, `SCHEDULE_EXACT_ALARM`) | `setExactAndAllowWhileIdle` | **26 ms after its time** (`window=0`, `exactAllowReason=permission`). In forced deep Doze, unplugged, screen off: **64 ms after its time**. Android also limits alarms that go off in Doze (about one per 9 minutes per app, from its documentation), so two reminders due together can arrive minutes apart; not measured. |
+| Not given | `setAndAllowWhileIdle` | Android chooses, within a window: **`window=+1h`** for reminders 14 to 15 hours ahead. In forced deep Doze, unplugged, screen off, a reminder due in 7 minutes (`window=+4m59s`) was **14 minutes late**: it came 3 seconds after the phone left Doze, and the phone's log said the alarm was deferred "due to freecess" (Samsung's app freezer) at the end of its window. Out of Doze it is expected to be about as late as the plain `set` call used before #39 (2 min 8 s late for a reminder due in 3 min). |
 
 Measured on a Samsung SM-S928U1 running Android 17 (security patch 2026-11-05), screen on, charging. The
 plain `set` call used before #39 was measured on Android 14: `window=` was 2 min for a reminder due in
@@ -91,7 +91,7 @@ port, which only its owner can read.
 
 ## Not done yet (#39)
 
-- Battery saver and app standby limits are not yet measured. Test plan: follow a Launch due in 15 minutes,
-  turn on battery saver (or `adb shell am set-standby-bucket app.rocketjunkie restricted`), put the phone
-  down with the screen off, and compare the arrival time with `scripts/device/phone alarms`.
+- Doze, with and without the permission to set exact alarms, was measured on 27 Dec. Battery saver and the
+  restricted standby bucket were run by an earlier session on 26 Dec; its log is the only record, see
+  [results-2026-12-27.md](device-tests/results-2026-12-27.md).
 - A second phone from another maker, and a real restart of the test phone.
