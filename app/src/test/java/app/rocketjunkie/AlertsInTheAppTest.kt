@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.rocketjunkie.alerts.FakeAlertScheduler
 import app.rocketjunkie.alerts.FakeExactAlarmSetup
@@ -55,15 +56,74 @@ class AlertsInTheAppTest {
     }
 
     @Test
-    fun notificationsAreAskedForOnceSomethingIsFollowedAndNotBefore() {
+    fun notificationsAreExplainedOnceSomethingIsFollowedAndAndroidIsAskedOnlyAfterContinue() {
         waitFor("Hour precision, Go")
         composeRule.waitForIdle()
         assertNull(requested())
+        composeRule.onAllNodesWithText("Allow notifications?").assertCountEquals(0)
 
         composeRule.onNodeWithContentDescription("Follow Hour precision, Go").performClick()
 
+        waitFor("Allow notifications so reminders and alerts")
+        assertNull(requested())
+
+        pressInTheSheet("Continue")
+
         composeRule.waitUntil(5_000) { requested() != null }
         assertArrayEquals(arrayOf(Manifest.permission.POST_NOTIFICATIONS), requested())
+    }
+
+    /** A sheet's buttons are pressed by their action: a touch may land while it is still sliding in. */
+    private fun pressInTheSheet(label: String) {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    /** Notifications off from the start, as on a phone that has not allowed them: the app reads that on coming to the foreground. */
+    private fun notificationsOff() {
+        val manager = composeRule.activity.getSystemService(android.app.NotificationManager::class.java)
+        shadowOf(manager).setNotificationsEnabled(false)
+        returnToTheApp()
+    }
+
+    private fun returnToTheApp() {
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun maybeLaterAsksAndroidNothingAndTheListSaysNotificationsAreOffWithAWayToTurnThemOn() {
+        notificationsOff()
+        follow()
+        waitFor("Allow notifications so reminders and alerts")
+        composeRule.onAllNodesWithText("Notifications are off").assertCountEquals(0)
+
+        pressInTheSheet("Maybe later")
+
+        assertNull(requested())
+        waitFor("Notifications are off")
+        waitFor("Reminders for the launches you follow will not arrive.")
+        composeRule.onNodeWithText("Open settings").performClick()
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, started.action)
+        assertEquals(composeRule.activity.packageName, started.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+    }
+
+    @Test
+    fun theNoticeGoesWhenNotificationsAreAllowedAndTheAppIsReturnedTo() {
+        notificationsOff()
+        follow()
+        waitFor("Allow notifications so reminders and alerts")
+        pressInTheSheet("Maybe later")
+        waitFor("Notifications are off")
+
+        val manager = composeRule.activity.getSystemService(android.app.NotificationManager::class.java)
+        shadowOf(manager).setNotificationsEnabled(true)
+        returnToTheApp()
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Notifications are off")).fetchSemanticsNodes().isEmpty() }
     }
 
     /** Without this, the app's icon after an alert opened it starts a second copy on top of the first. */

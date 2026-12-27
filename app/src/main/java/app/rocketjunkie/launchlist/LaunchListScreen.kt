@@ -68,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.alerts.NotificationsOff
+import app.rocketjunkie.alerts.NotificationsOffPrompt
 import app.rocketjunkie.ads.AdPlacement
 import app.rocketjunkie.ads.ListAdRow
 import app.rocketjunkie.ads.LocalListAd
@@ -143,6 +145,8 @@ fun LaunchListRoute(
     onWatch: (launchId: String, streamId: String) -> Unit,
     onSetHome: () -> Unit,
     onSettings: () -> Unit,
+    /** The notice that notifications are off while something is followed (#91); null when there is none to show. */
+    notificationsOff: NotificationsOff? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
@@ -183,6 +187,7 @@ fun LaunchListRoute(
         home = home,
         onSetHome = onSetHome,
         lateReminders = exactReminders?.notice,
+        notificationsOff = notificationsOff,
         sightingQuestion = question,
         visibilityConfig = tuned,
         skyForecast = sky,
@@ -274,6 +279,7 @@ fun LaunchListScreen(
     onSetHome: () -> Unit = {},
     /** The notice that reminders can be late, or null when there is none to show. */
     lateReminders: LateReminders? = null,
+    notificationsOff: NotificationsOff? = null,
     /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
     onAllowExactReminders: (() -> Unit)? = null,
     /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
@@ -329,7 +335,7 @@ fun LaunchListScreen(
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
                     is LaunchListState.Loaded -> LoadedList(
-                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders,
+                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff,
                         sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
                     )
                 }
@@ -375,6 +381,7 @@ private fun LoadedList(
     home: GeoPoint?,
     onSetHome: () -> Unit,
     lateReminders: LateReminders?,
+    notificationsOff: NotificationsOff?,
     sightingQuestion: SightingQuestion?,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
@@ -418,6 +425,7 @@ private fun LoadedList(
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if ((strip.isNotEmpty() || liveEvents.isNotEmpty()) && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch, liveEvents) }
         sightingQuestion?.let { item(key = "sighting") { SightingQuestionCard(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
+        notificationsOff?.let { item(key = "notifications-off") { NotificationsOffPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.
         if (LaunchVisibility.NeedsHome in visibilities.values) {

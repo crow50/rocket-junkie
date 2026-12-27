@@ -2,7 +2,10 @@ package app.rocketjunkie
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +39,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.rocketjunkie.alerts.NotificationPermissionPrompt
+import app.rocketjunkie.alerts.NotificationsExplainer
+import app.rocketjunkie.alerts.NotificationsOff
 import app.rocketjunkie.home.HomeRoute
 import app.rocketjunkie.launchlist.LaunchListRoute
 import app.rocketjunkie.launchlist.LaunchListViewModel
@@ -127,15 +133,73 @@ open class MainActivity : ComponentActivity() {
         )
     }
 
-    /** Asks to show notifications once there is something to notify about: a followed Launch. */
-    @SuppressLint("InlinedApi") // only claimed from Android 13, where the permission exists
+    /** Whether the app's own line before Android's notification question is showing (#91). */
+    private var explainingNotifications by mutableStateOf(false)
+
+    /** Bumped when the person has had their say, so the "notifications are off" notice is worked out again. */
+    private var notificationsAnswers by mutableStateOf(0)
+
+    /** What was followed when last looked at, so only a Follow added since asks again. Null until the first look. */
+    private var followedBefore: Set<String>? = null
+
+    /**
+     * Explains notifications once there is something to notify about: a followed Launch (#91). Android's own question follows only
+     * when the person goes on; "Maybe later" asks again at the next Follow, once more at most.
+     */
     private fun askForNotificationsWhenFollowing() {
         if (viewModel.environment.alerts == null) return
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                viewModel.environment.follows.followed.first { it.isNotEmpty() }
-                if (NotificationPermissionPrompt(this@MainActivity).claim()) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                viewModel.environment.follows.followed.collect { now ->
+                    val before = followedBefore
+                    followedBefore = now
+                    val added = if (before == null) now.isNotEmpty() else (now - before).isNotEmpty()
+                    if (added && !explainingNotifications && NotificationPermissionPrompt(this@MainActivity).shouldExplain()) {
+                        explainingNotifications = true
+                    }
+                }
+            }
+        }
+    }
+
+    @SuppressLint("InlinedApi") // only asked from Android 13, where the permission exists
+    private fun continueToNotificationQuestion() {
+        explainingNotifications = false
+        NotificationPermissionPrompt(this).markAsked()
+        notificationsAnswers++
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun notificationsMaybeLater() {
+        explainingNotifications = false
+        NotificationPermissionPrompt(this).declined()
+        notificationsAnswers++
+    }
+
+    /** The notice that notifications are off, while something is followed and the person has had their say. Read again on each return to the app. */
+    @Composable
+    private fun rememberNotificationsOff(following: Boolean): NotificationsOff? {
+        var enabled by remember { mutableStateOf(NotificationManagerCompat.from(this).areNotificationsEnabled()) }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        androidx.compose.runtime.DisposableEffect(lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) enabled = NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
+            }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
+        val answered = notificationsAnswers >= 0 && NotificationPermissionPrompt(this).answered()
+        if (enabled || !following || !answered || explainingNotifications) return null
+        return NotificationsOff {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                )
+            } catch (e: ActivityNotFoundException) {
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                } catch (ignored: Throwable) {
+                    // Nothing left to try.
                 }
             }
         }
@@ -205,6 +269,9 @@ open class MainActivity : ComponentActivity() {
                     LocalListAd provides (adState as? AdSlotState.Ready)?.ad,
                     app.rocketjunkie.watch.LocalWatchChoices provides (application as RocketJunkieApp).watchChoices,
                 ) {
+                    if (explainingNotifications) {
+                        NotificationsExplainer(onContinue = ::continueToNotificationQuestion, onMaybeLater = ::notificationsMaybeLater)
+                    }
                     // The background reaches the screen's edges; what is on it keeps clear of the bars.
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.safeDrawingPadding()) {
@@ -333,9 +400,11 @@ open class MainActivity : ComponentActivity() {
                                 }
                             } else if (id == null) {
                                 beneathHome.SaveableStateProvider(LIST) {
+                                    val followedNow by viewModel.environment.follows.followed.collectAsState()
                                     LaunchListRoute(
                                         viewModel, onOpen = ::open, onWatch = ::watch, onSetHome = ::setHome,
                                         onSettings = { inSettings = true },
+                                        notificationsOff = rememberNotificationsOff(followedNow.isNotEmpty()),
                                     )
                                 }
                             } else {
