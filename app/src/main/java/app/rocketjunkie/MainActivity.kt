@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
@@ -81,10 +82,28 @@ open class MainActivity : ComponentActivity() {
     /** The Stream to watch on that Launch, when the alert was for one going live. */
     private var alertedStreamId by mutableStateOf<String?>(null)
 
-    /** Nothing to do with the answer: reminders are set either way, and show once allowed. */
+    /** Reminders are set either way and show once allowed; the push topics are joined only if the answer is yes (#171). */
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Counted only if the user opted in.
         (application as RocketJunkieApp).errorReporting.record(if (granted) UsageEvent.NotificationsAllowed else UsageEvent.NotificationsDenied)
+        syncPush(following = viewModel.environment.follows.followed.value.isNotEmpty())
+    }
+
+    /** Joins the push topics once something is followed and notifications are allowed, and leaves them when nothing is (#171). */
+    private fun syncPush(following: Boolean) {
+        (application as RocketJunkieApp).push.sync(following, NotificationManagerCompat.from(this).areNotificationsEnabled())
+    }
+
+    /**
+     * Firebase makes a push token for this phone only when the topics are joined, so that waits for the first Follow.
+     * Checked at each return to the app too, so a person who allows notifications in the system settings is joined then.
+     */
+    private fun keepPushInStepWithFollows() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.environment.follows.followed.collect { syncPush(following = it.isNotEmpty()) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -152,6 +171,7 @@ open class MainActivity : ComponentActivity() {
         // Once only: a recreated screen restores its pages, including any an alert opened.
         if (savedInstanceState == null) takeAlert(intent)
         askForNotificationsWhenFollowing()
+        keepPushInStepWithFollows()
         val pages = (application as RocketJunkieApp).launchPageEnvironment()
         // Read before the first frame, so the app never flashes the wrong theme.
         val themes = ThemeStore(this)

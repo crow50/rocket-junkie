@@ -39,6 +39,7 @@ import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
 import app.rocketjunkie.push.FirebaseTopicSubscriber
 import app.rocketjunkie.push.PushSubscription
+import app.rocketjunkie.push.SharedPreferencesJoinedMemory
 import app.rocketjunkie.supporter.BillingGateway
 import app.rocketjunkie.supporter.PlayBilling
 import app.rocketjunkie.supporter.SupporterController
@@ -74,8 +75,14 @@ open class RocketJunkieApp : Application() {
         super.onCreate()
         // Crash reports run only for someone who turned them on, in a build that has a DSN (docs/error-reporting.md).
         errorReporting.start()
-        // Joins the push topic when the app has a Firebase project; does nothing, harmlessly, without one.
-        PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX).start()
+    }
+
+    /**
+     * The push topics (#171). Not joined at start: MainActivity joins them once something is followed and
+     * notifications are allowed, and leaves them when nothing is followed. Does nothing, harmlessly, without a Firebase project.
+     */
+    open val push: PushSubscription by lazy {
+        PushSubscription(FirebaseTopicSubscriber(this), BuildConfig.PUSH_TOPIC_PREFIX, SharedPreferencesJoinedMemory(this))
     }
 
     /**

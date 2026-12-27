@@ -63,6 +63,14 @@
             android:value="true" />
 
         <!--
+          Firebase Messaging makes no token, and Firebase Installations no ID, until the app asks for one: the
+          topics are joined only once the person follows something (#171, PushSubscription).
+        -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
+        <!--
           Crash reports start only when the user opts in (docs/error-reporting.md), so the SDK's own start-up
           is off: with it on, the SDK would start on every launch, whatever the user chose.
         -->
