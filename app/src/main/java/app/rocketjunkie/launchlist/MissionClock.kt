@@ -67,7 +67,7 @@ object MissionClock {
     /**
      * Where the dot is on the ascent sketch (#199): the clock over the time of the last planned ascent step (from a minute to a quarter of an
      * hour after liftoff, as the tracker's window ends), so the dot reaches the end of the curve when the plan's ascent does and stays there.
-     * It is a sketch of the plan on the clock, not a position: Launch Library 2 has no trajectory. Null without such a step.
+     * It is a simulated path drawn from the plan on the clock, not a position: Launch Library 2 has no trajectory. Null without such a step.
      */
     fun arcProgress(elapsed: Duration, ascent: List<TimelineStep>): Float? {
         val end = ascent.filter { it.offsetSeconds in ARC_FROM_SECONDS..ARC_TO_SECONDS }.maxOfOrNull { it.offsetSeconds } ?: return null

@@ -326,14 +326,14 @@ class EventPageTest {
         showWithNotice(choices)
 
         composeRule.onNodeWithText("Watch").performClick()
-        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Videos play through YouTube.", substring = true).assertIsDisplayed()
         assertEquals(emptyList<String>(), played)
 
         tapInTheNotice("Watch here")
         composeRule.waitForIdle()
         assertEquals(listOf("bbbbbbbbbbb"), played)
         assertEquals(app.rocketjunkie.watch.WatchChoice.WATCH_HERE, choices.choice.value)
-        composeRule.onAllNodesWithText("Watching loads YouTube's player.", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Videos play through YouTube.", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -350,7 +350,7 @@ class EventPageTest {
         composeRule.onNodeWithText("Watch").performClick()
         composeRule.waitForIdle()
         assertEquals(2, outside.size)
-        composeRule.onAllNodesWithText("Watching loads YouTube's player.", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Videos play through YouTube.", substring = true).assertCountEquals(0)
         assertEquals(emptyList<String>(), played)
     }
 
@@ -367,7 +367,7 @@ class EventPageTest {
         assertNull(choices.choice.value)
 
         composeRule.onNodeWithText("Watch").performClick()
-        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Videos play through YouTube.", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -375,7 +375,7 @@ class EventPageTest {
         val choices = app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.InMemoryWatchChoicePersistence())
         showWithNotice(choices, watchStreamId = "2")
 
-        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Videos play through YouTube.", substring = true).assertIsDisplayed()
         assertEquals(emptyList<String>(), played)
 
         tapInTheNotice("Watch here")
