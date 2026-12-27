@@ -168,4 +168,24 @@ class StreamPlaybackTest {
         assertEquals("arianespace-fr", StreamPlayback.picker(ariane62, french).first().stream.id)
         assertEquals("esa-en", StreamPlayback.picker(ariane62, english).first().stream.id)
     }
+
+    // US EVA-103, 27 Dec: NASA+ page ranked first, the same broadcast on YouTube second (#180).
+    @Test
+    fun theDefaultStreamIsTheFirstThatPlaysInTheAppAndThePageIsTheFallback() {
+        val nasaPage = stream("https://plus.nasa.gov/scheduled-video/u-s-spacewalk-103/", kind = "open_link", id = "page")
+        val youtube = stream("https://www.youtube.com/watch?v=HTJjdMPllkQ", id = "yt")
+        val entries = StreamPlayback.picker(listOf(nasaPage, youtube), phone = listOf(Locale.US))
+
+        assertEquals(listOf("page", "yt"), entries.map { it.stream.id })
+        assertEquals("yt", StreamPlayback.default(entries)?.stream?.id)
+        assertEquals(embedded("HTJjdMPllkQ"), StreamPlayback.default(entries)?.playback)
+    }
+
+    @Test
+    fun withNoStreamThatPlaysInTheAppTheFirstIsTheDefaultAndNoneGivesNull() {
+        val a = stream("https://example.test/a", kind = "open_link", id = "a")
+        val b = stream("https://example.test/b", kind = "open_link", id = "b")
+        assertEquals("a", StreamPlayback.default(StreamPlayback.picker(listOf(a, b), phone = listOf(Locale.US)))?.stream?.id)
+        assertEquals(null, StreamPlayback.default(emptyList()))
+    }
 }

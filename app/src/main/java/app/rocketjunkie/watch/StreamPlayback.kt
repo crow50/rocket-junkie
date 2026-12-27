@@ -70,6 +70,15 @@ object StreamPlayback {
         PickerEntry(stream, label, of(stream))
     }
 
+    /**
+     * The Stream a page offers before the user chooses one (#180): the first, in the picker's order, that plays
+     * in the app; if none can, the first. So an Official Webcast that is only a page on the publisher's site
+     * (NASA+) is not what Watch opens while the same broadcast plays here from YouTube; the page stays in the
+     * list as the fallback.
+     */
+    fun default(entries: List<PickerEntry>): PickerEntry? =
+        entries.firstOrNull { it.playback is Playback.Embedded } ?: entries.firstOrNull()
+
     /** Our own codes, beside YouTube's: the player's page failed, or never became ready. */
     const val PAGE_ERROR = -2
     const val NEVER_READY = -3

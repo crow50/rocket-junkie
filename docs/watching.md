@@ -24,6 +24,13 @@ Streams marked hidden (links to X) are never offered. The picker keeps the API's
 put first (below). Picking another Stream makes it the one at the top; the same WebView is asked for the new video,
 not rebuilt.
 
+### Which Stream is shown first (#180)
+
+Before the user picks one, a page shows the first Stream, in that order, that plays in the app; only when none can, the
+first Stream. A broadcast can be listed twice, once as a page on the publisher's site (NASA+ for a spacewalk) and once
+on YouTube: the YouTube one is what Watch plays, and the page stays in the list as another Stream that opens outside the
+app. A Stream the user picked, or one the Live now strip passed in, always wins over this default.
+
 ### The phone's language first
 
 `StreamLanguage.order` reorders the API's ranking on the phone (#7). Groups, in order: Streams whose `language` is the
