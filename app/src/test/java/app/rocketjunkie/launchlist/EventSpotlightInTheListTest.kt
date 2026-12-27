@@ -115,8 +115,31 @@ class EventSpotlightInTheListTest {
         show(setOf("16", "1"), listOf(live, later))
 
         assertEventSpotlight("A")
-        composeRule.onNodeWithText("Underway").assertIsDisplayed()
+        composeRule.onNodeWithText("Underway now").assertIsDisplayed()
         composeRule.onNodeWithText("Spacewalk").assertIsDisplayed()
+    }
+
+    // #201: US EVA-103 was in the Live now strip and again as the spotlight card.
+    private fun liveSpacewalk(id: String = "A") = event(id, "Spacewalk Live", NOW.minus(Duration.ofMinutes(30)), duration = Duration.ofHours(6), type = "EVA")
+        .copy(webcastLive = true, streams = listOf(ApiEventStream("s$id", "https://www.youtube.com/watch?v=aaaaaaaaaaa", false, true, "NASA", "youtube")))
+
+    @Test
+    fun aLiveEventInTheStripIsNotAlsoTheSpotlightSoTheCardIsWhatComesNext() {
+        show(setOf("1"), listOf(liveSpacewalk(), later))
+
+        // The strip has it; the spotlight is the next thing, the Launch, and the Event keeps its own row.
+        assertEquals(true, composeRule.onAllNodesWithText("Live now").fetchSemanticsNodes().isNotEmpty())
+        assertLaunchSpotlight()
+        eventSpotlight("A").assertCountEquals(0)
+        composeRule.onNodeWithTag(LaunchListTags.EVENT_ROW_PREFIX + "A").assertIsDisplayed()
+    }
+
+    @Test
+    fun anEventUnderwayWithNoLiveStreamKeepsTheSpotlight() {
+        val noStream = liveSpacewalk().copy(webcastLive = false, streams = emptyList())
+        show(setOf("1"), listOf(noStream, later))
+
+        assertEventSpotlight("A")
     }
 
     @Test

@@ -135,7 +135,7 @@
     <string name="filter_events">Events</string>
     <string name="filter_press_events">Press events</string>
     <string name="event_type_eva">Spacewalk</string>
-    <string name="event_underway">Underway</string>
+    <string name="event_underway">Underway now</string>
     <string name="event_live">Live now</string>
     <string name="event_stream_not_posted">Stream not yet posted</string>
     <string name="event_open_launch">Launch</string>
