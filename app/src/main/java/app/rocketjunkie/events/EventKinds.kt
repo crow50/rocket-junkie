@@ -19,8 +19,11 @@ enum class EventKind {
     ;
 
     companion object {
-        /** What the list shows until the person chooses: every kind, press events too (they were behind a sub-chip until #200). */
-        val DEFAULT: Set<EventKind> = entries.toSet()
+        /**
+         * What the list shows until the person chooses: every kind but press events. They are one tick away in the sheet, but a first view is
+         * not narrowed by anything the person did not choose (EJ, 27 Dec).
+         */
+        val DEFAULT: Set<EventKind> = entries.toSet() - PRESS
 
         fun of(event: ApiEvent): EventKind {
             if (event.group == EventGroup.PRESS) return PRESS

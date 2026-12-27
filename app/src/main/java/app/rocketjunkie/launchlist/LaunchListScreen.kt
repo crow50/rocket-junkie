@@ -508,16 +508,18 @@ private fun LoadedList(
                     // The kinds of Event, behind a sheet (#200): spacewalks, dockings, landings, press events, tests and the rest.
                     val present = remember(events) { events.map { EventKind.of(it) }.distinct().sorted() }
                     val onCount = present.count { it in eventKinds }
+                    // Ticked only when the person has changed it from what the list starts with, so a first view does not look filtered.
+                    val changed = eventKinds != EventKind.DEFAULT
                     FilterChip(
-                        selected = onCount < present.size,
+                        selected = changed,
                         onClick = { choosingKinds = true },
                         label = {
                             Text(
-                                if (onCount < present.size) stringResource(R.string.filter_event_types_some, onCount, present.size)
+                                if (changed && onCount < present.size) stringResource(R.string.filter_event_types_some, onCount, present.size)
                                 else stringResource(R.string.filter_event_types),
                             )
                         },
-                        leadingIcon = if (onCount < present.size) ({ Text("✓") }) else null,
+                        leadingIcon = if (changed) ({ Text("✓") }) else null,
                     )
                     if (choosingKinds) {
                         EventKindsSheet(present, eventKinds, onEventKinds, onDismiss = { choosingKinds = false })

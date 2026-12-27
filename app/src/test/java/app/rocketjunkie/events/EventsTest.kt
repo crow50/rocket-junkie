@@ -118,16 +118,23 @@ class EventsTest {
     private fun shown(filter: EventFilter) = EventListing.rows(everything, filter, NOW, recentFor).map { it.event.id }.sorted()
 
     @Test
-    fun theDefaultViewShowsEveryKindAndOnlyWithStreamEventsThatHaveAVisibleStream() {
-        assertEquals(listOf("dock", "flyby-stream", "press"), shown(EventFilter()))
+    fun theDefaultViewLeavesOutPressEventsAndShowsOnlyWithStreamEventsThatHaveAVisibleStream() {
+        assertEquals(listOf("dock", "flyby-stream"), shown(EventFilter()))
+        assertEquals(EventKind.entries.toSet() - EventKind.PRESS, EventKind.DEFAULT)
+    }
+
+    @Test
+    fun pressEventsComeInWhenTheirKindIsTickedAndCanBeTheOnlyKind() {
+        assertEquals(listOf("dock", "flyby-stream", "press"), shown(EventFilter(kinds = EventKind.entries.toSet())))
+        assertEquals(listOf("press"), shown(eventsOnly.copy(kinds = setOf(EventKind.PRESS))))
     }
 
     // #200: the kinds are ticked in a sheet, and what is not ticked is not shown, in any view.
     @Test
     fun anEventOfAKindThatIsNotTickedIsNotShown() {
-        val noPress = EventKind.entries.toSet() - EventKind.PRESS
-        assertEquals(listOf("dock", "flyby-stream"), shown(EventFilter(kinds = noPress)))
-        assertEquals(listOf("dock", "flyby-stream"), shown(eventsOnly.copy(kinds = noPress)))
+        val noDocking = EventKind.entries.toSet() - EventKind.DOCKING
+        assertEquals(listOf("flyby-stream", "press"), shown(EventFilter(kinds = noDocking)))
+        assertEquals(listOf("flyby-stream", "press"), shown(eventsOnly.copy(kinds = noDocking)))
         assertEquals(listOf("press"), shown(EventFilter(kinds = setOf(EventKind.PRESS))))
         assertEquals(emptyList<String>(), shown(EventFilter(kinds = setOf(EventKind.SPACEWALK))))
     }
