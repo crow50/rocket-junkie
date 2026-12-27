@@ -169,7 +169,7 @@ private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpen
         }
     }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
-    val selected = entries.firstOrNull { it.stream.id == pickedId } ?: entries.firstOrNull()
+    val selected = entries.firstOrNull { it.stream.id == pickedId } ?: StreamPlayback.default(entries)
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
     val embedded = selected?.playback as? Playback.Embedded
     val watching = playing && embedded != null && selected.stream.id == pickedId

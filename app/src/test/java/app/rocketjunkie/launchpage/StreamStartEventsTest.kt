@@ -46,9 +46,10 @@ class StreamStartEventsTest {
 
     private fun show(watchStreamId: String? = null, openLinkStream: Boolean = false) {
         val response = LaunchDetailJson.parse(fixture("launch-detail-two-youtube.json"), NOW)
-        // The best Stream is one the app cannot play itself: it opens in the browser or the YouTube app.
+        // No Stream is one the app can play itself: the best opens in the browser or the YouTube app. (With another that
+        // plays in the app, that one is the default instead: #180.)
         val detail = if (openLinkStream) {
-            response.detail.copy(streams = response.detail.streams.map { if (it.id == "1") it.copy(playbackKind = "open_link", url = "https://example.test/webcast") else it })
+            response.detail.copy(streams = response.detail.streams.map { it.copy(playbackKind = "open_link", url = if (it.id == "1") "https://example.test/webcast" else it.url) })
         } else {
             response.detail
         }

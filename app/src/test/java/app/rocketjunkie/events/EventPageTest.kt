@@ -41,8 +41,8 @@ class EventPageTest {
     private fun provenance(method: String) =
         """{"class":"Asserted","agent":{"kind":"source","name":"Launch Library 2","version":null},"method":"$method","retrievedAt":"2026-12-21T12:00:00.000Z","sourceUrl":"https://ll.thespacedevs.com/2.3.0/events/upcoming/"}"""
 
-    private fun stream(id: String, url: String, live: Boolean = false, hidden: Boolean = false) =
-        """{"id":"$id","url":"$url","title":"NASA coverage $id","publisher":"NASA","ll2Type":{"id":"1","name":"Official Webcast"},"language":"English","playbackKind":"youtube","hidden":$hidden,"live":$live,"provenance":${provenance("vid_urls")}}"""
+    private fun stream(id: String, url: String, live: Boolean = false, hidden: Boolean = false, kind: String = "youtube") =
+        """{"id":"$id","url":"$url","title":"NASA coverage $id","publisher":"NASA","ll2Type":{"id":"1","name":"Official Webcast"},"language":"English","playbackKind":"$kind","hidden":$hidden,"live":$live,"provenance":${provenance("vid_urls")}}"""
 
     private fun body(
         name: String = "Crew-13 Dragon Relocation",
@@ -265,6 +265,28 @@ class EventPageTest {
         val playing = composeRule.onNodeWithTag(app.rocketjunkie.launchpage.WATCH_BOX_TAG).fetchSemanticsNode().boundsInRoot
         assertEquals(idle.width, playing.width, 1f)
         assertEquals(idle.height, playing.height, 1f)
+    }
+
+    // US EVA-103, 27 Dec (#180): the publisher's page was ranked first, the same broadcast on YouTube second.
+    @Test
+    fun watchPlaysTheYouTubeStreamInTheAppEvenWhenAPageOnThePublishersSiteIsRankedFirst() {
+        val state = loaded(
+            body(
+                streams = listOf(
+                    stream("1", "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-103/", kind = "open_link"),
+                    stream("2", "https://www.youtube.com/watch?v=bbbbbbbbbbb"),
+                ),
+            ),
+        )
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(app.rocketjunkie.watch.LocalStreamPlayer provides fakePlayer) {
+                EventPageScreen(state = state, moment = Moment(NOW, elapsedMillis = 5_000), onBack = {}, onRetry = {}, onOpenLaunch = {}, watchStreamId = null)
+            }
+        }
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("bbbbbbbbbbb"), played)
     }
 
     @Test
