@@ -93,6 +93,10 @@ android {
             val testDevice = providers.gradleProperty("rocketjunkie.admobTestDeviceId").getOrElse("")
                 .filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }.take(64)
             buildConfigField("String", "ADMOB_TEST_DEVICE_ID", "\"$testDevice\"")
+            // A debug build and the test phone send usage to their own Umami site, never the live one (#88). With no debug id a
+            // debug build sends none, which is safe. The live id above is not read here.
+            val umamiDebugWebsiteId = providers.gradleProperty("rocketjunkie.umamiWebsiteIdDebug").getOrElse("")
+            buildConfigField("String", "UMAMI_WEBSITE_ID", "\"$umamiDebugWebsiteId\"")
         }
         release {
             manifestPlaceholders["admobAppId"] = admobAppId

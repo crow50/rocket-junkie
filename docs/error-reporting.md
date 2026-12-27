@@ -153,14 +153,19 @@ or both; each unlocks its own part. Give Gradle the values, outside the reposito
 # ~/.gradle/gradle.properties (or the GRADLE_USER_HOME you build with), or -P on the command line
 rocketjunkie.sentryDsn=https://<key>@<public GlitchTip host>/<project id>       # the rocket-junkie-android project
 rocketjunkie.umamiUrl=https://<public host>                                      # https; the app adds /api/send
-rocketjunkie.umamiWebsiteId=<the Umami site's id>
+rocketjunkie.umamiWebsiteId=<the Umami site's id>                                # release builds
+rocketjunkie.umamiWebsiteIdDebug=<a second Umami site's id>                      # debug builds only (#88)
 ```
+
+A **debug build never reads the live site's id**: it sends usage to its own Umami site, so the test phone, CI checks and a
+device run never mix with real users, and a debug build with no debug id sends none. The sites are in
+`umami/README.md` of the workspace (`rocket-junkie-debug`). Device runs add noise to the debug site, never the live one.
 
 An Umami address that is not `https` is refused, except a loopback one (`UmamiConfig`).
 
 **CI builds** get them from the repository's Actions settings, which the workflow passes to Gradle for the APK
-build only: the secret `SENTRY_DSN` and the variables `UMAMI_URL` and `UMAMI_WEBSITE_ID`. Without them the APK has
-no switch, as before.
+build only: the secret `SENTRY_DSN` and the variables `UMAMI_URL` and `UMAMI_WEBSITE_ID_DEBUG` (the CI APK is a debug build, so it
+uses the debug site; the release build is made without a site id). Without them the APK has no switch, as before.
 
 The SDK's own start-up is off in the manifest (`io.sentry.auto-init`), so it never runs on its own. The app
 starts it at launch only if the user has turned the switch on, and `Sentry.close()` stops it as soon as they

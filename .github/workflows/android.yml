@@ -99,7 +99,7 @@ jobs:
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           UMAMI_URL: ${{ vars.UMAMI_URL }}
-          UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
+          UMAMI_WEBSITE_ID_DEBUG: ${{ vars.UMAMI_WEBSITE_ID_DEBUG }}
           PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
         run: |
           ./gradlew --no-daemon assembleDebug \
@@ -107,7 +107,7 @@ jobs:
             "-Procketjunkie.buildDate=$BUILD_DATE" \
             "-Procketjunkie.sentryDsn=$SENTRY_DSN" \
             "-Procketjunkie.umamiUrl=$UMAMI_URL" \
-            "-Procketjunkie.umamiWebsiteId=$UMAMI_WEBSITE_ID" \
+            "-Procketjunkie.umamiWebsiteIdDebug=$UMAMI_WEBSITE_ID_DEBUG" \
             "-Procketjunkie.privacyPolicyUrl=$PRIVACY_POLICY_URL"
 
       # Prints the signing certificate digest so two runs can be compared by eye.
