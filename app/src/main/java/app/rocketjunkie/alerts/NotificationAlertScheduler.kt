@@ -96,15 +96,7 @@ class NotificationAlertScheduler(
                 show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream is live$named$by", alert.streamId)
             }
             is StreamEnded -> show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream ended")
-            is TargetTimeChanged ->
-                show(
-                    alert.launchId,
-                    alert.launchName,
-                    TIME_CHANNEL,
-                    // An Event has a date, not a Target time, and the alert says what kind of thing moved.
-                    (if (isEventAlertKey(alert.launchId)) "${alert.noun ?: "Event"} moved to" else "Target time moved to") +
-                        " ${TIME_FORMAT.format(alert.to.atZone(zone))}",
-                )
+            is TargetTimeChanged -> show(alert.launchId, alert.launchName, TIME_CHANNEL, timeChangeText(alert))
         }
     }
 
@@ -248,6 +240,32 @@ class NotificationAlertScheduler(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /**
+     * What a Target time change says (#103): where it moved from and to, and by how much, so it never reads as nothing. A Launch's
+     * first real time after a placeholder says it is confirmed. The day shows only where the two times are on different days.
+     */
+    private fun timeChangeText(alert: TargetTimeChanged): String {
+        val from = alert.from.atZone(zone)
+        val to = alert.to.atZone(zone)
+        if (alert.confirmed) return "Target time confirmed: ${TIME_FORMAT.format(to)}"
+        val what = if (isEventAlertKey(alert.launchId)) alert.noun ?: "Event" else "Target time"
+        val sameDay = from.toLocalDate() == to.toLocalDate()
+        val fromText = if (sameDay) CLOCK_FORMAT.format(from) else DAY_CLOCK_FORMAT.format(from)
+        val minutes = Duration.between(alert.from, alert.to).toMinutes()
+        return "$what moved from $fromText to ${TIME_FORMAT.format(to)} (${span(kotlin.math.abs(minutes))} ${if (minutes > 0) "later" else "earlier"})"
+    }
+
+    private fun span(minutes: Long): String {
+        val days = minutes / 1440
+        val hours = minutes % 1440 / 60
+        val rest = minutes % 60
+        return when {
+            days > 0 -> if (hours > 0) "$days d $hours h" else "$days d"
+            hours > 0 -> if (rest > 0) "$hours h $rest min" else "$hours h"
+            else -> "$rest min"
+        }
+    }
+
     companion object {
         const val REMINDER_CHANNEL = "reminders"
         const val STATUS_CHANNEL = "status_changes"
@@ -262,6 +280,8 @@ class NotificationAlertScheduler(
         internal const val EXTRA_HELD_KEY = "app.rocketjunkie.alerts.HELD_KEY"
 
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm zzz", Locale.ENGLISH)
+        private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+        private val DAY_CLOCK_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
     }
 }
 

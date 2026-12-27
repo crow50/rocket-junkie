@@ -23,6 +23,19 @@ replay of data we already hold, or for a change between two states that get no a
 TBD before and after). A Launch that gains or loses a time known to the hour is sent, so the phone can
 start or stop its reminders. A tick that finds several changes to one Launch sends one message.
 
+### What the phone announces of a `target-time` change (#103)
+
+The Worker sends every change; the phone decides what a person is told, so its reminders stay exact to the second.
+
+| The change | The alert | The reminders |
+|---|---|---|
+| a move of a minute or more | "Target time moved from 16:01 to 16:10 EST (9 min later)", the day shown only where the two times are on different days | set again |
+| a move under a minute, or a precision change within the same minute | none | set again to the new second |
+| the first real time replacing the placeholder of a Launch that is To Be Confirmed | "Target time confirmed: Mon 21 Dec, 16:01 EST" | set again |
+| any change once the status is Launch in Flight, Payload Deployed, Launch Successful, Launch Failure or Partial Failure (before or after it) | none: the status alert carries the news (LL2 tweaks the actual T-0 for hours after liftoff) | n/a |
+
+An Event's moved date reads the same way, with its kind of thing in place of "Target time".
+
 ### `stream-live` waits for the Streams (#19)
 
 The poll that sees `webcast_live` turn on holds only the Launch, not its Streams: those arrive with the
