@@ -53,17 +53,18 @@ fun interface SkyFetcher {
 }
 
 /**
- * The National Weather Service in the US, MET Norway anywhere else or where the Service does not cover the
- * place: the same two services, and the same reading of them, as the Worker uses for launch pads. Called
- * with the place rounded to one decimal, and with a User-Agent that names the app and the project, never the
- * user. One retry after a 5xx or a dropped connection.
+ * The National Weather Service for a place in the US ([UsArea]), MET Norway for any other and where the Service
+ * does not cover the place (a 404): the same two services, and the same reading of them, as the Worker uses for
+ * launch pads. Whether the place is in the US is decided on the phone from the place itself, and a place outside
+ * it is never sent to the Service. Called with the place rounded to one decimal, and with a User-Agent that names
+ * the app and the project, never the user. One retry after a 5xx or a dropped connection.
  */
 class HttpSkyFetcher(private val http: HttpGet) : SkyFetcher {
     override fun forecast(latitude: Double, longitude: Double, now: Instant): SkyForecast? {
         val lat = roundedForWeather(latitude)
         val lon = roundedForWeather(longitude)
         return try {
-            (if (inNwsArea(lat, lon)) nws(lat, lon, now) else null) ?: metNorway(lat, lon, now)
+            (if (UsArea.contains(latitude, longitude)) nws(lat, lon, now) else null) ?: metNorway(lat, lon, now)
         } catch (e: IOException) {
             null
         } catch (e: JSONException) {
@@ -158,8 +159,5 @@ class HttpSkyFetcher(private val http: HttpGet) : SkyFetcher {
 
     private companion object {
         val DURATION = Regex("""P(?:(\d+)D)?(?:T(?:(\d+)H)?)?""")
-
-        /** Where the National Weather Service forecasts, roughly: the states and territories. A 404 from it still means "not covered". */
-        fun inNwsArea(latitude: Double, longitude: Double) = latitude in 17.0..72.0 && longitude in -180.0..-64.0
     }
 }

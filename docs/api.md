@@ -400,7 +400,10 @@ A field that does not apply to a Launch is `null`; fields are never left out.
 
 The Worker fetches forecast sky cover for the places of upcoming Launches ([#16](https://github.com/crow50/rocket-junkie/issues/16)): their Pads, and the
 landing sites of their boosters that have coordinates. It uses the National Weather Service for a place in the US and MET Norway for any other (or one
-the Service does not cover). It uses public coordinates only, so the services see the Worker's address and a launch or landing site, never a phone or its user.
+the Service does not cover). Here "in the US" is a rectangle around the states and territories (latitude 17 to 72, longitude -180 to
+-64): a Pad in Canada or Mexico inside it is asked of the Service, which has no forecast there and answers 404, and then of MET Norway.
+That is harmless for a Pad, a public place, and the phone's own "Weather where you are" is stricter: it sends a place to the Service
+only if it is in the US itself, by an outline (docs/error-reporting.md). It uses public coordinates only, so the services see the Worker's address and a launch or landing site, never a phone or its user.
 Places within a kilometre of each other are one place: a Pad and a landing site that close (Starship returning to its tower, a landing zone beside its
 pad) share one stored forecast and one fetch, and each reads that forecast at the Launch's Target time.
 A forecast is kept until the service's own `Expires` (kept between 15 minutes and 6 hours); a failed fetch keeps the old
