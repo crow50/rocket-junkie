@@ -288,7 +288,6 @@ class EventPageTest {
 
         assertEquals(listOf("bbbbbbbbbbb"), played)
     }
-    }
 
     @Test
     fun aStreamChosenOnTheStripStartsPlayingWithoutAnotherTap() {
