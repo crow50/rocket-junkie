@@ -29,11 +29,14 @@ import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.visibilityAtHome
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
 import app.rocketjunkie.home.HomeStore
+import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.HttpLaunchSource
 import app.rocketjunkie.launchlist.LaunchListEnvironment
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.LaunchListSettingsStore
 import app.rocketjunkie.launchlist.SharedPreferencesLaunchCache
+import app.rocketjunkie.launchlist.TimelineSource
+import app.rocketjunkie.launchpage.LaunchDetailJson
 import app.rocketjunkie.launchpage.LaunchDetailSource
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
 import app.rocketjunkie.launchpage.SharedPreferencesLaunchDetailCache
@@ -246,6 +249,9 @@ open class RocketJunkieApp : Application() {
         sightings = sightings,
         ownSky = ownSky,
         events = events,
+        timelines = TimelineSource { id ->
+            (source.fetch(id, null) as? FetchResult.Fresh)?.let { LaunchDetailJson.parse(it.body, java.time.Instant.now()).detail.timeline?.steps }
+        },
     )
 
     /** The same for a Launch page, which also reads the list's cache to show something at once. */

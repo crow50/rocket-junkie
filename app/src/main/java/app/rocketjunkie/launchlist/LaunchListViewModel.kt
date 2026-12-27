@@ -6,6 +6,7 @@ import app.rocketjunkie.alerts.LaunchAlerts
 import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.events.EventAlerts
 import app.rocketjunkie.follow.FollowStore
+import app.rocketjunkie.launchpage.TimelineStep
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.follow.visibilitiesAtHome
 import app.rocketjunkie.events.EventsStore
@@ -64,8 +65,15 @@ class LaunchListEnvironment(
     val events: EventsStore = EventsStore(EventSource { FetchResult.Unavailable(offline = false) }),
     /** The same for followed Events (#116): reminders 1 h and 10 min before, and an alert when the date moves. */
     val eventAlerts: LaunchAlerts? = null,
+    /** Where a Launch's planned steps come from, for the spotlight's tracker (#55). None unless the app wires it. */
+    val timelines: TimelineSource = TimelineSource { null },
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
+}
+
+/** A Launch's planned steps (#107), read from its page's data. Blocking; null when they could not be had. */
+fun interface TimelineSource {
+    fun steps(launchId: String): List<TimelineStep>?
 }
 
 class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() {
@@ -101,6 +109,30 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
 
     fun dismissAutoFollowed() {
         _autoFollowed.value = null
+    }
+
+    private val _timelines = MutableStateFlow<Map<String, List<TimelineStep>>>(emptyMap())
+
+    /** The planned steps of the Launches the tracker has needed (#55), by Launch id. */
+    val timelines: StateFlow<Map<String, List<TimelineStep>>> = _timelines.asStateFlow()
+    private val timelineAttempts = HashMap<String, Long>()
+
+    /**
+     * The tracker's Launch is in its window: get its planned steps once (they change rarely), and again after a minute if the first
+     * try found none. A Launch whose lookup shows no steps keeps an empty list, so the tracker is simply absent.
+     */
+    fun needTimeline(launchId: String) {
+        if (_timelines.value.containsKey(launchId)) return
+        val now = environment.elapsedRealtime()
+        synchronized(timelineAttempts) {
+            val last = timelineAttempts[launchId]
+            if (last != null && now - last < RETRY_TIMELINE_MS) return
+            timelineAttempts[launchId] = now
+        }
+        viewModelScope.launch {
+            val steps = withContext(Dispatchers.IO) { environment.timelines.steps(launchId) } ?: return@launch
+            _timelines.value = _timelines.value + (launchId to steps)
+        }
     }
 
     init {
@@ -191,7 +223,9 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
                 environment.events.refresh()
                 // Only fetches when opted in and what is held has expired or is for another place.
                 environment.ownSky.refresh(environment.home.value)
-                delay(_settings.value.refreshEvery.toMillis())
+                // While a Launch is in the tracker's window the list follows it closely, so a liftoff or a hold shows within a minute (#55).
+                val tracking = (controller.state.value as? LaunchListState.Loaded)?.launches?.any { FlightTracker.inWindow(it, environment.wallClock.instant()) } == true
+                delay(if (tracking) minOf(TRACKING_REFRESH_MS, _settings.value.refreshEvery.toMillis()) else _settings.value.refreshEvery.toMillis())
             }
         }
     }
@@ -204,6 +238,11 @@ class LaunchListViewModel(val environment: LaunchListEnvironment) : ViewModel() 
     /** Pull-to-refresh and Retry. */
     fun refresh() {
         viewModelScope.launch { controller.refresh() }
+    }
+
+    private companion object {
+        const val TRACKING_REFRESH_MS = 45_000L
+        const val RETRY_TIMELINE_MS = 60_000L
     }
 
     class Factory(private val environment: LaunchListEnvironment) : ViewModelProvider.Factory {

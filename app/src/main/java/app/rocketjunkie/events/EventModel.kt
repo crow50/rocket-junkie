@@ -219,12 +219,19 @@ object ListEntries {
      *  3. the soonest with a countdown, a Launch or an Event, a Launch winning a tie, so an Overdue Launch or a day-only Event does not
      *     take the place of one still to watch;
      *  4. the first in Next up, by time.
+     * Between 1 and 2, with a [now]: a Launch past its time, not yet confirmed in flight, inside the tracker's window (#55).
      * Both lists are in their own time order already ([LaunchTiming.rows], [EventListing.rows]).
      */
-    fun spotlight(launches: List<app.rocketjunkie.launchlist.LaunchRow>, events: List<EventRow>): ListEntry? {
+    fun spotlight(launches: List<app.rocketjunkie.launchlist.LaunchRow>, events: List<EventRow>, now: java.time.Instant? = null): ListEntry? {
         val nextLaunches = launches.filter { it.group == LaunchGroup.NEXT_UP }
         val nextEvents = events.filter { it.group == LaunchGroup.NEXT_UP }
         nextLaunches.firstOrNull { it.launch.state == app.rocketjunkie.launchlist.LaunchState.IN_FLIGHT }?.let { return ListEntry.OfLaunch(it) }
+        // A Launch past its time with liftoff not yet confirmed, still inside the tracker's window (#55), keeps the card: it is the one to watch,
+        // not an overdue one to look past. Without a clock there is no window to know.
+        if (now != null) {
+            nextLaunches.firstOrNull { it.timing is RowTiming.AwaitingUpdate && app.rocketjunkie.launchlist.FlightTracker.inWindow(it.launch, now) }
+                ?.let { return ListEntry.OfLaunch(it) }
+        }
         nextEvents.firstOrNull { it.timing is RowTiming.Underway }?.let { return ListEntry.OfEvent(it) }
         val countingLaunch = nextLaunches.firstOrNull { it.timing is RowTiming.Countdown }?.let { ListEntry.OfLaunch(it) }
         val countingEvent = nextEvents.firstOrNull { it.timing is RowTiming.Countdown }?.let { ListEntry.OfEvent(it) }
