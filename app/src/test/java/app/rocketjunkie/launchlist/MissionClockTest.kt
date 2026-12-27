@@ -92,4 +92,43 @@ class MissionClockTest {
         assertNull(MissionClock.view(launch(timeTbd = true), steps, at(100)))
         assertTrue(MissionClock.applies(launch(precision = "Minute"), at(100)))
     }
+
+    // #199: the dot on the ascent sketch.
+    @Test
+    fun theDotMovesWithTheClockOverTheTimeOfTheLastPlannedAscentStepAndRestsAtTheEnd() {
+        // The last step in the first quarter hour is "Ship engine cutoff" at T+540.
+        assertEquals(0f, MissionClock.view(launch(), steps, at(0))!!.arc!!, 0.0001f)
+        assertEquals(0.5f, MissionClock.view(launch(), steps, at(270))!!.arc!!, 0.0001f)
+        assertEquals(1f, MissionClock.view(launch(), steps, at(540))!!.arc!!, 0.0001f)
+        assertEquals(1f, MissionClock.view(launch(), steps, at(3_000))!!.arc!!, 0.0001f)
+    }
+
+    @Test
+    fun aStepBeyondTheFirstQuarterHourDoesNotStretchTheSketch() {
+        val onlyLate = listOf(TimelineStep(0, "Liftoff", null), TimelineStep(2_800, "Starlink deploy", null))
+        assertNull(MissionClock.view(launch(), onlyLate, at(100))!!.arc)
+    }
+
+    @Test
+    fun withNoPlanThereIsNoSketch() {
+        assertNull(MissionClock.view(launch(), null, at(100))!!.arc)
+        assertNull(MissionClock.view(launch(), emptyList(), at(100))!!.arc)
+    }
+
+    @Test
+    fun theSketchGoesUpFromTheBottomLeftToTheTopRightAndNeverBackwards() {
+        val start = ascentPoint(0f)
+        val end = ascentPoint(1f)
+        assertEquals(0f, start.first, 0.0001f)
+        assertEquals(1f, start.second, 0.0001f)
+        assertEquals(1f, end.first, 0.0001f)
+        assertTrue(end.second < 0.2f)
+        var previous = start
+        for (i in 1..20) {
+            val p = ascentPoint(i / 20f)
+            assertTrue("x only grows", p.first >= previous.first)
+            assertTrue("y only rises", p.second <= previous.second)
+            previous = p
+        }
+    }
 }

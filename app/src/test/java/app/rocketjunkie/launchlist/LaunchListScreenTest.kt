@@ -395,8 +395,15 @@ class LaunchListScreenTest {
     }
 
     @Test
+    fun theSketchIsThereWithAPlanAndSaysItIsNotWhereTheRocketIs() {
+        showInFlight(ascent)
+        composeRule.onAllNodes(hasText("A sketch of the plan, not where the rocket is.")).assertCountEquals(1)
+    }
+
+    @Test
     fun withNoTimelineItIsTheClockAndTheWordsTimesAreEstimates() {
         showInFlight(steps = null)
+        composeRule.onAllNodes(hasText("A sketch of the plan", substring = true)).assertCountEquals(0)
 
         composeRule.onNodeWithText("T+00:05:00").assertIsDisplayed()
         composeRule.onNodeWithText("Times are estimates.").assertIsDisplayed()

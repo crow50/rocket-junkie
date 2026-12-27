@@ -14,7 +14,13 @@ data class WheelRow(val step: TimelineStep, val state: WheelState, val wait: Dur
  * What the mission clock shows (#198): the T+ time, and the wheel of planned steps around it. [plan] is false when there is no timeline
  * to roll, so only the clock is drawn, with a note that its times are estimates.
  */
-data class MissionClockView(val elapsed: Duration, val rows: List<WheelRow>, val plan: Boolean)
+data class MissionClockView(
+    val elapsed: Duration,
+    val rows: List<WheelRow>,
+    val plan: Boolean,
+    /** How far along the ascent sketch the dot is, 0 to 1 (#199); null when there is no plan to stretch the sketch over, so none is drawn. */
+    val arc: Float? = null,
+)
 
 /**
  * For a Launch that is In Flight with no live stream to watch (#198): a T+ clock from its target time (the actual T-0 Launch Library 2
@@ -51,7 +57,21 @@ object MissionClock {
                 add(if (i == 0) WheelRow(step, WheelState.NEXT, Duration.ofSeconds(step.offsetSeconds - seconds)) else WheelRow(step, WheelState.LATER))
             }
         }
-        return MissionClockView(elapsed, rows, plan = true)
+        return MissionClockView(elapsed, rows, plan = true, arc = arcProgress(elapsed, ascent))
+    }
+
+    /** Ascent steps this close to liftoff or beyond the first quarter hour say nothing about the ascent. */
+    private const val ARC_FROM_SECONDS = 60L
+    private const val ARC_TO_SECONDS = 900L
+
+    /**
+     * Where the dot is on the ascent sketch (#199): the clock over the time of the last planned ascent step (from a minute to a quarter of an
+     * hour after liftoff, as the tracker's window ends), so the dot reaches the end of the curve when the plan's ascent does and stays there.
+     * It is a sketch of the plan on the clock, not a position: Launch Library 2 has no trajectory. Null without such a step.
+     */
+    fun arcProgress(elapsed: Duration, ascent: List<TimelineStep>): Float? {
+        val end = ascent.filter { it.offsetSeconds in ARC_FROM_SECONDS..ARC_TO_SECONDS }.maxOfOrNull { it.offsetSeconds } ?: return null
+        return (elapsed.seconds.toFloat() / end).coerceIn(0f, 1f)
     }
 
     private const val TOLERANCE_SECONDS = 120L
