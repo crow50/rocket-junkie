@@ -364,6 +364,60 @@ class LaunchListScreenTest {
         composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
     }
 
+    // #198: the mission clock for a Launch in flight with no stream. Fixture launch 8 is in flight, 5 minutes after its target time at NOW.
+    private fun showInFlight(steps: List<app.rocketjunkie.launchpage.TimelineStep>?, liveStreamId: String? = null, state: LaunchState = LaunchState.IN_FLIGHT) {
+        val list = loaded()
+        val launches = list.launches.filterNot { it.id == "16" }.map { if (it.id == "8") it.copy(liveStreamId = liveStreamId, state = state, targetTimePrecision = "Second") else it }
+        composeRule.setContent {
+            LaunchListScreen(
+                list.copy(launches = launches), false, moment, LaunchListSettings(), {}, {},
+                timelines = steps?.let { mapOf("8" to it) }.orEmpty(),
+            )
+        }
+    }
+
+    private val ascent = listOf(
+        app.rocketjunkie.launchpage.TimelineStep(0, "Liftoff", null),
+        app.rocketjunkie.launchpage.TimelineStep(62, "Max Q", null),
+        app.rocketjunkie.launchpage.TimelineStep(389, "Booster landing", null),
+        app.rocketjunkie.launchpage.TimelineStep(540, "Ship engine cutoff", null),
+    )
+
+    @Test
+    fun aLaunchInFlightWithNoStreamShowsTheClockAndItsPlannedStepsEachMarkedPlanned() {
+        showInFlight(ascent)
+
+        composeRule.onNodeWithText("T+00:05:00").assertIsDisplayed()
+        composeRule.onNodeWithText("T+1m2s Max Q · planned").assertIsDisplayed()
+        composeRule.onNodeWithText("T+6m29s Booster landing · planned · in 1:29").assertIsDisplayed()
+        composeRule.onNodeWithText("T+9m Ship engine cutoff · planned").assertIsDisplayed()
+        composeRule.onNodeWithText("These steps follow the plan. They are not confirmed.").assertIsDisplayed()
+    }
+
+    @Test
+    fun withNoTimelineItIsTheClockAndTheWordsTimesAreEstimates() {
+        showInFlight(steps = null)
+
+        composeRule.onNodeWithText("T+00:05:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Times are estimates.").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("planned", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun withALiveStreamOrOnceTheTryIsOverThereIsNoMissionClock() {
+        showInFlight(ascent, liveStreamId = "1")
+        composeRule.onAllNodes(hasText("T+00:", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun itsWhySaysTheStepsAreInferredAndNotReported() {
+        showInFlight(ascent)
+
+        composeRule.onNodeWithText("Why am I seeing this?").performClick()
+        composeRule.onNodeWithText("Where the clock and the steps come from").assertIsDisplayed()
+        composeRule.onNodeWithText("They are inferred (Derived), not reported", substring = true).assertIsDisplayed()
+    }
+
     private val events = mutableListOf<UsageEvent>()
 
     @Test
