@@ -72,7 +72,7 @@ class NotificationAlertSchedulerTest {
         scheduler.post(TargetTimeChanged("event:7", "US EVA-103", Instant.parse("2027-03-01T10:00:00Z"), Instant.parse("2027-03-01T15:00:00Z"), "Spacewalk"))
         val shown = shadowOf(notifications).allNotifications.single()
         assertEquals("time_changes", shown.channelId)
-        assertTrue(shown.extras.getString("android.text")!!.startsWith("Spacewalk moved to "))
+        assertEquals("Spacewalk moved from 05:00 to Mon 1 Mar, 10:00 EST (5 h later)", shown.extras.getString("android.text"))
     }
 
     @Test
@@ -132,8 +132,31 @@ class NotificationAlertSchedulerTest {
 
         val shown = shadowOf(notifications).allNotifications.single()
         assertEquals("time_changes", shown.channelId)
-        assertEquals("Target time moved to Sat 6 Mar, 10:30 EST", shown.extras.getString("android.text"))
+        assertEquals("Target time moved from Fri 5 Mar, 07:00 to Sat 6 Mar, 10:30 EST (1 d 3 h later)", shown.extras.getString("android.text"))
         assertEquals("l-42", shadowOf(shown.contentIntent).savedIntent.getStringExtra(MainActivity.EXTRA_LAUNCH_ID))
+    }
+
+    @Test
+    fun aMoveOnTheSameDayShowsTheTimeItMovedFromWithoutTheDayAndSaysByHowMuch() {
+        scheduler.post(TargetTimeChanged("l-42", "Falcon 9", from = Instant.parse("2027-03-05T21:01:00Z"), to = Instant.parse("2027-03-05T21:10:00Z")))
+        scheduler.post(TargetTimeChanged("l-43", "Electron", from = Instant.parse("2027-03-05T21:10:00Z"), to = Instant.parse("2027-03-05T20:55:00Z")))
+
+        val texts = shadowOf(notifications).allNotifications.map { it.extras.getString("android.text") }
+        assertEquals(
+            setOf(
+                "Target time moved from 16:01 to Fri 5 Mar, 16:10 EST (9 min later)",
+                "Target time moved from 16:10 to Fri 5 Mar, 15:55 EST (15 min earlier)",
+            ),
+            texts.toSet(),
+        )
+    }
+
+    @Test
+    fun aPlaceholderReplacedByARealTimeSaysItIsConfirmed() {
+        scheduler.post(
+            TargetTimeChanged("l-42", "Starship", from = Instant.parse("2027-03-05T21:00:00Z"), to = Instant.parse("2027-03-05T21:01:35Z"), confirmed = true),
+        )
+        assertEquals("Target time confirmed: Fri 5 Mar, 16:01 EST", shadowOf(notifications).allNotifications.single().extras.getString("android.text"))
     }
 
     @Test

@@ -76,6 +76,51 @@ class LaunchAlertsTest {
         )
     }
 
+    // #103, from Starship Flight 16 on 21 Dec: LL2 created the try at 21:00:00Z, Minute, To Be Confirmed; SpaceX's real time followed.
+    @Test
+    fun aPlaceholderReplacedByARealTimeIsConfirmedNotMoved() {
+        alerts.onUpdate(update(status = "To Be Confirmed", targetTime = "2027-03-05T21:00:00Z", precision = "Minute"))
+        alerts.onUpdate(update(status = "Go for Launch", targetTime = "2027-03-05T21:01:35Z", precision = "Second"))
+
+        assertEquals(
+            listOf(
+                TargetTimeChanged(
+                    "falcon-1", "Falcon 9 | Starlink 12-3",
+                    from = Instant.parse("2027-03-05T21:00:00Z"), to = Instant.parse("2027-03-05T21:01:35Z"), confirmed = true,
+                ),
+            ),
+            scheduler.posted.filterIsInstance<TargetTimeChanged>(),
+        )
+    }
+
+    @Test
+    fun aMoveOfTwoMinutesStillAlertsAndAMoveUnderAMinuteDoesNotButTheRemindersFollowBoth() {
+        alerts.onUpdate(update(targetTime = "2027-03-05T21:01:35Z"))
+        alerts.onUpdate(update(targetTime = "2027-03-05T21:03:35Z"))
+        assertEquals(1, scheduler.posted.filterIsInstance<TargetTimeChanged>().size)
+
+        alerts.onUpdate(update(targetTime = "2027-03-05T21:03:55Z"))
+        assertEquals(1, scheduler.posted.filterIsInstance<TargetTimeChanged>().size)
+        // The 10 minute reminder is at the new second, though nothing was said.
+        assertEquals(
+            Instant.parse("2027-03-05T20:53:55Z"),
+            scheduler.pendingReminders("falcon-1").first { it.lead == Duration.ofMinutes(10) }.at,
+        )
+    }
+
+    @Test
+    fun noTargetTimeAlertOnceTheLaunchHasLiftedOffOrIsOver() {
+        alerts.onUpdate(update(status = "Go for Launch", targetTime = "2027-03-05T21:10:35Z"))
+        // 21 Dec: the clock was corrected to the real T-0 four minutes after liftoff, and again by a second hours later.
+        alerts.onUpdate(update(status = "Launch in Flight", targetTime = "2027-03-05T21:13:56Z"))
+        alerts.onUpdate(update(status = "Payload Deployed", targetTime = "2027-03-05T21:13:57Z"))
+        alerts.onUpdate(update(status = "Launch Successful", targetTime = "2027-03-05T21:16:00Z"))
+
+        // The status alerts carry the news; there is no Target time alert beside them.
+        assertEquals(emptyList<TargetTimeChanged>(), scheduler.posted.filterIsInstance<TargetTimeChanged>())
+        assertEquals(3, scheduler.posted.filterIsInstance<StatusChanged>().size)
+    }
+
     @Test
     fun statusChangeAlertsOnceEvenIfTheSameMessageArrivesAgain() {
         alerts.onUpdate(update(status = "To Be Confirmed"))

@@ -95,6 +95,29 @@ class PushMessages(
     }
 }
 
+/** LL2's statuses once a Launch has lifted off or is over. The status alert carries the news from then on (#103). */
+private val AFTER_LIFTOFF = setOf("Launch in Flight", "Launch Successful", "Launch Failure", "Launch was a Partial Failure", "Payload Deployed")
+
+private const val TO_BE_CONFIRMED = "To Be Confirmed"
+
+/** A move of the Target time smaller than this is not announced (#103): it does not change what a person reads. */
+private val SMALLEST_ANNOUNCED_MOVE: Duration = Duration.ofMinutes(1)
+
+/** How a change of the Target time is announced (#103). The reminders are set again to the second whichever it is. */
+internal enum class TimeMove { NONE, MOVED, CONFIRMED }
+
+/**
+ * [NONE] once the Launch has lifted off or is over (the status alert carries that, and LL2 tweaks the actual T-0 for hours);
+ * [NONE] for a move under a minute; [CONFIRMED] when a placeholder of a To Be Confirmed Launch is replaced by a time; else [MOVED].
+ */
+internal fun timeMove(previous: LaunchUpdate, now: LaunchUpdate): TimeMove {
+    if (previous.status in AFTER_LIFTOFF || now.status in AFTER_LIFTOFF) return TimeMove.NONE
+    val from = previous.targetTime ?: return TimeMove.NONE
+    val to = now.targetTime ?: return TimeMove.NONE
+    if (Duration.between(from, to).abs() < SMALLEST_ANNOUNCED_MOVE) return TimeMove.NONE
+    return if (previous.status == TO_BE_CONFIRMED && now.noun == null) TimeMove.CONFIRMED else TimeMove.MOVED
+}
+
 /** A T-minus reminder: [lead] before the Target time, shown at [at]. */
 data class Reminder(val launchId: String, val launchName: String, val lead: Duration, val at: Instant, val noun: String? = null)
 
@@ -111,6 +134,8 @@ data class TargetTimeChanged(
     val to: Instant,
     /** For an Event, its kind of thing, for the wording; null for a Launch. */
     val noun: String? = null,
+    /** The first real time replacing a To Be Confirmed placeholder (#103): said as confirmed, not as moved. */
+    val confirmed: Boolean = false,
 ) : ChangeAlert
 
 data class StatusChanged(
@@ -258,7 +283,12 @@ class LaunchAlerts(
             scheduler.post(StatusChanged(update.launchId, update.name, previous.status, update.status))
         }
         if (previous != null && previous.targetTime != target) {
-            scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target, update.noun))
+            when (timeMove(previous, update)) {
+                TimeMove.NONE -> Unit
+                TimeMove.MOVED -> scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target, update.noun))
+                TimeMove.CONFIRMED ->
+                    scheduler.post(TargetTimeChanged(update.launchId, update.name, previous.targetTime!!, target, update.noun, confirmed = true))
+            }
         }
         scheduleReminders(update)
     }
