@@ -30,7 +30,7 @@ with "Run workflow". Updating over the installed one keeps your data.
   launches, in time order, with their type, a Stream marker or "Stream not yet posted", and "Live now" while a webcast is on. Below
   the Followed chip are Launches and Events chips: Launches on shows only launches, Events on only events (and a Press events chip
   appears), neither shows both. Followed shows the events you follow, with the launches you follow. Tapping any event opens its page (#29): the type and name, a countdown (or
-  "Happening now, per the plan"), Watch (the same player and picker as a launch, your language first) or "Stream not yet posted", the
+  "Underway now"), Watch (the same player and picker as a launch, your language first) or "Stream not yet posted", the
   launch it is about, duration, place, description, pages to read, and "where this came from". A page you opened before opens offline. An event
   whose webcast is live also appears in the Live now strip; tapping it opens its page already playing that stream. Follow an event with the star at the top right of its page (#116): you get a reminder
   1 hour and 10 minutes before it starts ("Spacewalk starts in 10 minutes", the type as the Worker gives it), and an alert if its date moves; a

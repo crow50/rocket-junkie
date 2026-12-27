@@ -114,13 +114,13 @@
     <string name="filter_events">Events</string>
     <string name="filter_press_events">Press events</string>
     <string name="event_type_eva">Spacewalk</string>
-    <string name="event_underway">Under way</string>
+    <string name="event_underway">Underway</string>
     <string name="event_live">Live now</string>
     <string name="event_stream_not_posted">Stream not yet posted</string>
     <string name="event_open_launch">Launch</string>
     <string name="event_page_loading">Loading this event…</string>
     <string name="event_page_not_found">We could not find that event.</string>
-    <string name="event_under_way_plan">Happening now, per the plan</string>
+    <string name="event_under_way_plan">Underway now</string>
     <string name="event_duration">Duration</string>
     <string name="event_location">Where</string>
     <string name="event_about">About this event</string>

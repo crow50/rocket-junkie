@@ -206,7 +206,7 @@ class EventPageTest {
         val date = NOW
         val planned = body(date = date, durationSeconds = 3600, streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa")))
         show(loaded(planned), at = inside)
-        composeRule.onNodeWithText("Happening now, per the plan").assertIsDisplayed()
+        composeRule.onNodeWithText("Underway now").assertIsDisplayed()
         composeRule.onAllNodesWithText("Live").assertCountEquals(0)
     }
 
@@ -214,7 +214,7 @@ class EventPageTest {
     fun theLivePillComesOnlyWhenTheWebcastIsOnAndAStreamIsLive() {
         val live = body(date = NOW, durationSeconds = 3600, webcastLive = true, streams = listOf(stream("1", "https://www.youtube.com/watch?v=aaaaaaaaaaa", live = true)))
         show(loaded(live), at = NOW.plus(Duration.ofMinutes(10)))
-        composeRule.onNodeWithText("Happening now, per the plan").assertIsDisplayed()
+        composeRule.onNodeWithText("Underway now").assertIsDisplayed()
         composeRule.onAllNodesWithText("Live", substring = false).assertCountEquals(2) // the page's pill and the Stream's own
     }
 
@@ -258,7 +258,7 @@ class EventPageTest {
     @Test
     fun beforeTheDateAndAfterTheEndItIsNotHappeningNow() {
         show(loaded(body(date = NOW.plus(Duration.ofHours(3)))))
-        composeRule.onAllNodesWithText("Happening now, per the plan").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Underway now").assertCountEquals(0)
     }
 
     @Test

@@ -115,7 +115,7 @@ class EventSpotlightInTheListTest {
         show(setOf("16", "1"), listOf(live, later))
 
         assertEventSpotlight("A")
-        composeRule.onNodeWithText("Under way").assertIsDisplayed()
+        composeRule.onNodeWithText("Underway").assertIsDisplayed()
         composeRule.onNodeWithText("Spacewalk").assertIsDisplayed()
     }
 
