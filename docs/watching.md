@@ -31,6 +31,14 @@ store cookies on it. Two things follow:
   instead, every video that would play in the app opens in YouTube instead (the existing outside path). Cancel starts nothing and
   asks again next time. Settings, "YouTube player notice", says what was chosen and "Show the notice again" forgets it.
 
+**What the WebView stores (checked 27 Dec on the test phone, Android 17, with the debug build of this change; the WebView's own
+data was cleared first).** With the notice showing, no WebView page has been loaded and the cookie store holds nothing. After
+"Watch here" and about 20 seconds of a live stream playing, the store held five cookies, all on `.youtube.com`: `VISITOR_INFO1_LIVE`,
+`VISITOR_PRIVACY_METADATA`, `YSC`, `__Secure-ROLLOUT_TOKEN` and `__Secure-YNID`. So the privacy-enhanced host does not stop YouTube
+storing identifiers once a video plays (the player autoplays as soon as it loads, so a load and a play cannot be told apart here);
+what keeps them off the phone is that nothing loads until the person has said "Watch here". That is why the notice says YouTube
+"may store cookies". The check was a read of `app_webview/Default/Cookies` through `run-as`.
+
 ## Which Streams play in the app
 
 `StreamPlayback.of` decides. A Stream plays in the app when the API marks it `youtube` and a video id can be read
