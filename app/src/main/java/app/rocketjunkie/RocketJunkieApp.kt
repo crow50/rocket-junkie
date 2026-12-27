@@ -124,6 +124,9 @@ open class RocketJunkieApp : Application() {
 
     private val settings by lazy { LaunchListSettingsStore(this) }
 
+    /** What the person chose at the notice before the first video plays in the app (#172). Kept only on this phone. */
+    val watchChoices: app.rocketjunkie.watch.WatchChoices by lazy { app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.SharedPreferencesWatchChoice(this)) }
+
     /** Whether the Supporter pack has removed the ads (#22). Kept only on this phone. */
     open val adsRemoved: AdsRemovedStore by lazy { SharedPreferencesAdsRemoved(this) }
 

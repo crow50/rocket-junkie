@@ -100,6 +100,10 @@ import app.rocketjunkie.watch.Playback
 import app.rocketjunkie.watch.PlayerFailure
 import app.rocketjunkie.watch.StreamLabel
 import app.rocketjunkie.watch.StreamPlayback
+import app.rocketjunkie.watch.LocalWatchChoices
+import app.rocketjunkie.watch.WatchChoice
+import app.rocketjunkie.watch.WatchDecision
+import app.rocketjunkie.watch.WatchNotice
 import app.rocketjunkie.watch.rememberInPictureInPicture
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -204,7 +208,12 @@ private fun LoadedPage(
     // A Stream chosen on the list starts the page already watching it, if the Launch still has it.
     val startWith = entries.firstOrNull { it.stream.id == watchStreamId && it.playback is Playback.Embedded }
     var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
-    var playing by rememberSaveable { mutableStateOf(startWith != null) }
+    val uris = LocalUriHandler.current
+    val choices = LocalWatchChoices.current
+    // A page that opens already on a Stream still asks first, until the notice has been answered (#172).
+    var playing by rememberSaveable { mutableStateOf(startWith != null && choices.decide() == WatchDecision.PLAY_HERE) }
+    // The Stream waiting for the answer to the notice, if the notice is showing.
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
     val usage = LocalUsage.current
     // A page that opens already playing (a live item of the strip, a "Stream is live" alert) is a start too,
@@ -213,31 +222,64 @@ private fun LoadedPage(
     LaunchedEffect(startWith?.stream?.id) {
         if (startWith != null && !openedPlaying) {
             openedPlaying = true
-            usage(UsageEvent.StreamStartedInApp)
+            when (choices.decide()) {
+                WatchDecision.PLAY_HERE -> usage(UsageEvent.StreamStartedInApp)
+                WatchDecision.ASK -> asking = startWith.stream.id
+                WatchDecision.OPEN_IN_YOUTUBE -> {
+                    usage(UsageEvent.StreamStartedExternal)
+                    uris.openWebPage(StreamPlayback.openInYouTube((startWith.playback as Playback.Embedded).videoId))
+                }
+            }
         }
     }
     val selected = entries.firstOrNull { it.stream.id == pickedId } ?: StreamPlayback.default(entries)
     val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
     val embedded = selected?.playback as? Playback.Embedded
     val watching = playing && embedded != null && selected.stream.id == pickedId
-    val uris = LocalUriHandler.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     PictureInPictureWhen(enabled = watching && failure == null && embedded.pictureInPicture == true)
     /** Watching starts at the top of the page, where the player is fully in view. */
+    fun startHere(entry: PickerEntry) {
+        pickedId = entry.stream.id
+        playing = true
+        failed = null
+        usage(UsageEvent.StreamStartedInApp)
+        scope.launch { scroll.animateScrollTo(0) }
+    }
+    fun openInYouTube(playback: Playback.Embedded) {
+        usage(UsageEvent.StreamStartedExternal)
+        uris.openWebPage(StreamPlayback.openInYouTube(playback.videoId))
+    }
     fun watch(entry: PickerEntry) {
         when (val playback = entry.playback) {
-            is Playback.Embedded -> {
-                pickedId = entry.stream.id
-                playing = true
-                failed = null
-                usage(UsageEvent.StreamStartedInApp)
-                scope.launch { scroll.animateScrollTo(0) }
+            is Playback.Embedded -> when (choices.decide()) {
+                WatchDecision.PLAY_HERE -> startHere(entry)
+                WatchDecision.OPEN_IN_YOUTUBE -> openInYouTube(playback)
+                WatchDecision.ASK -> asking = entry.stream.id
             }
             is Playback.OpenLink -> {
                 usage(UsageEvent.StreamStartedExternal)
                 uris.openWebPage(playback.url)
             }
+        }
+    }
+    asking?.let { id ->
+        entries.firstOrNull { it.stream.id == id }?.let { entry ->
+            val playback = entry.playback as Playback.Embedded
+            WatchNotice(
+                onWatchHere = {
+                    choices.answer(WatchChoice.WATCH_HERE)
+                    asking = null
+                    startHere(entry)
+                },
+                onOpenInYouTube = {
+                    choices.answer(WatchChoice.OPEN_IN_YOUTUBE)
+                    asking = null
+                    openInYouTube(playback)
+                },
+                onCancel = { asking = null },
+            )
         }
     }
     val side = if (inPip) 0.dp else 16.dp

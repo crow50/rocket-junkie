@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import app.rocketjunkie.launchlist.CachedLaunches
 import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.Moment
@@ -286,6 +287,99 @@ class EventPageTest {
         composeRule.onNodeWithText("Watch").performClick()
         composeRule.waitForIdle()
 
+        assertEquals(listOf("bbbbbbbbbbb"), played)
+    }
+
+    // #172: the notice before the first video plays in the app.
+    private val outside = mutableListOf<String>()
+    private val noticeStreams = listOf(stream("2", "https://www.youtube.com/watch?v=bbbbbbbbbbb"))
+
+    /** The notice is a sheet in its own window; its buttons are pressed by their action, not by a touch at a point that may still be sliding in. */
+    private fun tapInTheNotice(label: String) {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun showWithNotice(choices: app.rocketjunkie.watch.WatchChoices, watchStreamId: String? = null) {
+        val state = loaded(body(streams = noticeStreams))
+        val uris = object : androidx.compose.ui.platform.UriHandler {
+            override fun openUri(uri: String) {
+                outside += uri
+            }
+        }
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                app.rocketjunkie.watch.LocalStreamPlayer provides fakePlayer,
+                app.rocketjunkie.watch.LocalWatchChoices provides choices,
+                androidx.compose.ui.platform.LocalUriHandler provides uris,
+            ) {
+                EventPageScreen(state = state, moment = Moment(NOW, elapsedMillis = 5_000), onBack = {}, onRetry = {}, onOpenLaunch = {}, watchStreamId = watchStreamId)
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun theFirstWatchAsksAndWatchHereStartsTheVideoAndIsRemembered() {
+        val choices = app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.InMemoryWatchChoicePersistence())
+        showWithNotice(choices)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+        assertEquals(emptyList<String>(), played)
+
+        tapInTheNotice("Watch here")
+        composeRule.waitForIdle()
+        assertEquals(listOf("bbbbbbbbbbb"), played)
+        assertEquals(app.rocketjunkie.watch.WatchChoice.WATCH_HERE, choices.choice.value)
+        composeRule.onAllNodesWithText("Watching loads YouTube's player.", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun openInYouTubeInsteadOpensOutsideAndEveryLaterWatchDoesTheSameWithoutAsking() {
+        val choices = app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.InMemoryWatchChoicePersistence())
+        showWithNotice(choices)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        tapInTheNotice("Open in YouTube instead")
+        composeRule.waitForIdle()
+        assertEquals(listOf("https://www.youtube.com/watch?v=bbbbbbbbbbb"), outside)
+        assertEquals(emptyList<String>(), played)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, outside.size)
+        composeRule.onAllNodesWithText("Watching loads YouTube's player.", substring = true).assertCountEquals(0)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun cancellingTheNoticeStartsNothingAndAsksAgainNextTime() {
+        val choices = app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.InMemoryWatchChoicePersistence())
+        showWithNotice(choices)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        tapInTheNotice("Cancel")
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), played)
+        assertEquals(emptyList<String>(), outside)
+        assertNull(choices.choice.value)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aPageOpenedFromTheStripAsksFirstAndPlaysOnlyAfterWatchHere() {
+        val choices = app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.InMemoryWatchChoicePersistence())
+        showWithNotice(choices, watchStreamId = "2")
+
+        composeRule.onNodeWithText("Watching loads YouTube's player.", substring = true).assertIsDisplayed()
+        assertEquals(emptyList<String>(), played)
+
+        tapInTheNotice("Watch here")
+        composeRule.waitForIdle()
         assertEquals(listOf("bbbbbbbbbbb"), played)
     }
 

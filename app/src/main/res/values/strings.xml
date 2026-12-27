@@ -236,6 +236,17 @@
     <string name="stream_none_hint">We\'ll show one here when it\'s listed.</string>
     <string name="stream_third_party">Third-party · matched by us</string>
     <string name="open_in_youtube">Open in YouTube</string>
+    <!-- The notice before the first video plays in the app (#172). -->
+    <string name="watch_notice_title">Watch in the app?</string>
+    <string name="watch_notice_body">Watching loads YouTube\'s player. YouTube (Google) can see your IP address and may store cookies on your phone.</string>
+    <string name="watch_notice_here">Watch here</string>
+    <string name="watch_notice_youtube">Open in YouTube instead</string>
+    <string name="watch_notice_cancel">Cancel</string>
+    <string name="watch_choice_title">YouTube player notice</string>
+    <string name="watch_choice_asked">Shown before the first video plays in the app.</string>
+    <string name="watch_choice_here">You chose Watch here. Videos play in the app.</string>
+    <string name="watch_choice_youtube">You chose Open in YouTube. Videos open outside the app.</string>
+    <string name="watch_choice_forget">Show the notice again</string>
     <string name="player_not_embeddable">This video can\'t be played here.</string>
     <string name="player_unavailable">This video isn\'t available.</string>
     <string name="player_failed">The video couldn\'t be played.</string>

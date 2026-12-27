@@ -52,6 +52,7 @@ import app.rocketjunkie.ads.LocalListAd
 import app.rocketjunkie.ads.UmpConsent
 import app.rocketjunkie.settings.SettingsScreen
 import app.rocketjunkie.settings.PrivacyChoicesOption
+import app.rocketjunkie.settings.WatchNoticeOption
 import app.rocketjunkie.settings.SupporterOption
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
@@ -199,7 +200,11 @@ open class MainActivity : ComponentActivity() {
             RocketJunkieTheme(dark) {
                 // Screens count what only they can see (a stream starting) through this, like everything else here: only if the user opted in.
                 val adState by (application as RocketJunkieApp).ads.state.collectAsState()
-                CompositionLocalProvider(LocalUsage provides reporting::record, LocalListAd provides (adState as? AdSlotState.Ready)?.ad) {
+                CompositionLocalProvider(
+                    LocalUsage provides reporting::record,
+                    LocalListAd provides (adState as? AdSlotState.Ready)?.ad,
+                    app.rocketjunkie.watch.LocalWatchChoices provides (application as RocketJunkieApp).watchChoices,
+                ) {
                     // The background reaches the screen's edges; what is on it keeps clear of the bars.
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.safeDrawingPadding()) {
@@ -266,6 +271,7 @@ open class MainActivity : ComponentActivity() {
                                     val app = application as RocketJunkieApp
                                     val home by app.homeStore.updates.collectAsState()
                                     val supporter by app.supporter.state.collectAsState()
+                                    val watchChoice by app.watchChoices.choice.collectAsState()
                                     val settingsScope = rememberCoroutineScope()
                                     // The price comes from Play each time Settings opens: it varies by region and is never written here.
                                     LaunchedEffect(Unit) { app.supporter.loadPrice() }
@@ -314,6 +320,7 @@ open class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                         },
+                                        watchNotice = WatchNoticeOption(watchChoice) { app.watchChoices.forget() },
                                         supporter = SupporterOption(
                                             supporter = supporter.supporter,
                                             price = supporter.price,
