@@ -85,6 +85,7 @@ import app.rocketjunkie.events.EventFilter
 import app.rocketjunkie.events.ApiEvent
 import app.rocketjunkie.events.eventFollowKey
 import app.rocketjunkie.follow.FollowButton
+import app.rocketjunkie.launchpage.TimelineStep
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
@@ -150,6 +151,7 @@ fun LaunchListRoute(
 ) {
     val state by viewModel.state.collectAsState()
     val autoFollowed by viewModel.autoFollowed.collectAsState()
+    val timelines by viewModel.timelines.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val moment = rememberMoment(viewModel.environment)
@@ -190,6 +192,8 @@ fun LaunchListRoute(
         lateReminders = exactReminders?.notice,
         notificationsOff = notificationsOff,
         autoFollowed = autoFollowed?.let { AutoFollowedNotice(it.size, viewModel::undoAutoFollow, viewModel::dismissAutoFollowed) },
+        timelines = timelines,
+        onNeedTimeline = viewModel::needTimeline,
         sightingQuestion = question,
         visibilityConfig = tuned,
         skyForecast = sky,
@@ -284,6 +288,9 @@ fun LaunchListScreen(
     notificationsOff: NotificationsOff? = null,
     /** What setting Home followed, with Undo (#89); null when there is none to say. */
     autoFollowed: AutoFollowedNotice? = null,
+    /** The planned steps of the Launches the tracker has needed (#55), by Launch id, and the ask for one. */
+    timelines: Map<String, List<TimelineStep>> = emptyMap(),
+    onNeedTimeline: (String) -> Unit = {},
     /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
     onAllowExactReminders: (() -> Unit)? = null,
     /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
@@ -339,7 +346,7 @@ fun LaunchListScreen(
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
                     is LaunchListState.Loaded -> LoadedList(
-                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed,
+                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed, timelines, onNeedTimeline,
                         sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
                     )
                 }
@@ -387,6 +394,8 @@ private fun LoadedList(
     lateReminders: LateReminders?,
     notificationsOff: NotificationsOff?,
     autoFollowed: AutoFollowedNotice?,
+    timelines: Map<String, List<TimelineStep>>,
+    onNeedTimeline: (String) -> Unit,
     sightingQuestion: SightingQuestion?,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
@@ -415,7 +424,12 @@ private fun LoadedList(
         EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
     }
     // The next item, a Launch or an Event, from what the chips leave in the list (#156).
-    val spotlight = ListEntries.spotlight(rows, eventRows)
+    val spotlight = ListEntries.spotlight(rows, eventRows, moment.wall)
+    // The tracker (#55): for the spotlight Launch only, while it is in its window, from its planned steps (asked for when it enters it).
+    val trackedLaunch = (spotlight as? ListEntry.OfLaunch)?.row?.launch
+    val inTrackerWindow = trackedLaunch?.let { FlightTracker.inWindow(it, moment.wall) } == true
+    LaunchedEffect(trackedLaunch?.id, inTrackerWindow) { if (inTrackerWindow) trackedLaunch?.let { onNeedTimeline(it.id) } }
+    val tracker = trackedLaunch?.let { FlightTracker.view(it, timelines[it.id], moment.wall) }
     val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
         rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
@@ -504,7 +518,7 @@ private fun LoadedList(
                 item(key = spotlight.key) {
                     when (spotlight) {
                         is ListEntry.OfLaunch ->
-                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast)
+                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast, tracker)
                         is ListEntry.OfEvent ->
                             EventSpotlightCard(spotlight.row, display, onOpenEvent, eventFollowKey(spotlight.row.event.id) in followed, onFollow)
                     }
@@ -567,6 +581,7 @@ private fun SpotlightCard(
     onChangeHome: () -> Unit,
     onResetTuning: () -> Unit,
     skyForecast: SkyForecast?,
+    tracker: TrackerView? = null,
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
@@ -594,6 +609,7 @@ private fun SpotlightCard(
                     TimingText(timing, display)
                 }
                 estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
+                tracker?.let { FlightTrackerPanel(it) }
                 val url = launch.watchUrl
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

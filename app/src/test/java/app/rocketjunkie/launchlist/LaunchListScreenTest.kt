@@ -295,6 +295,75 @@ class LaunchListScreenTest {
         composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()
     }
 
+    // #55: the tracker on the spotlight card, while the Launch is in its window.
+    private val plan = listOf(
+        app.rocketjunkie.launchpage.TimelineStep(-600, "Propellant load complete", null),
+        app.rocketjunkie.launchpage.TimelineStep(0, "Liftoff", null),
+        app.rocketjunkie.launchpage.TimelineStep(145, "Boostback burn", null),
+    )
+
+    private fun showTracked(minutesToTarget: Long, state: LaunchState = LaunchState.GO, steps: List<app.rocketjunkie.launchpage.TimelineStep>? = plan, onNeed: (String) -> Unit = {}) {
+        val list = loaded()
+        val target = moment.wall.plusSeconds(minutesToTarget * 60)
+        val launches = list.launches.filterNot { it.id == "8" || it.id == "16" }.map {
+            if (it.id == "13") it.copy(targetTime = target, targetTimePrecision = "Minute", dateTbd = false, timeTbd = false, state = state, overdue = false) else it
+        }
+        composeRule.setContent {
+            LaunchListScreen(
+                list.copy(launches = launches), false, moment, LaunchListSettings(), {}, {},
+                timelines = steps?.let { mapOf("13" to it) }.orEmpty(), onNeedTimeline = onNeed,
+            )
+        }
+    }
+
+    @Test
+    fun theSpotlightInItsWindowShowsThePlannedStepTheNextOneAndThatItIsOnlyThePlan() {
+        showTracked(minutesToTarget = 5)
+
+        composeRule.onNodeWithText("Planned now: Propellant load complete (T-10m)").assertIsDisplayed()
+        composeRule.onNodeWithText("Next: Liftoff in 5:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Following the plan and the clock, not live tracking.").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Liftoff not confirmed")).assertCountEquals(0)
+    }
+
+    @Test
+    fun afterT0WithoutConfirmationItSaysLiftoffIsNotConfirmed() {
+        showTracked(minutesToTarget = -1)
+
+        composeRule.onNodeWithText("Liftoff not confirmed").assertIsDisplayed()
+        composeRule.onNodeWithText("Planned now: Liftoff (T+0)").assertIsDisplayed()
+    }
+
+    @Test
+    fun itsOwnWhyExplainsThatTheStepIsInferredAndNotReported() {
+        showTracked(minutesToTarget = 5)
+
+        composeRule.onNodeWithText("Why am I seeing this?").performClick()
+        composeRule.onNodeWithText("Where this step comes from").assertIsDisplayed()
+        composeRule.onNodeWithText("It is inferred (Derived), not reported", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun noTrackerOutsideTheWindowOnAHoldOrWithoutASchedule() {
+        showTracked(minutesToTarget = 120)
+        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aHoldStopsItAndAMissingTimelineShowsNone() {
+        showTracked(minutesToTarget = 5, state = LaunchState.HOLD)
+        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun theSpotlightInItsWindowAsksForItsStepsAndOneOutsideDoesNot() {
+        val asked = mutableListOf<String>()
+        showTracked(minutesToTarget = 5, steps = null, onNeed = { asked += it })
+        composeRule.waitForIdle()
+        assertEquals(listOf("13"), asked)
+        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+    }
+
     private val events = mutableListOf<UsageEvent>()
 
     @Test

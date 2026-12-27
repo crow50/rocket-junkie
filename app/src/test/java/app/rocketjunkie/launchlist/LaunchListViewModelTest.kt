@@ -273,4 +273,31 @@ class LaunchListViewModelTest {
         assertEquals(null, vm.autoFollowed.value)
         vm.onHidden()
     }
+
+    // #55: the planned steps are fetched once for a Launch the tracker needs, not on every redraw.
+    @Test
+    fun theTrackersStepsAreFetchedOnceForALaunch() {
+        var calls = 0
+        val withTimelines = LaunchListEnvironment(
+            source = FakeSource(fresh("launches-synthetic.json")),
+            cache = MemoryCache(),
+            settings = { LaunchListSettings(refreshEvery = Duration.ofMinutes(5)) },
+            wallClock = MutableClock(NOW),
+            elapsedRealtime = MutableElapsed(),
+            timelines = TimelineSource { id ->
+                calls++
+                listOf(app.rocketjunkie.launchpage.TimelineStep(-60, "Terminal count $id", null))
+            },
+        )
+        val vm = LaunchListViewModel(withTimelines)
+
+        vm.needTimeline("13")
+        pump(300)
+        vm.needTimeline("13")
+        vm.needTimeline("13")
+        pump(300)
+
+        assertEquals(1, calls)
+        assertEquals("Terminal count 13", vm.timelines.value.getValue("13").single().name)
+    }
 }
