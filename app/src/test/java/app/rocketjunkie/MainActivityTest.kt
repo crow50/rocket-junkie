@@ -195,6 +195,12 @@ class MainActivityTest {
         waitFor("A synthetic batch of test satellites.")
     }
 
+    @Test
+    fun theTestAppNeverStartsTheRealAdSdk() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<FixtureApp>()
+        assertTrue(app.nativeAdSource !is app.rocketjunkie.ads.AdMobSource)
+    }
+
     private companion object {
         const val STATUS_BAR = 100
     }
@@ -206,6 +212,16 @@ open class FixtureApp : RocketJunkieApp() {
 
     /** Play is a fake here (#22): no billing connection is opened. */
     override val billing: FakeBilling = FakeBilling()
+
+    /**
+     * No ad, and no Google code: the real source starts the AdMob SDK, whose own worker threads race Robolectric's reset and
+     * sometimes fail every test of a run with "Could not initialize class android.app.AppOpsManager".
+     */
+    override val nativeAdSource: app.rocketjunkie.ads.NativeAdSource = object : app.rocketjunkie.ads.NativeAdSource {
+        override suspend fun initialize() = Unit
+
+        override suspend fun load(): app.rocketjunkie.ads.ListAd? = null
+    }
 
     /** The body `GET /events` answers with, or null for no Events (the default); a test app that wants Events says so. */
     protected open val eventsBody: String? = null
