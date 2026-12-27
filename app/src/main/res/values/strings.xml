@@ -321,8 +321,11 @@
     <!-- One native ad in the list (#21) -->
     <string name="ad_badge">Ad</string>
     <string name="ad_description">Advertisement: %1$s</string>
-    <string name="ad_privacy_options">Ad privacy options</string>
-    <string name="ad_privacy_options_detail">Change your choice about ads</string>
+    <string name="privacy_choices">Your privacy choices</string>
+    <string name="privacy_choices_detail_form">Opens Google\'s form, where you can change your choice about ads</string>
+    <string name="privacy_choices_detail_android">Opens Android\'s ad settings, where you can reset your advertising ID or turn off personalised ads</string>
+    <string name="privacy_choices_sheet_body">This phone would not open Android\'s ad settings from here. To reset or delete your advertising ID, or to turn off ad personalisation, open your phone\'s Settings and look for Ads under Privacy or Google. Ads in this app come from Google AdMob, and nothing about your choice is sent to us.</string>
+    <string name="privacy_choices_sheet_close">Close</string>
     <!-- The Supporter pack (#22) -->
     <string name="supporter_section">Support Rocket Junkie</string>
     <string name="supporter_buy">Support Rocket Junkie</string>

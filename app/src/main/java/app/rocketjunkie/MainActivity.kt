@@ -44,10 +44,14 @@ import app.rocketjunkie.launchpage.LaunchPageRoute
 import app.rocketjunkie.settings.OwnSkyOption
 import app.rocketjunkie.settings.QuietHoursOption
 import app.rocketjunkie.ads.AdConsent
+import app.rocketjunkie.ads.AndroidAdSettings
+import app.rocketjunkie.ads.PrivacyChoice
+import app.rocketjunkie.ads.privacyChoice
 import app.rocketjunkie.ads.AdSlotState
 import app.rocketjunkie.ads.LocalListAd
 import app.rocketjunkie.ads.UmpConsent
 import app.rocketjunkie.settings.SettingsScreen
+import app.rocketjunkie.settings.PrivacyChoicesOption
 import app.rocketjunkie.settings.SupporterOption
 import app.rocketjunkie.telemetry.ErrorReportsOption
 import app.rocketjunkie.telemetry.LocalUsage
@@ -299,8 +303,17 @@ open class MainActivity : ComponentActivity() {
                                             quietHours = it
                                             app.quietHoursStore.save(it)
                                         },
-                                        // The way back to the consent form, where the law asks for one (the EEA).
-                                        adPrivacyOptions = if (consent.privacyOptionsRequired) consent::showPrivacyOptions else null,
+                                        // For everyone who sees ads (#170): Google's form where its consent flow says one is required, Android's ad settings elsewhere.
+                                        privacyChoices = privacyChoice(adsRemoved = supporter.supporter, formRequired = consent.privacyOptionsRequired)?.let { choice ->
+                                            PrivacyChoicesOption(choice) {
+                                                if (choice == PrivacyChoice.GOOGLE_FORM) {
+                                                    consent.showPrivacyOptions()
+                                                    true
+                                                } else {
+                                                    AndroidAdSettings(this@MainActivity).open()
+                                                }
+                                            }
+                                        },
                                         supporter = SupporterOption(
                                             supporter = supporter.supporter,
                                             price = supporter.price,
