@@ -41,7 +41,8 @@ class UsageEventsFromTheAppTest {
         follows.autoFollow(mapOf("a" to Visibility.Likely, "b" to Visibility.Possible, "c" to Visibility.Unlikely))
         follows.autoFollow(mapOf("a" to Visibility.Likely, "c" to Visibility.Unlikely))
 
-        assertEquals(listOf(UsageEvent.AutoFollowed), events)
+        // One round of two Launches is one event, with the size of the round in its bucket (#89).
+        assertEquals(listOf(UsageEvent.AutoFollowed, UsageEvent.AutoFollowedFew), events)
     }
 
     @Test

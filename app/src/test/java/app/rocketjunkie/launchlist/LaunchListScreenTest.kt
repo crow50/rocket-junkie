@@ -255,6 +255,43 @@ class LaunchListScreenTest {
         }
     }
 
+    // #89: what setting Home followed.
+    private fun showWithAutoFollowed(count: Int, undone: () -> Unit = {}, dismissed: () -> Unit = {}) = composeRule.setContent {
+        LaunchListScreen(
+            loaded(), false, moment, LaunchListSettings(), {}, {},
+            autoFollowed = AutoFollowedNotice(count, undone, dismissed),
+        )
+    }
+
+    @Test
+    fun theLineSaysHowManyWereFollowedAndThatNewOnesAreToo() {
+        showWithAutoFollowed(3)
+        composeRule.onNodeWithText("Following 3 launches that may be visible from here").assertIsDisplayed()
+        composeRule.onNodeWithText("New ones that may be visible are followed too.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun oneLaunchIsInTheSingular() {
+        showWithAutoFollowed(1)
+        composeRule.onNodeWithText("Following 1 launch that may be visible from here").assertIsDisplayed()
+    }
+
+    @Test
+    fun undoAndOkReportTheirTapsAndShowFollowedFiltersTheListToWhatIsFollowed() {
+        var undone = 0
+        var dismissed = 0
+        showWithAutoFollowed(2, { undone++ }, { dismissed++ })
+
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithText("OK").performClick()
+        assertEquals(1, undone)
+        assertEquals(1, dismissed)
+
+        composeRule.onNodeWithText("Show followed").performClick()
+        // The Followed chip is on: nothing is followed in this list, so it says so.
+        composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()
+    }
+
     private val events = mutableListOf<UsageEvent>()
 
     @Test

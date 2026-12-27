@@ -85,7 +85,10 @@ class FollowStore(
             newlyFollowed = chosen
             current + chosen.associateWith { FollowRecord(FollowSource.Auto) }
         }
-        if (newlyFollowed.isNotEmpty()) onEvent(UsageEvent.AutoFollowed)
+        if (newlyFollowed.isNotEmpty()) {
+            onEvent(UsageEvent.AutoFollowed)
+            onEvent(if (newlyFollowed.size <= 3) UsageEvent.AutoFollowedFew else UsageEvent.AutoFollowedMany)
+        }
         return newlyFollowed
     }
 

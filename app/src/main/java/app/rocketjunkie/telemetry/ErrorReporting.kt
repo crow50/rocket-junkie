@@ -104,6 +104,10 @@ enum class UsageEvent(val eventName: String, val toGlitchTip: Boolean = false, v
     /** A Launch was followed by hand, followed by itself (Likely or Possible), or unfollowed. Never which Launch. */
     Followed("followed"),
     AutoFollowed("auto_followed"),
+
+    /** How many a round of auto-following followed, in buckets (#89), so the rule's effect can be judged. Never which Launches. */
+    AutoFollowedFew("auto_followed_1_to_3"),
+    AutoFollowedMany("auto_followed_4_or_more"),
     Unfollowed("unfollowed"),
 
     /** Home was set or cleared. Never where. */

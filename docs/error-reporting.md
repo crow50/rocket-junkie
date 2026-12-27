@@ -50,6 +50,7 @@ Where each goes:
 `screen_watch` (`/watch`) only says that the Watch screen was shown (a page opened with a Stream chosen). It is not a stream start: a start is one of the `stream_started_*` events, and the Watch panel on an ordinary Launch page never produces `/watch`. None of these says which Launch, Stream, publisher or video.
 | `followed`, `auto_followed`, `unfollowed` | A Launch was followed by hand, by the Visibility rule (one event per round), or unfollowed. Only when something changed. |
 | `home_set`, `home_cleared` | Home was set or cleared. Never where. |
+| `auto_followed_1_to_3`, `auto_followed_4_or_more` | Beside `auto_followed`: how many Launches that round of auto-following followed, in two buckets ([#89](https://github.com/crow50/rocket-junkie/issues/89)). Never which. |
 | `sighting_saw`, `sighting_did_not_see`, `sighting_skipped` | The answer to "Did you see it?". Never which Launch. |
 | `theme_changed` | The theme was changed. Never to which. |
 | `notifications_allowed`, `notifications_denied` | The answer to the system's question about notifications, asked once when something is first followed. The alerts funnel: a follow with the answer "denied" can never remind (#87). |

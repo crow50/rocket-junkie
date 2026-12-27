@@ -149,6 +149,7 @@ fun LaunchListRoute(
     notificationsOff: NotificationsOff? = null,
 ) {
     val state by viewModel.state.collectAsState()
+    val autoFollowed by viewModel.autoFollowed.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val moment = rememberMoment(viewModel.environment)
@@ -188,6 +189,7 @@ fun LaunchListRoute(
         onSetHome = onSetHome,
         lateReminders = exactReminders?.notice,
         notificationsOff = notificationsOff,
+        autoFollowed = autoFollowed?.let { AutoFollowedNotice(it.size, viewModel::undoAutoFollow, viewModel::dismissAutoFollowed) },
         sightingQuestion = question,
         visibilityConfig = tuned,
         skyForecast = sky,
@@ -280,6 +282,8 @@ fun LaunchListScreen(
     /** The notice that reminders can be late, or null when there is none to show. */
     lateReminders: LateReminders? = null,
     notificationsOff: NotificationsOff? = null,
+    /** What setting Home followed, with Undo (#89); null when there is none to say. */
+    autoFollowed: AutoFollowedNotice? = null,
     /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
     onAllowExactReminders: (() -> Unit)? = null,
     /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
@@ -335,7 +339,7 @@ fun LaunchListScreen(
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
                     is LaunchListState.Loaded -> LoadedList(
-                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff,
+                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed,
                         sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
                     )
                 }
@@ -382,6 +386,7 @@ private fun LoadedList(
     onSetHome: () -> Unit,
     lateReminders: LateReminders?,
     notificationsOff: NotificationsOff?,
+    autoFollowed: AutoFollowedNotice?,
     sightingQuestion: SightingQuestion?,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
@@ -425,6 +430,18 @@ private fun LoadedList(
         // The strip is about what is on now, so it stays out of the view of followed Launches.
         if ((strip.isNotEmpty() || liveEvents.isNotEmpty()) && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch, liveEvents) }
         sightingQuestion?.let { item(key = "sighting") { SightingQuestionCard(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
+        autoFollowed?.let { notice ->
+            item(key = "auto-followed") {
+                AutoFollowedPrompt(
+                    notice,
+                    onShowFollowed = {
+                        followedOnly = true
+                        notice.onDismiss()
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+        }
         notificationsOff?.let { item(key = "notifications-off") { NotificationsOffPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.

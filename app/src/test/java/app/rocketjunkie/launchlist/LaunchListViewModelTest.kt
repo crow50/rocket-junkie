@@ -201,4 +201,76 @@ class LaunchListViewModelTest {
     private fun LaunchListEnvironment.withInterval(interval: Duration) = LaunchListEnvironment(
         source, cache, { LaunchListSettings(refreshEvery = interval) }, wallClock, elapsedRealtime,
     )
+
+    // #89: setting Home follows the Launches that may be visible from there, and the list says how many, with Undo.
+    private val padNear = GeoPoint(28.56, -80.58)
+
+    private fun homeEnvironment(home: MutableStateFlow<GeoPoint?>, follows: FollowStore) = LaunchListEnvironment(
+        source = FakeSource(fresh("launches-synthetic.json")),
+        cache = MemoryCache(),
+        settings = { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
+        wallClock = MutableClock(NOW),
+        elapsedRealtime = MutableElapsed(),
+        follows = follows,
+        home = home,
+    )
+
+    @Test
+    fun settingHomeSaysWhatItFollowedAndUndoUnfollowsExactlyThoseForGood() {
+        val home = MutableStateFlow<GeoPoint?>(null)
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val vm = LaunchListViewModel(homeEnvironment(home, follows))
+        vm.onVisible()
+        pump(600)
+        assertEquals(null, vm.autoFollowed.value)
+
+        home.value = padNear
+        pump(600)
+        val told = vm.autoFollowed.value
+        assertTrue("told of $told", told != null && told.isNotEmpty())
+        assertEquals(told, follows.followed.value)
+
+        vm.undoAutoFollow()
+        assertEquals(null, vm.autoFollowed.value)
+        assertEquals(emptySet<String>(), follows.followed.value)
+        // The next list does not follow them again by itself: they were decided about.
+        pump(800)
+        assertEquals(emptySet<String>(), follows.followed.value)
+        vm.onHidden()
+    }
+
+    @Test
+    fun aHomeAlreadySetWhenTheAppStartsFollowsQuietlyAndSaysNothing() {
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val vm = LaunchListViewModel(homeEnvironment(MutableStateFlow<GeoPoint?>(padNear), follows))
+        vm.onVisible()
+        pump(800)
+
+        assertTrue(follows.followed.value.isNotEmpty())
+        assertEquals(null, vm.autoFollowed.value)
+        vm.onHidden()
+    }
+
+    @Test
+    fun dismissingTheLineKeepsWhatWasFollowedAndRemovingHomeTakesTheLineAway() {
+        val home = MutableStateFlow<GeoPoint?>(null)
+        val follows = FollowStore(InMemoryFollowPersistence())
+        val vm = LaunchListViewModel(homeEnvironment(home, follows))
+        vm.onVisible()
+        pump(600)
+        home.value = padNear
+        pump(600)
+        val kept = follows.followed.value
+        assertTrue(vm.autoFollowed.value != null)
+
+        vm.dismissAutoFollowed()
+        assertEquals(null, vm.autoFollowed.value)
+        assertEquals(kept, follows.followed.value)
+
+        home.value = null
+        pump(300)
+        assertEquals(kept, follows.followed.value)
+        assertEquals(null, vm.autoFollowed.value)
+        vm.onHidden()
+    }
 }

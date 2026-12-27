@@ -21,6 +21,7 @@ import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.visibility.GeoPoint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +115,15 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Location saved").assertIsDisplayed()
         composeRule.onNodeWithText("28.39, -80.6").assertIsDisplayed()
         composeRule.onNodeWithText("Remove").performClick()
+        // It asks first (#89), and says what stays.
+        composeRule.onNodeWithText("Remove your Home?").assertIsDisplayed()
+        composeRule.onNodeWithText("Launches already followed stay followed.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+        assertNotNull(store.home())
+        composeRule.onNodeWithText("Location saved").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.onNodeWithText("Remove Home").performClick()
 
         assertNull(store.home())
         composeRule.onAllNodes(hasText("28.39")).assertCountEquals(0)
