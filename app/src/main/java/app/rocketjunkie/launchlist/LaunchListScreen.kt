@@ -423,8 +423,21 @@ private fun LoadedList(
     val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, pressToo) {
         EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
     }
-    // The next item, a Launch or an Event, from what the chips leave in the list (#156).
-    val spotlight = ListEntries.spotlight(rows, eventRows, moment.wall)
+    // Events with a Stream live now sit in the strip too, unless the chips narrow the list to launches.
+    val liveEvents = remember(events, filter.showEvents) { if (filter.showEvents) LiveEvents.of(events) else emptyList() }
+    val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
+        LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
+    }
+    // The next item, a Launch or an Event, from what the chips leave in the list (#156). What the Live now strip already shows is not also
+    // the spotlight (#201): the card is then the next thing to come. The strip is not shown for the followed view, so nothing is left out there.
+    val inStrip = remember(strip, liveEvents, followedOnly) {
+        if (followedOnly) emptySet() else strip.filterIsInstance<StripItem.Live>().mapTo(HashSet()) { it.launch.id } + liveEvents.map { "event-" + it.event.id }
+    }
+    val spotlight = ListEntries.spotlight(
+        rows.filterNot { it.launch.id in inStrip },
+        eventRows.filterNot { "event-" + it.event.id in inStrip },
+        moment.wall,
+    )
     // The tracker (#55): for the spotlight Launch only, while it is in its window, from its planned steps (asked for when it enters it).
     val trackedLaunch = (spotlight as? ListEntry.OfLaunch)?.row?.launch
     val inTrackerWindow = trackedLaunch?.let { FlightTracker.inWindow(it, moment.wall) } == true
@@ -437,11 +450,6 @@ private fun LoadedList(
         rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
     fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
-    // Events with a Stream live now sit in the strip too, unless the chips narrow the list to launches.
-    val liveEvents = remember(events, filter.showEvents) { if (filter.showEvents) LiveEvents.of(events) else emptyList() }
-    val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
-        LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
-    }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
