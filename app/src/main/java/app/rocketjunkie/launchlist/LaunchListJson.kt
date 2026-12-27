@@ -66,6 +66,7 @@ object LaunchListJson {
             state = state,
             overdue = overdue,
             watchUrl = watchUrl(o, phone),
+            watchStreamId = playableStreamId(o, phone),
             liveStreamId = liveStreamId(o, phone),
             previousLaunchId = text(o, "previousLaunchId"),
             padWeather = padWeather(o),
@@ -111,6 +112,11 @@ object LaunchListJson {
     /** The first Stream, in that order, that may be shown. */
     private fun watchUrl(o: JSONObject, phone: List<Locale>): String? =
         showableStreams(o, phone).firstNotNullOfOrNull { text(it, "url") }
+
+    /** The id of the first showable Stream, in that order, that plays in the app: a `youtube` Stream whose address gives a video id (#90). */
+    private fun playableStreamId(o: JSONObject, phone: List<Locale>): String? = showableStreams(o, phone)
+        .filter { text(it, "playbackKind") == "youtube" && text(it, "url")?.let(app.rocketjunkie.watch.StreamPlayback::embeddedVideoId) != null }
+        .firstNotNullOfOrNull { text(it, "id") }
 
     /**
      * The id of the first showable Stream that is live and plays in the app. The API's `live` is

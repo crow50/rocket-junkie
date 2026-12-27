@@ -487,7 +487,7 @@ private fun LoadedList(
                 item(key = spotlight.key) {
                     when (spotlight) {
                         is ListEntry.OfLaunch ->
-                            SpotlightCard(spotlight.row, display, onOpen, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast)
+                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast)
                         is ListEntry.OfEvent ->
                             EventSpotlightCard(spotlight.row, display, onOpenEvent, eventFollowKey(spotlight.row.event.id) in followed, onFollow)
                     }
@@ -543,6 +543,7 @@ private fun SpotlightCard(
     row: LaunchRow,
     display: TimeDisplay,
     onOpen: (String) -> Unit,
+    onWatch: (launchId: String, streamId: String) -> Unit,
     followed: Boolean,
     onFollow: (String, Boolean) -> Unit,
     estimate: VisibilityEstimate?,
@@ -580,14 +581,22 @@ private fun SpotlightCard(
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (url != null) {
+                        // A Stream that plays in the app plays there, from the Launch's page, as from the Live now strip (#90); only one that
+                        // cannot goes outside, and says so with an arrow.
+                        val inApp = launch.watchStreamId
+                        val outsideLabel = stringResource(R.string.watch_outside_description)
                         Button(
                             onClick = {
-                                usage(UsageEvent.StreamStartedExternal)
-                                uris.openWebPage(url)
+                                if (inApp != null) {
+                                    onWatch(launch.id, inApp)
+                                } else {
+                                    usage(UsageEvent.StreamStartedExternal)
+                                    uris.openWebPage(url)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Flame, contentColor = Color.White),
-                            modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(R.string.watch), fontWeight = FontWeight.Bold) }
+                            modifier = Modifier.weight(1f).then(if (inApp == null) Modifier.semantics { contentDescription = outsideLabel } else Modifier),
+                        ) { Text(stringResource(if (inApp != null) R.string.watch else R.string.watch_outside), fontWeight = FontWeight.Bold) }
                     } else {
                         Surface(color = Color.White.copy(alpha = 0.10f), contentColor = SkyText, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.stream_none), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(12.dp))

@@ -94,6 +94,9 @@ object StreamPlayback {
     /** Where "Open in YouTube" goes: the video's own page, which the YouTube app takes when installed. */
     fun openInYouTube(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
 
+    /** The video id of a YouTube address that plays in the app, or null for any other (the list uses it to know which Stream plays here). */
+    fun embeddedVideoId(url: String): String? = videoIdOf(url)
+
     /** The id in `watch?v=`, `youtu.be/`, `/live/` and `/embed/` addresses of YouTube itself; null for any other. */
     private fun videoIdOf(url: String): String? {
         val uri = try {

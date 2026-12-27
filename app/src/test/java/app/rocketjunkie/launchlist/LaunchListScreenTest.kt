@@ -240,9 +240,12 @@ class LaunchListScreenTest {
     private val opened = mutableListOf<String>()
 
     /** The list without the Launch in flight or the one 30 minutes out, so Launch 13 leads. */
-    private fun showSpotlight(watchUrl: String? = null) {
+    private val watched = mutableListOf<Pair<String, String>>()
+
+    private fun showSpotlight(watchUrl: String? = null, watchStreamId: String? = null) {
         val state = loaded()
-        val launches = state.launches.filterNot { it.id == "8" || it.id == "16" }.map { if (it.id == "13") it.copy(watchUrl = watchUrl) else it }
+        val launches = state.launches.filterNot { it.id == "8" || it.id == "16" }
+            .map { if (it.id == "13") it.copy(watchUrl = watchUrl, watchStreamId = watchStreamId) else it }
         val uris = object : UriHandler {
             override fun openUri(uri: String) {
                 opened += uri
@@ -250,7 +253,7 @@ class LaunchListScreenTest {
         }
         composeRule.setContent {
             CompositionLocalProvider(LocalUriHandler provides uris, LocalUsage provides { events += it }) {
-                LaunchListScreen(state.copy(launches = launches), false, moment, LaunchListSettings(), {}, {})
+                LaunchListScreen(state.copy(launches = launches), false, moment, LaunchListSettings(), {}, {}, onWatch = { id, stream -> watched += id to stream })
             }
         }
     }
@@ -262,10 +265,34 @@ class LaunchListScreenTest {
         showSpotlight(watchUrl = "https://example.test/watch")
         assertEquals(emptyList<UsageEvent>(), events)
 
-        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Watch ↗").performClick()
 
         assertEquals(listOf("https://example.test/watch"), opened)
         assertEquals(listOf(UsageEvent.StreamStartedExternal), events)
+    }
+
+    // #90: the same Stream does the same thing from the card as from its page.
+    @Test
+    fun watchingFromTheSpotlightPlaysTheStreamThatPlaysInTheAppFromTheLaunchPageAndLeavesNothingOutside() {
+        showSpotlight(watchUrl = "https://www.youtube.com/watch?v=aaaaaaaaaaa", watchStreamId = "7")
+
+        composeRule.onNodeWithText("Watch").performClick()
+
+        assertEquals(listOf("13" to "7"), watched)
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(emptyList<UsageEvent>(), events)
+        composeRule.onAllNodes(hasText("Watch ↗")).assertCountEquals(0)
+    }
+
+    @Test
+    fun aStreamThatCannotPlayInTheAppGoesOutsideAndTheButtonSaysSoWithAnArrowAndInWords() {
+        showSpotlight(watchUrl = "https://plus.nasa.gov/scheduled-video/x/")
+
+        composeRule.onNodeWithText("Watch ↗").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Watch, opens outside the app").performClick()
+
+        assertEquals(listOf("https://plus.nasa.gov/scheduled-video/x/"), opened)
+        assertEquals(emptyList<Pair<String, String>>(), watched)
     }
 
     @Test
@@ -273,7 +300,7 @@ class LaunchListScreenTest {
         showSpotlight(watchUrl = "https://example.test/watch")
 
         assertEquals(true, rowTexts("13").contains("T-02:00:00"))
-        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Watch ↗").performClick()
         assertEquals(listOf("https://example.test/watch"), opened)
     }
 
@@ -281,7 +308,7 @@ class LaunchListScreenTest {
     fun theSpotlightsFollowControlSitsBesideWatchClearOfTheCardsDrawing() {
         showSpotlight(watchUrl = "https://example.test/watch")
 
-        val watch = composeRule.onNodeWithText("Watch").fetchSemanticsNode().boundsInRoot
+        val watch = composeRule.onNodeWithText("Watch ↗").fetchSemanticsNode().boundsInRoot
         val follow = composeRule.onNodeWithContentDescription("Follow Unseen status").fetchSemanticsNode().boundsInRoot
         assertTrue("follow $follow, watch $watch", follow.center.y in watch.top..watch.bottom)
         assertTrue("follow $follow, watch $watch", follow.left >= watch.right)
