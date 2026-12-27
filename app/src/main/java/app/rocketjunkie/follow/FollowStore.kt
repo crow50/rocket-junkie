@@ -44,6 +44,24 @@ class FollowStore(
 
     override fun isFollowed(launchId: String): Boolean = synchronized(lock) { records[launchId]?.following == true }
 
+    /**
+     * The next try of a scrubbed Launch is followed as the scrubbed one was (#102), once: if the user already decided about it
+     * (followed it, unfollowed it, dismissed it) nothing changes. A scrubbed Launch the user unfollowed or dismissed does not carry.
+     */
+    override fun carryOver(from: String, to: String): Boolean {
+        var carried = false
+        change { current ->
+            val previous = current[from]
+            if (previous?.following != true || to in current) {
+                current
+            } else {
+                carried = true
+                current + (to to FollowRecord(previous.source))
+            }
+        }
+        return carried
+    }
+
     /** Follows by hand. A Launch the user had unfollowed is followed again. */
     fun follow(launchId: String) = change(UsageEvent.Followed) { it + (launchId to FollowRecord(FollowSource.Manual)) }
 
