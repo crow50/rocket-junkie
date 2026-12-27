@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -446,6 +447,9 @@ internal fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: (
 }
 
 /** What the Watch panel is doing. */
+/** The box the Watch card and the player share, for the test that they are the same size (#179). */
+internal const val WATCH_BOX_TAG = "watch-box"
+
 internal sealed interface WatchMode {
     /** Nothing playing: the panel invites a tap. */
     data object Idle : WatchMode
@@ -490,7 +494,7 @@ internal fun WatchPanel(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The panel's own sky shows until the player is ready, so the change is not a flash of black. It is
             // behind the player and covered by it: nothing is ever drawn in front of the player.
-            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds().testTag(WATCH_BOX_TAG)) {
                 Sky(skySeed, Modifier.matchParentSize())
                 LocalStreamPlayer.current.Player(
                     videoId = mode.videoId,
@@ -522,15 +526,10 @@ internal fun WatchPanel(
         }
         return
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .let { if (stream != null && mode is WatchMode.Idle) it.clickable(onClick = onWatch) else it },
-    ) {
-        Sky(skySeed, Modifier.matchParentSize())
-        CompositionLocalProvider(LocalContentColor provides SkyText) {
-            if (stream == null) {
+    if (stream == null) {
+        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+            Sky(skySeed, Modifier.matchParentSize())
+            CompositionLocalProvider(LocalContentColor provides SkyText) {
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -544,56 +543,67 @@ internal fun WatchPanel(
                         noStreamHint?.let { Text(stringResource(it), color = SkyDim, textAlign = TextAlign.Center) }
                     }
                 }
-            } else {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            }
+        }
+        return
+    }
+    // The same box as the player that replaces it (16:9, the page's width), so tapping Watch changes what is in the
+    // box and not its size (#179). What goes with the Stream sits beneath, as it does once it plays.
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .testTag(WATCH_BOX_TAG)
+                .clip(RoundedCornerShape(20.dp))
+                .let { if (mode is WatchMode.Idle) it.clickable(onClick = onWatch) else it },
+        ) {
+            Sky(skySeed, Modifier.matchParentSize())
+            CompositionLocalProvider(LocalContentColor provides SkyText) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
                     if (mode is WatchMode.Failed) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                stringResource(
-                                    when (mode.failure) {
-                                        PlayerFailure.NOT_EMBEDDABLE -> R.string.player_not_embeddable
-                                        PlayerFailure.UNAVAILABLE -> R.string.player_unavailable
-                                        PlayerFailure.OTHER -> R.string.player_failed
-                                    },
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center,
-                            )
-                            Button(onClick = {
-                                usage(UsageEvent.StreamOpenInYouTube)
-                                uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId))
-                            }) {
-                                Text(stringResource(R.string.open_in_youtube))
-                            }
+                        Text(
+                            stringResource(
+                                when (mode.failure) {
+                                    PlayerFailure.NOT_EMBEDDABLE -> R.string.player_not_embeddable
+                                    PlayerFailure.UNAVAILABLE -> R.string.player_unavailable
+                                    PlayerFailure.OTHER -> R.string.player_failed
+                                },
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(onClick = {
+                            usage(UsageEvent.StreamOpenInYouTube)
+                            uris.openWebPage(StreamPlayback.openInYouTube(mode.videoId))
+                        }) {
+                            Text(stringResource(R.string.open_in_youtube))
                         }
                     } else {
-                        Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            PlayBadge(68)
-                            Text(
-                                stringResource(if (finished) R.string.watch_replay else R.string.watch),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
+                        PlayBadge(68)
+                        Text(
+                            stringResource(if (finished) R.string.watch_replay else R.string.watch),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
-                            if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodySmall, color = SkyDim)
-                            labelText(entry.label)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SkyDim) }
-                        }
-                        why?.invoke()
-                    }
-                    if (stream.live) Pill(stringResource(R.string.stream_live), Color(0xFFD32F2F))
                 }
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(streamTitle(stream), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
+                if (by.isNotEmpty()) Muted(by)
+                labelText(entry.label)?.let { Muted(it) }
+            }
+            why?.invoke()
+        }
+        if (stream.live) Pill(stringResource(R.string.stream_live), Color(0xFFD32F2F))
     }
 }
 
