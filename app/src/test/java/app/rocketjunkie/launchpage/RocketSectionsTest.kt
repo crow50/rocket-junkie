@@ -114,7 +114,8 @@ class RocketSectionsTest {
             "70 m tall · 3.65 m wide",
             "Liftoff mass 549 t · thrust 7,607 kN",
             "To low Earth orbit 22,800 kg · to geostationary transfer orbit 8,300 kg",
-            "Reusable · first flew 11 May 2018",
+            "Reusable",
+            "Rocket type first launched 11 May 2018",
             "656 launches, 655 successful",
             "641 landings in 646 attempts",
             "Core booster", "B1093", "Flight 19 · reused",
@@ -133,10 +134,41 @@ class RocketSectionsTest {
             "230 ft tall · 12 ft wide",
             "Liftoff mass 1,210,000 lb · thrust 1,710,000 lbf",
             "To low Earth orbit 50,300 lb · to geostationary transfer orbit 18,300 lb",
-            "Reusable · first flew May 11, 2018",
+            "Reusable",
+            "Rocket type first launched May 11, 2018",
             "Last flew Oct 31, 2026 · 46 d 22 h turnaround",
             "357 mi downrange",
         )
+    }
+
+    // #176: "Not reusable · first flew <date>" read as if this rocket had flown before.
+    @Test
+    fun reuseAndTheRocketTypesFirstLaunchAreTwoLinesAndASingleUseRocketSaysSingleUse() {
+        show(with(rocket.copy(vehicle = rocket.vehicle!!.copy(reusable = false, maidenFlight = "2022-12-09"))))
+
+        assertShows("Single use", "Rocket type first launched 9 Dec 2022")
+        assertNowhere("Not reusable", "first flew", "·  first", "Single use ·")
+    }
+
+    @Test
+    fun eachOfTheTwoLinesShowsAloneWhenTheOtherIsNotKnown() {
+        show(with(rocket.copy(vehicle = rocket.vehicle!!.copy(reusable = null, maidenFlight = "2018-05-11"))))
+        assertShows("Rocket type first launched 11 May 2018")
+        assertNowhere("Reusable", "Single use")
+    }
+
+    @Test
+    fun aFirstLaunchStillAheadSaysItIsPlannedNotLaunched() {
+        show(with(rocket.copy(vehicle = rocket.vehicle!!.copy(reusable = true, maidenFlight = "2099-01-02"))))
+        assertShows("Reusable")
+        assertNowhere("first launched")
+        assertTrue(texts().any { it.startsWith("Rocket type first launch planned ") })
+    }
+
+    @Test
+    fun aRocketWithNeitherShowsNeitherLine() {
+        show(with(rocket.copy(vehicle = rocket.vehicle!!.copy(reusable = null, maidenFlight = null))))
+        assertNowhere("Reusable", "Single use", "Rocket type first")
     }
 
     @Test
