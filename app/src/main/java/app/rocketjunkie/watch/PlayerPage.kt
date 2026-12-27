@@ -7,9 +7,17 @@ package app.rocketjunkie.watch
  * `https://<app id>`; without it the player fails with error 153. Loading this page with that address as
  * its base URL (`loadDataWithBaseURL`) is how the WebView sends it. Nothing else is added to the player:
  * no overlay, no change to its controls. It starts playing at once, so the caller shows it only after the user has
- * chosen to watch.
+ * chosen to watch, and (#172) after the notice that watching loads YouTube's player.
  */
 object PlayerPage {
+    /**
+     * YouTube's privacy-enhanced mode (#172): the player's frame is loaded from this host, which YouTube says does not
+     * store information about visitors on its own until they play the video, and sends no ad requests while the page is
+     * idle. The page's own script still comes from www.youtube.com, as YouTube's host for the IFrame API has no other
+     * address (docs/watching.md).
+     */
+    const val PRIVACY_HOST = "https://www.youtube-nocookie.com"
+
     /** The name the page calls to tell the app that the player is ready, or that a video could not be played. */
     const val BRIDGE = "RocketJunkiePlayer"
 
@@ -42,6 +50,7 @@ object PlayerPage {
             function onYouTubeIframeAPIReady() {
               player = new YT.Player('player', {
                 width: '100%', height: '100%', videoId: wanted,
+                host: '$PRIVACY_HOST',
                 playerVars: { playsinline: 1, autoplay: 1, rel: 0, origin: '${baseUrl(appId)}' },
                 events: {
                   onReady: function () { $BRIDGE.onReady(); },
