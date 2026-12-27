@@ -564,6 +564,7 @@ and `provenance` says which retrieval it came from.
 | --- | --- | --- |
 | `vehicle` | object or null | The rocket's configuration: `fullName`, `variant`, `reusable`, `lengthM`, `diameterM`, `liftoffMassT` (tonnes), `thrustKn` (kilonewtons), `leoCapacityKg`, `gtoCapacityKg`, `maidenFlight` (a date), and LL2's counts `totalLaunches`, `successfulLaunches`, `failedLaunches`, `attemptedLandings` and `successfulLandings`. Every value is as LL2 gives it, in the unit named, and `null` when LL2 does not give it. |
 | `boosters` | array or null | One entry per stage LL2 lists, in its order: a Falcon 9 has one, a Falcon Heavy three. Empty when LL2 lists none, `null` when it has said nothing. |
+| `spacecraft` | array or null | The spacecraft stages that have a landing ([#177](https://github.com/crow50/rocket-junkie/issues/177)): Starship's ship (`Ship 43`), or a crewed Dragon's splashdown. Each is `name`, `serialNumber` and a `landing` (the same object as a booster's, below). A spacecraft with no landing is left out. Empty when none lands, `null` when LL2 has said nothing about spacecraft stages (a Falcon 9 with no capsule). The Launch's status does not wait for the landing: Starship's ship lands about 22 hours after liftoff, when the Launch is already Success, so the landing is read from here. |
 | `provenance` | object | The retrieval it came from: `class` (always `Asserted`), `agent`, `method` (`rocket-detail`), `retrievedAt` and `sourceUrl`. |
 
 A booster has `type` (`Core`, `Strap-on Booster`, or a name not seen before), `reused`, `flightNumber`
@@ -626,6 +627,7 @@ This is the `rocketDetail` of Falcon 9 Block 5 | USSF-491, from a real LL2 respo
       }
     }
   ],
+  "spacecraft": null,
   "provenance": {
     "class": "Asserted",
     "agent": {
@@ -638,6 +640,37 @@ This is the `rocketDetail` of Falcon 9 Block 5 | USSF-491, from a real LL2 respo
     "sourceUrl": "https://ll.thespacedevs.com/2.3.0/launches/05ffd064-8ad7-417e-a36c-905f046c602f/"
   }
 }
+```
+
+The `spacecraft` of Starship | Starlink Group 31-3 (Flight 16), from a real LL2 response read on 2026-12-27, after the ship had
+landed (`backend/test/fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json`, trimmed to its `rocket`). Before it
+landed `success` was `null` and the description said "will attempt":
+
+<!-- spacecraft-example -->
+```json
+[
+  {
+    "name": "Ship 43",
+    "serialNumber": "S43",
+    "landing": {
+      "attempt": true,
+      "success": true,
+      "description": "Ship 43 has returned to its launch site at Starbase.",
+      "downrangeKm": 0.0,
+      "location": {
+        "name": "Orbital Launch Mount B",
+        "abbrev": "OLM-B"
+      },
+      "latitude": 25.996603,
+      "longitude": -97.158251,
+      "type": {
+        "name": "Return to Launch Site",
+        "abbrev": "RTLS"
+      },
+      "weather": null
+    }
+  }
+]
 ```
 
 ### Scrubbed tries

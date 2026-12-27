@@ -119,4 +119,42 @@ class RocketDetailJsonTest {
         assertEquals(56, landing.weather!!.skyCoverPercent)
         assertEquals("Weather data from MET Norway, CC BY 4.0", landing.weather!!.credit)
     }
+
+    // #177: the ship's landing, in the shape docs/api.md gives (a SYNTHETIC edit of the Falcon 9 fixture, with Flight 16's ship from the capture).
+    private fun withShip(): ApiRocketDetail {
+        val root = org.json.JSONObject(fixture("launch-detail-rocket.json"))
+        val rocket = root.getJSONObject("launch").getJSONObject("rocketDetail")
+        rocket.put(
+            "spacecraft",
+            org.json.JSONArray().put(
+                org.json.JSONObject()
+                    .put("name", "Ship 43").put("serialNumber", "S43")
+                    .put(
+                        "landing",
+                        org.json.JSONObject()
+                            .put("attempt", true).put("success", true).put("description", "Ship 43 has returned to its launch site at Starbase.")
+                            .put("downrangeKm", 0.0)
+                            .put("location", org.json.JSONObject().put("name", "Orbital Launch Mount B").put("abbrev", "OLM-B"))
+                            .put("latitude", 25.996603).put("longitude", -97.158251)
+                            .put("type", org.json.JSONObject().put("name", "Return to Launch Site").put("abbrev", "RTLS")),
+                    ),
+            ),
+        )
+        return LaunchDetailJson.parse(root.toString(), serverTime).detail.rocketDetail!!
+    }
+
+    @Test
+    fun readsTheShipAndItsLanding() {
+        val ship = withShip().spacecraft!!.single()
+        assertEquals("Ship 43", ship.name)
+        assertEquals("S43", ship.serialNumber)
+        assertEquals(true, ship.landing!!.success)
+        assertEquals(Named("Orbital Launch Mount B", "OLM-B"), ship.landing!!.location)
+        assertEquals(GeoPoint(25.996603, -97.158251), ship.landing!!.position)
+    }
+
+    @Test
+    fun aWorkerThatSaysNothingOfSpacecraftLeavesThemNull() {
+        assertNull(detail.spacecraft)
+    }
 }

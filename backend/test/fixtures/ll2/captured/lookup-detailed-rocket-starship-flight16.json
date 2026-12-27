@@ -1,0 +1,775 @@
+{
+  "id": "82873f6f-dc68-46bd-a3cb-456a3871ed27",
+  "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+  "response_mode": "detailed",
+  "rocket": {
+    "id": 9314,
+    "configuration": {
+      "response_mode": "detailed",
+      "id": 522,
+      "url": "https://ll.thespacedevs.com/2.3.0/launcher_configurations/522/",
+      "name": "Starship",
+      "families": [
+        {
+          "response_mode": "detailed",
+          "id": 156,
+          "name": "Starship",
+          "manufacturer": [
+            {
+              "response_mode": "normal",
+              "id": 121,
+              "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+              "name": "SpaceX",
+              "abbrev": "SpX",
+              "type": {
+                "id": 3,
+                "name": "Commercial"
+              },
+              "featured": true,
+              "country": [
+                {
+                  "id": 2,
+                  "name": "United States of America",
+                  "alpha_2_code": "US",
+                  "alpha_3_code": "USA",
+                  "nationality_name": "American",
+                  "nationality_name_composed": "Americano"
+                }
+              ],
+              "description": "Space Exploration Technologies Corp., known as SpaceX, is an American aerospace manufacturer and space transport services company headquartered in Hawthorne, California. It was founded in 2002 by entrepreneur Elon Musk with the goal of reducing space transportation costs and enabling the colonization of Mars. SpaceX operates from many pads, on the East Coast of the US they operate from SLC-40 at Cape Canaveral Space Force Station and historic LC-39A at Kennedy Space Center. They also operate from SLC-4E at Vandenberg Space Force Base, California, usually for polar launches. Another launch site is being developed at Boca Chica, Texas.",
+              "administrator": "CEO: Elon Musk",
+              "founding_year": 2002,
+              "launchers": "Falcon | Starship",
+              "spacecraft": "Dragon",
+              "parent": null,
+              "logo": {
+                "id": 186,
+                "name": "SpaceX logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_logo_20220826094919.png",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305185138.png",
+                "credit": "SpaceX",
+                "license": {
+                  "id": 5,
+                  "name": "CC BY-NC 2.0",
+                  "priority": 1,
+                  "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                },
+                "single_use": true,
+                "variants": []
+              },
+              "social_logo": {
+                "id": 94,
+                "name": "SpaceX social logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_20260407054626.jpg",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_thumbnail_20260407054626.jpeg",
+                "credit": "SpaceX",
+                "license": {
+                  "id": 5,
+                  "name": "CC BY-NC 2.0",
+                  "priority": 1,
+                  "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                },
+                "single_use": true,
+                "variants": []
+              },
+              "total_launch_count": 760,
+              "consecutive_successful_launches": 245,
+              "successful_launches": 745,
+              "failed_launches": 15,
+              "pending_launches": 133,
+              "consecutive_successful_landings": 14,
+              "successful_landings": 704,
+              "failed_landings": 30,
+              "attempted_landings": 733,
+              "successful_landings_spacecraft": 68,
+              "failed_landings_spacecraft": 3,
+              "attempted_landings_spacecraft": 71,
+              "successful_landings_payload": 1,
+              "failed_landings_payload": 0,
+              "attempted_landings_payload": 1,
+              "info_url": "https://www.spacex.com/",
+              "wiki_url": "https://en.wikipedia.org/wiki/SpaceX",
+              "social_media_links": [
+                {
+                  "id": 427,
+                  "social_media": {
+                    "id": 3,
+                    "name": "Homepage",
+                    "url": null,
+                    "logo": null
+                  },
+                  "url": "https://www.spacex.com/"
+                },
+                {
+                  "id": 428,
+                  "social_media": {
+                    "id": 1,
+                    "name": "X",
+                    "url": "https://x.com",
+                    "logo": {
+                      "id": 2320,
+                      "name": "X logo",
+                      "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/x_logo_image_20250211191027.jpg",
+                      "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/x_logo_image_thumbnail_20250211191027.jpeg",
+                      "credit": "X",
+                      "license": {
+                        "id": 1,
+                        "name": "Unknown",
+                        "priority": 9,
+                        "link": null
+                      },
+                      "single_use": true,
+                      "variants": []
+                    }
+                  },
+                  "url": "https://x.com/spacex/"
+                },
+                {
+                  "id": 429,
+                  "social_media": {
+                    "id": 6,
+                    "name": "Youtube",
+                    "url": "https://www.youtube.com/",
+                    "logo": {
+                      "id": 2356,
+                      "name": "YouTube logo",
+                      "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/youtube_logo_image_20250321073112.png",
+                      "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/youtube_logo_image_thumbnail_20250321073112.png",
+                      "credit": "YouTube",
+                      "license": {
+                        "id": 1,
+                        "name": "Unknown",
+                        "priority": 9,
+                        "link": null
+                      },
+                      "single_use": true,
+                      "variants": []
+                    }
+                  },
+                  "url": "https://www.youtube.com/@spacex"
+                },
+                {
+                  "id": 430,
+                  "social_media": {
+                    "id": 4,
+                    "name": "LinkedIn",
+                    "url": "https://www.linkedin.com/",
+                    "logo": {
+                      "id": 2321,
+                      "name": "LinkedIn logo",
+                      "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/linkedin_logo_image_20250211191111.png",
+                      "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/linkedin_logo_image_thumbnail_20250211191112.png",
+                      "credit": "LinkedIn",
+                      "license": {
+                        "id": 1,
+                        "name": "Unknown",
+                        "priority": 9,
+                        "link": null
+                      },
+                      "single_use": true,
+                      "variants": []
+                    }
+                  },
+                  "url": "https://www.linkedin.com/company/spacex/"
+                }
+              ]
+            }
+          ],
+          "parent": null,
+          "description": "",
+          "active": true,
+          "maiden_flight": "2019-07-26",
+          "total_launch_count": 25,
+          "consecutive_successful_launches": 7,
+          "successful_launches": 17,
+          "failed_launches": 8,
+          "pending_launches": 4,
+          "attempted_landings": 24,
+          "successful_landings": 13,
+          "failed_landings": 11,
+          "consecutive_successful_landings": 1
+        }
+      ],
+      "full_name": "Starship V3",
+      "variant": "V3",
+      "active": true,
+      "is_placeholder": false,
+      "manufacturer": {
+        "response_mode": "normal",
+        "id": 121,
+        "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+        "name": "SpaceX",
+        "abbrev": "SpX",
+        "type": {
+          "id": 3,
+          "name": "Commercial"
+        },
+        "featured": true,
+        "country": [
+          {
+            "id": 2,
+            "name": "United States of America",
+            "alpha_2_code": "US",
+            "alpha_3_code": "USA",
+            "nationality_name": "American",
+            "nationality_name_composed": "Americano"
+          }
+        ],
+        "description": "Space Exploration Technologies Corp., known as SpaceX, is an American aerospace manufacturer and space transport services company headquartered in Hawthorne, California. It was founded in 2002 by entrepreneur Elon Musk with the goal of reducing space transportation costs and enabling the colonization of Mars. SpaceX operates from many pads, on the East Coast of the US they operate from SLC-40 at Cape Canaveral Space Force Station and historic LC-39A at Kennedy Space Center. They also operate from SLC-4E at Vandenberg Space Force Base, California, usually for polar launches. Another launch site is being developed at Boca Chica, Texas.",
+        "administrator": "CEO: Elon Musk",
+        "founding_year": 2002,
+        "launchers": "Falcon | Starship",
+        "spacecraft": "Dragon",
+        "parent": null,
+        "logo": {
+          "id": 186,
+          "name": "SpaceX logo",
+          "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_logo_20220826094919.png",
+          "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305185138.png",
+          "credit": "SpaceX",
+          "license": {
+            "id": 5,
+            "name": "CC BY-NC 2.0",
+            "priority": 1,
+            "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+          },
+          "single_use": true,
+          "variants": []
+        },
+        "social_logo": {
+          "id": 94,
+          "name": "SpaceX social logo",
+          "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_20260407054626.jpg",
+          "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_thumbnail_20260407054626.jpeg",
+          "credit": "SpaceX",
+          "license": {
+            "id": 5,
+            "name": "CC BY-NC 2.0",
+            "priority": 1,
+            "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+          },
+          "single_use": true,
+          "variants": []
+        },
+        "total_launch_count": 760,
+        "consecutive_successful_launches": 245,
+        "successful_launches": 745,
+        "failed_launches": 15,
+        "pending_launches": 133,
+        "consecutive_successful_landings": 14,
+        "successful_landings": 704,
+        "failed_landings": 30,
+        "attempted_landings": 733,
+        "successful_landings_spacecraft": 68,
+        "failed_landings_spacecraft": 3,
+        "attempted_landings_spacecraft": 71,
+        "successful_landings_payload": 1,
+        "failed_landings_payload": 0,
+        "attempted_landings_payload": 1,
+        "info_url": "https://www.spacex.com/",
+        "wiki_url": "https://en.wikipedia.org/wiki/SpaceX",
+        "social_media_links": [
+          {
+            "id": 427,
+            "social_media": {
+              "id": 3,
+              "name": "Homepage",
+              "url": null,
+              "logo": null
+            },
+            "url": "https://www.spacex.com/"
+          },
+          {
+            "id": 428,
+            "social_media": {
+              "id": 1,
+              "name": "X",
+              "url": "https://x.com",
+              "logo": {
+                "id": 2320,
+                "name": "X logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/x_logo_image_20250211191027.jpg",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/x_logo_image_thumbnail_20250211191027.jpeg",
+                "credit": "X",
+                "license": {
+                  "id": 1,
+                  "name": "Unknown",
+                  "priority": 9,
+                  "link": null
+                },
+                "single_use": true,
+                "variants": []
+              }
+            },
+            "url": "https://x.com/spacex/"
+          },
+          {
+            "id": 429,
+            "social_media": {
+              "id": 6,
+              "name": "Youtube",
+              "url": "https://www.youtube.com/",
+              "logo": {
+                "id": 2356,
+                "name": "YouTube logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/youtube_logo_image_20250321073112.png",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/youtube_logo_image_thumbnail_20250321073112.png",
+                "credit": "YouTube",
+                "license": {
+                  "id": 1,
+                  "name": "Unknown",
+                  "priority": 9,
+                  "link": null
+                },
+                "single_use": true,
+                "variants": []
+              }
+            },
+            "url": "https://www.youtube.com/@spacex"
+          },
+          {
+            "id": 430,
+            "social_media": {
+              "id": 4,
+              "name": "LinkedIn",
+              "url": "https://www.linkedin.com/",
+              "logo": {
+                "id": 2321,
+                "name": "LinkedIn logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/linkedin_logo_image_20250211191111.png",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/linkedin_logo_image_thumbnail_20250211191112.png",
+                "credit": "LinkedIn",
+                "license": {
+                  "id": 1,
+                  "name": "Unknown",
+                  "priority": 9,
+                  "link": null
+                },
+                "single_use": true,
+                "variants": []
+              }
+            },
+            "url": "https://www.linkedin.com/company/spacex/"
+          }
+        ]
+      },
+      "program": [
+        {
+          "response_mode": "normal",
+          "id": 1,
+          "url": "https://ll.thespacedevs.com/2.3.0/programs/1/",
+          "name": "SpaceX Starship",
+          "info_url": "https://www.spacex.com/vehicles/starship/",
+          "wiki_url": "https://en.wikipedia.org/wiki/SpaceX_Starship",
+          "description": "The SpaceX Starship is a fully reusable super heavy-lift launch vehicle under development by SpaceX since 2012, as a self-funded private spaceflight project.  The second stage of the Starship \u2014 is designed as a long-duration cargo and passenger-carrying spacecraft. It is expected to be initially used without any booster stage at all, as part of an extensive development program to prove out launch-and-landing and iterate on a variety of design details, particularly with respect to the vehicle's atmospheric reentry.",
+          "agencies": [
+            {
+              "response_mode": "list",
+              "id": 121,
+              "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+              "name": "SpaceX",
+              "abbrev": "SpX",
+              "type": {
+                "id": 3,
+                "name": "Commercial"
+              }
+            }
+          ],
+          "start_date": "2019-03-01T05:00:00Z",
+          "end_date": null,
+          "mission_patches": [],
+          "type": {
+            "id": 7,
+            "name": "Technology"
+          }
+        }
+      ],
+      "reusable": true,
+      "info_url": "https://www.spacex.com/vehicles/starship",
+      "wiki_url": "https://en.wikipedia.org/wiki/SpaceX_Starship#Block_3",
+      "description": "Third development version of the Starship reusable two-stage super heavy-lift launch vehicle.",
+      "alias": "",
+      "min_stage": 2,
+      "max_stage": 2,
+      "length": 124.4,
+      "diameter": 9.0,
+      "maiden_flight": "2026-05-22",
+      "launch_cost": null,
+      "launch_mass": 5250.0,
+      "leo_capacity": 100000.0,
+      "gto_capacity": null,
+      "geo_capacity": null,
+      "sso_capacity": null,
+      "to_thrust": 80807.0,
+      "apogee": null,
+      "total_launch_count": 5,
+      "consecutive_successful_launches": 5,
+      "successful_launches": 5,
+      "failed_launches": 0,
+      "pending_launches": 1,
+      "attempted_landings": 5,
+      "successful_landings": 2,
+      "failed_landings": 3,
+      "consecutive_successful_landings": 1,
+      "fastest_turnaround": "P37DT22H26M21S"
+    },
+    "launcher_stage": [
+      {
+        "id": 1054,
+        "type": "Core",
+        "reused": false,
+        "launcher_flight_number": 1,
+        "launcher": {
+          "response_mode": "normal",
+          "id": 263,
+          "url": "https://ll.thespacedevs.com/2.3.0/launchers/263/",
+          "flight_proven": true,
+          "serial_number": "Booster 23",
+          "is_placeholder": false,
+          "status": {
+            "id": 3,
+            "name": "active"
+          },
+          "details": "Fifth Block 3 Super Heavy booster to fly with various enhancements including Raptor 3 engines, integrated interstage and 3 grid fins instead of 4 used. Used on the 16th Starship flight test, the 3rd Starship flight to deploy Starlink satellites into Low Earth Orbit. Became the 1st Block 3 Super Heavy booster to successfully return to its launch site, in the first ever successful orbital launch with full hardware recovery.",
+          "successful_landings": 1,
+          "attempted_landings": 1,
+          "flights": 1,
+          "last_launch_date": "2026-12-21T21:13:57Z",
+          "first_launch_date": "2026-12-21T21:13:57Z",
+          "fastest_turnaround": null
+        },
+        "previous_flight_date": null,
+        "turn_around_time": null,
+        "landing": {
+          "id": 1995,
+          "url": "https://ll.thespacedevs.com/2.3.0/landings/1995/",
+          "attempt": true,
+          "success": true,
+          "description": "The Super Heavy Booster 23 has returned back to the launch site at Starbase.",
+          "downrange_distance": 0.0,
+          "landing_location": {
+            "id": 53,
+            "name": "Orbital Launch Mount B",
+            "active": true,
+            "abbrev": "OLM-B",
+            "description": "",
+            "location": {
+              "response_mode": "normal",
+              "id": 143,
+              "url": "https://ll.thespacedevs.com/2.3.0/locations/143/",
+              "name": "SpaceX Starbase, TX, USA",
+              "active": true,
+              "country": {
+                "id": 2,
+                "name": "United States of America",
+                "alpha_2_code": "US",
+                "alpha_3_code": "USA",
+                "nationality_name": "American",
+                "nationality_name_composed": "Americano"
+              },
+              "description": "Starbase is an industrial complex for Starship rockets and the headquarters of the American aerospace manufacturer company SpaceX. Located near Brownsville, Texas, United States, it has been under construction since the late 2010s by SpaceX. Starbase is composed of a spaceport near the Gulf of Mexico, a production facility at the Boca Chica village, and a small structure test site along the Texas State Highway 4.",
+              "map_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/map_images/location_143_20200803142438.jpg",
+              "longitude": -97.157,
+              "latitude": 25.997,
+              "timezone_name": "America/Chicago",
+              "total_launch_count": 25,
+              "total_landing_count": 15
+            },
+            "longitude": -97.158251,
+            "latitude": 25.996603,
+            "successful_landings": 3,
+            "attempted_landings": 4,
+            "failed_landings": 1,
+            "celestial_body": {
+              "response_mode": "normal",
+              "id": 1,
+              "name": "Earth",
+              "type": {
+                "id": 1,
+                "name": "Planet"
+              },
+              "diameter": 12742000.0,
+              "mass": 5.972168e+24,
+              "gravity": 9.80655,
+              "length_of_day": "1 00:00:00",
+              "atmosphere": true,
+              "description": "Earth is the third planet from the Sun and the only astronomical object known to harbor life.",
+              "wiki_url": "https://en.wikipedia.org/wiki/Earth"
+            }
+          },
+          "type": {
+            "id": 2,
+            "name": "Return to Launch Site",
+            "abbrev": "RTLS",
+            "description": "A return to launch site usually means that after stage separation the booster flips and does a burn back towards the launch site, landing near where it initially launched from."
+          }
+        },
+        "previous_flight": null
+      }
+    ],
+    "spacecraft_stage": [
+      {
+        "id": 926,
+        "url": "https://ll.thespacedevs.com/2.3.0/spacecraft_flights/926/",
+        "destination": "Low Earth Orbit",
+        "mission_end": "2026-12-22T19:45:19Z",
+        "spacecraft": {
+          "response_mode": "normal",
+          "id": 639,
+          "url": "https://ll.thespacedevs.com/2.3.0/spacecraft/639/",
+          "name": "Ship 43",
+          "serial_number": "S43",
+          "is_placeholder": false,
+          "in_space": false,
+          "time_in_space": "PT22H31M22S",
+          "time_docked": "P0D",
+          "flights_count": 1,
+          "mission_ends_count": 1,
+          "status": {
+            "id": 1,
+            "name": "Active"
+          },
+          "description": "Fifth V3 Starship to fly with various enhancements, used on the 16th Starship test flight, the 3rd Starship flight to deploy Starlink satellites into Low Earth Orbit. It became the 2nd Starship spacecraft to successfully return back to its launch site, in the first ever successful orbital launch with full hardware recovery.",
+          "spacecraft_config": {
+            "response_mode": "detailed",
+            "id": 46,
+            "url": "https://ll.thespacedevs.com/2.3.0/spacecraft_configurations/46/",
+            "name": "Starship V3",
+            "type": {
+              "id": 6,
+              "name": "Reuseable Upper Stage"
+            },
+            "agency": {
+              "response_mode": "normal",
+              "id": 121,
+              "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+              "name": "SpaceX",
+              "abbrev": "SpX",
+              "type": {
+                "id": 3,
+                "name": "Commercial"
+              },
+              "featured": true,
+              "country": [
+                {
+                  "id": 2,
+                  "name": "United States of America",
+                  "alpha_2_code": "US",
+                  "alpha_3_code": "USA",
+                  "nationality_name": "American",
+                  "nationality_name_composed": "Americano"
+                }
+              ],
+              "description": "Space Exploration Technologies Corp., known as SpaceX, is an American aerospace manufacturer and space transport services company headquartered in Hawthorne, California. It was founded in 2002 by entrepreneur Elon Musk with the goal of reducing space transportation costs and enabling the colonization of Mars. SpaceX operates from many pads, on the East Coast of the US they operate from SLC-40 at Cape Canaveral Space Force Station and historic LC-39A at Kennedy Space Center. They also operate from SLC-4E at Vandenberg Space Force Base, California, usually for polar launches. Another launch site is being developed at Boca Chica, Texas.",
+              "administrator": "CEO: Elon Musk",
+              "founding_year": 2002,
+              "launchers": "Falcon | Starship",
+              "spacecraft": "Dragon",
+              "parent": null,
+              "logo": {
+                "id": 186,
+                "name": "SpaceX logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_logo_20220826094919.png",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305185138.png",
+                "credit": "SpaceX",
+                "license": {
+                  "id": 5,
+                  "name": "CC BY-NC 2.0",
+                  "priority": 1,
+                  "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                },
+                "single_use": true,
+                "variants": []
+              },
+              "social_logo": {
+                "id": 94,
+                "name": "SpaceX social logo",
+                "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_20260407054626.jpg",
+                "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_thumbnail_20260407054626.jpeg",
+                "credit": "SpaceX",
+                "license": {
+                  "id": 5,
+                  "name": "CC BY-NC 2.0",
+                  "priority": 1,
+                  "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                },
+                "single_use": true,
+                "variants": []
+              }
+            },
+            "family": [
+              {
+                "response_mode": "normal",
+                "id": 8,
+                "name": "Starship",
+                "description": "SpaceX Starship upper stages family",
+                "manufacturer": {
+                  "response_mode": "normal",
+                  "id": 121,
+                  "url": "https://ll.thespacedevs.com/2.3.0/agencies/121/",
+                  "name": "SpaceX",
+                  "abbrev": "SpX",
+                  "type": {
+                    "id": 3,
+                    "name": "Commercial"
+                  },
+                  "featured": true,
+                  "country": [
+                    {
+                      "id": 2,
+                      "name": "United States of America",
+                      "alpha_2_code": "US",
+                      "alpha_3_code": "USA",
+                      "nationality_name": "American",
+                      "nationality_name_composed": "Americano"
+                    }
+                  ],
+                  "description": "Space Exploration Technologies Corp., known as SpaceX, is an American aerospace manufacturer and space transport services company headquartered in Hawthorne, California. It was founded in 2002 by entrepreneur Elon Musk with the goal of reducing space transportation costs and enabling the colonization of Mars. SpaceX operates from many pads, on the East Coast of the US they operate from SLC-40 at Cape Canaveral Space Force Station and historic LC-39A at Kennedy Space Center. They also operate from SLC-4E at Vandenberg Space Force Base, California, usually for polar launches. Another launch site is being developed at Boca Chica, Texas.",
+                  "administrator": "CEO: Elon Musk",
+                  "founding_year": 2002,
+                  "launchers": "Falcon | Starship",
+                  "spacecraft": "Dragon",
+                  "parent": null,
+                  "logo": {
+                    "id": 186,
+                    "name": "SpaceX logo",
+                    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_logo_20220826094919.png",
+                    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/255bauto255d__image_thumbnail_20240305185138.png",
+                    "credit": "SpaceX",
+                    "license": {
+                      "id": 5,
+                      "name": "CC BY-NC 2.0",
+                      "priority": 1,
+                      "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                    },
+                    "single_use": true,
+                    "variants": []
+                  },
+                  "social_logo": {
+                    "id": 94,
+                    "name": "SpaceX social logo",
+                    "image_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_20260407054626.jpg",
+                    "thumbnail_url": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spacex_social_l_image_thumbnail_20260407054626.jpeg",
+                    "credit": "SpaceX",
+                    "license": {
+                      "id": 5,
+                      "name": "CC BY-NC 2.0",
+                      "priority": 1,
+                      "link": "https://creativecommons.org/licenses/by-nc/2.0/"
+                    },
+                    "single_use": true,
+                    "variants": []
+                  }
+                },
+                "parent": null,
+                "maiden_flight": "2023-04-20",
+                "spacecraft_flown": 16,
+                "total_launch_count": 16,
+                "successful_launches": 11,
+                "failed_launches": 5,
+                "attempted_landings": 13,
+                "successful_landings": 10,
+                "failed_landings": 3
+              }
+            ],
+            "in_use": true,
+            "capability": "More than 100 tons to Earth orbit",
+            "history": "The third-generation Starship upper stage will be introduced on flight 12.",
+            "details": "Third-generation second stage of the two-stage Starship super heavy-lift launch vehicle.",
+            "maiden_flight": "2026-05-22",
+            "height": 52.1,
+            "diameter": 9.0,
+            "human_rated": false,
+            "crew_capacity": null,
+            "payload_capacity": null,
+            "payload_return_capacity": null,
+            "flight_life": "Unknown at this stage",
+            "wiki_link": "",
+            "info_link": "https://www.spacex.com/vehicles/starship",
+            "spacecraft_flown": 5,
+            "total_launch_count": 5,
+            "successful_launches": 5,
+            "failed_launches": 0,
+            "attempted_landings": 5,
+            "successful_landings": 5,
+            "failed_landings": 0,
+            "fastest_turnaround": null
+          },
+          "fastest_turnaround": null
+        },
+        "landing": {
+          "id": 1996,
+          "url": "https://ll.thespacedevs.com/2.3.0/landings/1996/",
+          "attempt": true,
+          "success": true,
+          "description": "Ship 43 has returned to its launch site at Starbase.",
+          "downrange_distance": 0.0,
+          "landing_location": {
+            "id": 53,
+            "name": "Orbital Launch Mount B",
+            "active": true,
+            "abbrev": "OLM-B",
+            "description": "",
+            "location": {
+              "response_mode": "normal",
+              "id": 143,
+              "url": "https://ll.thespacedevs.com/2.3.0/locations/143/",
+              "name": "SpaceX Starbase, TX, USA",
+              "active": true,
+              "country": {
+                "id": 2,
+                "name": "United States of America",
+                "alpha_2_code": "US",
+                "alpha_3_code": "USA",
+                "nationality_name": "American",
+                "nationality_name_composed": "Americano"
+              },
+              "description": "Starbase is an industrial complex for Starship rockets and the headquarters of the American aerospace manufacturer company SpaceX. Located near Brownsville, Texas, United States, it has been under construction since the late 2010s by SpaceX. Starbase is composed of a spaceport near the Gulf of Mexico, a production facility at the Boca Chica village, and a small structure test site along the Texas State Highway 4.",
+              "map_image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/map_images/location_143_20200803142438.jpg",
+              "longitude": -97.157,
+              "latitude": 25.997,
+              "timezone_name": "America/Chicago",
+              "total_launch_count": 25,
+              "total_landing_count": 15
+            },
+            "longitude": -97.158251,
+            "latitude": 25.996603,
+            "successful_landings": 3,
+            "attempted_landings": 4,
+            "failed_landings": 1,
+            "celestial_body": {
+              "response_mode": "normal",
+              "id": 1,
+              "name": "Earth",
+              "type": {
+                "id": 1,
+                "name": "Planet"
+              },
+              "diameter": 12742000.0,
+              "mass": 5.972168e+24,
+              "gravity": 9.80655,
+              "length_of_day": "1 00:00:00",
+              "atmosphere": true,
+              "description": "Earth is the third planet from the Sun and the only astronomical object known to harbor life.",
+              "wiki_url": "https://en.wikipedia.org/wiki/Earth"
+            }
+          },
+          "type": {
+            "id": 2,
+            "name": "Return to Launch Site",
+            "abbrev": "RTLS",
+            "description": "A return to launch site usually means that after stage separation the booster flips and does a burn back towards the launch site, landing near where it initially launched from."
+          }
+        },
+        "duration": "PT22H31M22S",
+        "turn_around_time": null,
+        "response_mode": "detailed",
+        "launch_crew": [],
+        "onboard_crew": [],
+        "landing_crew": [],
+        "docking_events": []
+      }
+    ],
+    "payloads": []
+  }
+}

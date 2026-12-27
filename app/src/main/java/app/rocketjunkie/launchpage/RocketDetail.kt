@@ -14,8 +14,13 @@ data class ApiRocketDetail(
     val vehicle: RocketVehicle?,
     /** One entry per stage, in the API's order. Null when LL2 said nothing of stages, empty when it listed none. */
     val boosters: List<ApiBooster>?,
+    /** The spacecraft stages that land (#177): Starship's ship, a Dragon's splashdown. Null when the API has none to say (an older Worker). */
+    val spacecraft: List<ApiSpacecraft>? = null,
     val provenance: Provenance,
 )
+
+/** A spacecraft stage with its own landing (#177): `Ship 43` returning to Starbase. */
+data class ApiSpacecraft(val name: String?, val serialNumber: String?, val landing: ApiLanding?)
 
 data class RocketVehicle(
     val fullName: String?,

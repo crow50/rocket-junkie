@@ -267,6 +267,7 @@ interface RocketDetailRow extends ProvenanceRow {
   launch_id: number;
   vehicle: string | null;
   boosters: string | null;
+  spacecraft: string | null;
 }
 
 /**
@@ -276,7 +277,7 @@ interface RocketDetailRow extends ProvenanceRow {
 async function rocketDetails(db: D1Database, scope: Scope) {
   const { results } = await db
     .prepare(
-      `SELECT d.launch_id, d.vehicle, d.boosters, 'Asserted' AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name,
+      `SELECT d.launch_id, d.vehicle, d.boosters, d.spacecraft, 'Asserted' AS p_class, ag.kind AS p_agent_kind, ag.name AS p_agent_name,
          ag.version AS p_agent_version, ac.method AS p_method, ac.retrieved_at AS p_retrieved_at, ac.source_url AS p_source_url
        FROM launch_rocket_detail d
        JOIN prov_activity ac ON ac.id = d.activity_id JOIN prov_agent ag ON ag.id = ac.agent_id
@@ -290,6 +291,7 @@ async function rocketDetails(db: D1Database, scope: Scope) {
       {
         vehicle: r.vehicle === null ? null : (JSON.parse(r.vehicle) as unknown),
         boosters: r.boosters === null ? null : (JSON.parse(r.boosters) as unknown),
+        spacecraft: r.spacecraft === null ? null : (JSON.parse(r.spacecraft) as unknown),
         provenance: provenance(r),
       },
     ]),
@@ -332,16 +334,20 @@ const forecastAt = (forecasts: PlaceWeatherRow[], latitude: unknown, longitude: 
  * Launch's Target time (the landing follows liftoff by minutes), or null when the site has no coordinates (a drone ship moves) or
  * no forecast. A landing at the same place as the pad has the same forecast, from the same stored row.
  */
-function withLandingWeather(detail: { vehicle: unknown; boosters: unknown; provenance: unknown } | undefined, r: LaunchRow, forecasts: PlaceWeatherRow[]) {
+function withLandingWeather(detail: { vehicle: unknown; boosters: unknown; spacecraft: unknown; provenance: unknown } | undefined, r: LaunchRow, forecasts: PlaceWeatherRow[]) {
   if (detail === undefined) return null;
-  if (!Array.isArray(detail.boosters)) return detail;
-  const boosters = detail.boosters.map((b: unknown) => {
+  const withWeather = (b: unknown) => {
     const landing = (b as { landing?: Record<string, unknown> | null } | null)?.landing;
     if (!landing || typeof landing !== "object") return b;
     const weather = weatherJson(forecastAt(forecasts, landing.latitude, landing.longitude), r.target_time, r.target_time_precision);
     return { ...(b as object), landing: { ...landing, weather } };
-  });
-  return { ...detail, boosters };
+  };
+  // The spacecraft's landing (#177) is read the same way: a ship returning to the pad is at the pad's place, so it has that forecast.
+  return {
+    ...detail,
+    boosters: Array.isArray(detail.boosters) ? detail.boosters.map(withWeather) : detail.boosters,
+    spacecraft: Array.isArray(detail.spacecraft) ? detail.spacecraft.map(withWeather) : detail.spacecraft,
+  };
 }
 
 interface TimelineRow extends ProvenanceRow {

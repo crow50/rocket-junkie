@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import apiDoc from "../../docs/api.md?raw";
 import { isoDurationSeconds, rocketDetailOf } from "../src/ll2/rocket";
 import real from "./fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json";
+import starship from "./fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json";
 
 // Issue #60: what the Launch page shows of a rocket (its configuration, its boosters' reuse and their
 // landings), read from the `rocket` of an LL2 `detailed` launch. The expected values are literals from
@@ -152,6 +153,55 @@ describe("a landing", () => {
   });
 });
 
+// Issue #177: Starship's ship has its own landing in LL2 (`spacecraft_stage[].landing`). The capture is Starship Flight 16 (launch
+// 46, 21 Dec 2026), read on 27 Dec 2026 after the ship had landed, trimmed to its `rocket`; the planned state is a SYNTHETIC edit of it.
+describe("a spacecraft stage's landing", () => {
+  const ship = (edit?: (landing: Obj) => void): Obj => {
+    const l = structuredClone(starship) as Obj;
+    if (edit) edit(l.rocket.spacecraft_stage[0].landing);
+    return l;
+  };
+
+  it("is the ship's name and serial with the landing as LL2 gives it, beside the booster's", () => {
+    const detail = rocketDetailOf(ship());
+    expect(detail?.spacecraft).toHaveLength(1);
+    expect(detail?.spacecraft?.[0]).toMatchObject({
+      name: "Ship 43",
+      serialNumber: "S43",
+      landing: {
+        attempt: true,
+        success: true,
+        description: "Ship 43 has returned to its launch site at Starbase.",
+        downrangeKm: 0,
+        location: { name: "Orbital Launch Mount B", abbrev: "OLM-B" },
+        latitude: 25.996603,
+        longitude: -97.158251,
+      },
+    });
+    // The booster's landing is read as before.
+    expect(detail?.boosters?.[0].landing).toMatchObject({ attempt: true, success: true, location: { abbrev: "OLM-B" } });
+  });
+
+  it("is planned, with no outcome yet, before the ship lands", () => {
+    const planned = rocketDetailOf(
+      ship((landing) => {
+        landing.success = null;
+        landing.description = "Ship 43 will attempt to return to its launch site at Starbase.";
+      }),
+    );
+    expect(planned?.spacecraft?.[0].landing).toMatchObject({ attempt: true, success: null, description: "Ship 43 will attempt to return to its launch site at Starbase." });
+  });
+
+  it("is left out when the spacecraft has no landing, and null when LL2 says nothing of spacecraft stages", () => {
+    const noLanding = structuredClone(starship) as Obj;
+    noLanding.rocket.spacecraft_stage[0].landing = null;
+    expect(rocketDetailOf(noLanding)?.spacecraft).toEqual([]);
+
+    // A Falcon 9 capture carries no spacecraft_stage at all.
+    expect(rocketDetailOf(launch())?.spacecraft).toBeNull();
+  });
+});
+
 describe("a launch with no rocket detail", () => {
   it("is null when there is no rocket at all", () => {
     const l = structuredClone(real) as Obj;
@@ -188,5 +238,16 @@ describe("the example in docs/api.md", () => {
     expect(detail).toEqual(rocketDetailOf(real as Obj));
     expect(Object.keys(provenance).sort()).toEqual(["agent", "class", "method", "retrievedAt", "sourceUrl"]);
     expect(provenance).toMatchObject({ class: "Asserted", method: "rocket-detail", agent: { kind: "source", name: "Launch Library 2", version: null } });
+  });
+
+  it("has the ship's landing as the parser makes it from the Starship capture it names (#177)", () => {
+    const block = apiDoc.match(/<!-- spacecraft-example -->\s*```json\n([\s\S]*?)\n```/);
+    expect(block).not.toBeNull();
+    const example = JSON.parse(block![1]);
+    for (const s of example) {
+      expect(s.landing).toHaveProperty("weather", null);
+      delete s.landing.weather;
+    }
+    expect(example).toEqual(rocketDetailOf(starship as Obj)?.spacecraft);
   });
 });

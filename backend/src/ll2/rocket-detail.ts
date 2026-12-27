@@ -27,9 +27,10 @@ export const rocketDetail: Normalizer = {
       const next = {
         vehicle: seen.vehicle ? JSON.stringify(seen.vehicle) : (before?.vehicle ?? null),
         boosters: seen.boosters ? JSON.stringify(seen.boosters) : (before?.boosters ?? null),
+        spacecraft: seen.spacecraft ? JSON.stringify(seen.spacecraft) : (before?.spacecraft ?? null),
       };
-      if (next.vehicle === (before?.vehicle ?? null) && next.boosters === (before?.boosters ?? null)) continue;
-      if (next.vehicle === null && next.boosters === null) continue;
+      if (next.vehicle === (before?.vehicle ?? null) && next.boosters === (before?.boosters ?? null) && next.spacecraft === (before?.spacecraft ?? null)) continue;
+      if (next.vehicle === null && next.boosters === null && next.spacecraft === null) continue;
       const prov: AssertedInput = { ...ll2Assertion(ctx, l.url), method: "rocket-detail" };
       await setRocketDetail(db, launch.id, next, prov);
     }
