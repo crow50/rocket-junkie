@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import app.rocketjunkie.launchlist.CachedLaunches
 import app.rocketjunkie.launchlist.FetchResult
@@ -241,6 +243,28 @@ class EventPageTest {
             }
         }
         composeRule.waitForIdle()
+    }
+
+    // #179: the card that invites a tap and the player that replaces it are one 16:9 box, the width of the page.
+    @Test
+    fun theWatchCardIsTheSame16by9BoxAsThePlayerAndNeverWiderThanThePage() {
+        val state = loaded(body(streams = listOf(stream("2", "https://www.youtube.com/watch?v=bbbbbbbbbbb"))))
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(app.rocketjunkie.watch.LocalStreamPlayer provides fakePlayer) {
+                EventPageScreen(state = state, moment = Moment(NOW, elapsedMillis = 5_000), onBack = {}, onRetry = {}, onOpenLaunch = {}, watchStreamId = null)
+            }
+        }
+        val card = composeRule.onNodeWithTag(app.rocketjunkie.launchpage.WATCH_BOX_TAG).fetchSemanticsNode()
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val idle = card.boundsInRoot
+        assertEquals(16.0 / 9.0, idle.width.toDouble() / idle.height, 0.02)
+        assertTrue("the card fits the page: $idle in $root", idle.left >= root.left && idle.right <= root.right)
+
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.waitForIdle()
+        val playing = composeRule.onNodeWithTag(app.rocketjunkie.launchpage.WATCH_BOX_TAG).fetchSemanticsNode().boundsInRoot
+        assertEquals(idle.width, playing.width, 1f)
+        assertEquals(idle.height, playing.height, 1f)
     }
 
     @Test
