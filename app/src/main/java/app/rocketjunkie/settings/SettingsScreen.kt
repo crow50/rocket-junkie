@@ -42,6 +42,7 @@ import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.ui.platform.LocalContext
 import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.ads.PrivacyChoice
 import app.rocketjunkie.alerts.QuietHoursSettings
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -75,8 +76,8 @@ fun SettingsScreen(
     quietHours: QuietHoursOption? = null,
     /** "Weather where you are" (#16); null shows no control. */
     ownSky: OwnSkyOption? = null,
-    /** Opens Google's privacy options form, where the law asks the app to offer one (#21); null shows no row. */
-    adPrivacyOptions: (() -> Unit)? = null,
+    /** "Your privacy choices" (#21, #170): Google's form or Android's ad settings; null shows no row (a Supporter has no ads). */
+    privacyChoices: PrivacyChoicesOption? = null,
     /** The Supporter pack (#22): the rows that buy it and restore it; null shows none (a build without Play). */
     supporter: SupporterOption? = null,
 ) {
@@ -133,13 +134,38 @@ fun SettingsScreen(
                 detail = if (privacyPolicyUrl == null) stringResource(R.string.privacy_policy_unpublished) else null,
                 onClick = privacyPolicyUrl?.let { url -> { uris.openWebPage(url) } },
             )
-            adPrivacyOptions?.let { show ->
-                Entry(title = stringResource(R.string.ad_privacy_options), detail = stringResource(R.string.ad_privacy_options_detail), onClick = show)
-            }
+            privacyChoices?.let { PrivacyChoicesRow(it) }
             Entry(title = stringResource(R.string.launch_data_source), detail = null, onClick = { uris.openWebPage(SPACE_DEVS_URL) })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Versions(about)
         }
+    }
+}
+
+/**
+ * The row's action ([PrivacyChoice]) and how to do it: [open] returns false when it could not open the page it is for (Android's
+ * ad settings on a phone without it), and the row then explains in words where to find it.
+ */
+class PrivacyChoicesOption(val choice: PrivacyChoice, val open: () -> Boolean)
+
+/** "Your privacy choices", one tap from Settings; its detail line says what it opens, and a short sheet stands in for a page that cannot open. */
+@Composable
+private fun PrivacyChoicesRow(option: PrivacyChoicesOption) {
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    Entry(
+        title = stringResource(R.string.privacy_choices),
+        detail = stringResource(
+            if (option.choice == PrivacyChoice.GOOGLE_FORM) R.string.privacy_choices_detail_form else R.string.privacy_choices_detail_android,
+        ),
+        onClick = { if (!option.open()) explaining = true },
+    )
+    if (explaining) {
+        AlertDialog(
+            onDismissRequest = { explaining = false },
+            title = { Text(stringResource(R.string.privacy_choices)) },
+            text = { Text(stringResource(R.string.privacy_choices_sheet_body)) },
+            confirmButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(R.string.privacy_choices_sheet_close)) } },
+        )
     }
 }
 

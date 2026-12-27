@@ -15,7 +15,7 @@ removes the ad for good.
 5. The list draws the ad after the third row of Next up (the spotlight is the first), as a card marked "Ad" with the advertiser and a call to action, drawn by Google's `NativeAdView` so the AdChoices icon and the
    attribution come with it. It is never above the spotlight or Next up and never inside the Date TBD group. With fewer than three rows in Next up there is no ad, rather than one under the spotlight. **The placement is the
    owner's to confirm**: it is the one place, `AdPlacement.AFTER_ROW`.
-6. In the EEA, Settings has an "Ad privacy options" row that reopens Google's form, as the UMP rules require. It is not shown elsewhere.
+6. **Your privacy choices** (#170). Settings has this row for everyone who sees ads, one tap from Settings (California's rules accept this wording as the link people look for to opt out of the sharing of personal information for personalised ads). Where Google's consent flow says a form is required (the EEA, and the US states that require one), it opens Google's privacy options form, as the UMP rules require. Everywhere else the form cannot be opened, so it opens Android's own ad settings (the Google settings action `com.google.android.gms.settings.ADS_PRIVACY`), where a person can reset or delete the advertising ID or turn off ad personalisation; if the phone has no such page, a short sheet says where to find those settings. The row's second line says which of the two it will open. A Supporter has no row: no ad SDK runs for them (#22). `PrivacyChoices.kt` decides which, and `AdsConfigTest` covers the three cases (form required, not required, ads removed). **Not yet checked on a real phone:** that the Google settings action opens on the test phone (the sheet is the fallback).
 
 ## Ids: one place
 
@@ -37,7 +37,7 @@ The real unit can be tried safely, and the form's EEA and US-state cases forced,
 1. Install and open the app once with ads on. In `adb logcat -s Ads`, the first request prints "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList("<id>"))": that is the phone's id.
 2. Build with `-Procketjunkie.admobTestDeviceId=<id>` to register it, and add `-Procketjunkie.umpDebugGeography=eea` or `us-state` (or `other`) to make the form behave as in that place. Both settings go in `~/.gradle/gradle.properties`
    or on the command line, and neither is committed. A release build ignores both and never reads them.
-3. `eea`: the form appears on first start (consent, manage options, do not consent), and Settings then has "Ad privacy options". `us-state`: the US states' opt-out form appears. Clear the app's data to see a form again.
+3. `eea`: the form appears on first start (consent, manage options, do not consent), and Your privacy choices in Settings opens it again. `us-state`: the US states' opt-out form appears, and the row opens it again. `other`: no form, and the row opens Android's ad settings. Clear the app's data to see a form again.
 
 ## What the SDKs collect (input to the Play data-safety declaration, [#26](https://github.com/crow50/rocket-junkie/issues/26))
 

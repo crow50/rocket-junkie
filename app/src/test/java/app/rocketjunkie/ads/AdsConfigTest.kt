@@ -1,5 +1,6 @@
 package app.rocketjunkie.ads
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertCountEquals
@@ -11,12 +12,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.rocketjunkie.BuildConfig
 import app.rocketjunkie.about.AppAbout
+import app.rocketjunkie.settings.PrivacyChoicesOption
 import app.rocketjunkie.settings.SettingsScreen
 import app.rocketjunkie.theme.ThemeChoice
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Seam: which ids a build uses, how the SDK is kept from starting by itself, the Supporter flag, and the privacy options row (#21). */
+/** Seam: which ids a build uses, how the SDK is kept from starting by itself, the Supporter flag, and the "Your privacy choices" row (#21, #170). */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS-w411dp-h891dp")
 class AdsConfigTest {
@@ -90,29 +93,77 @@ class AdsConfigTest {
         for (file in files) assertFalse("${file.path}: ${claim.find(file.readText())?.value}", claim.containsMatchIn(file.readText()))
     }
 
+    private fun settings(privacyChoices: PrivacyChoicesOption?) = composeRule.setContent {
+        SettingsScreen(
+            locationSaved = false, onLocation = {}, theme = ThemeChoice.SYSTEM, onTheme = {}, errorReports = null,
+            about = AppAbout("2026-12-22 (3f9c2a1)") { null }, privacyPolicyUrl = null, onBack = {},
+            privacyChoices = privacyChoices,
+        )
+    }
+
+    // The three cases of #170: a form is required, a form is not required, and the Supporter pack has removed the ads.
+
     @Test
-    fun settingsOffersTheAdPrivacyOptionsOnlyWhereTheyAreRequired() {
+    fun whereGooglesFormIsRequiredTheRowOpensTheFormAndSaysSo() {
+        assertEquals(PrivacyChoice.GOOGLE_FORM, privacyChoice(adsRemoved = false, formRequired = true))
         var opened = 0
-        composeRule.setContent {
-            SettingsScreen(
-                locationSaved = false, onLocation = {}, theme = ThemeChoice.SYSTEM, onTheme = {}, errorReports = null,
-                about = AppAbout("2026-12-22 (3f9c2a1)") { null }, privacyPolicyUrl = null, onBack = {},
-                adPrivacyOptions = { opened++ },
-            )
-        }
-        composeRule.onNodeWithText("Ad privacy options").performScrollTo().performClick()
+        settings(PrivacyChoicesOption(PrivacyChoice.GOOGLE_FORM) { opened++; true })
+
+        composeRule.onNodeWithText("Your privacy choices").performScrollTo().performClick()
+
         assertEquals(1, opened)
+        composeRule.onNodeWithText("Opens Google's form", substring = true).assertExists()
+        composeRule.onAllNodesWithText("Opens Android's ad settings", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun settingsHasNoAdPrivacyRowWhereTheyAreNot() {
-        composeRule.setContent {
-            SettingsScreen(
-                locationSaved = false, onLocation = {}, theme = ThemeChoice.SYSTEM, onTheme = {}, errorReports = null,
-                about = AppAbout("2026-12-22 (3f9c2a1)") { null }, privacyPolicyUrl = null, onBack = {},
-            )
-        }
-        composeRule.onAllNodesWithText("Ad privacy options").assertCountEquals(0)
+    fun elsewhereTheRowIsStillThereAndOpensAndroidsAdSettings() {
+        assertEquals(PrivacyChoice.ANDROID_AD_SETTINGS, privacyChoice(adsRemoved = false, formRequired = false))
+        var opened = 0
+        settings(PrivacyChoicesOption(PrivacyChoice.ANDROID_AD_SETTINGS) { opened++; true })
+
+        composeRule.onNodeWithText("Your privacy choices").performScrollTo().performClick()
+
+        assertEquals(1, opened)
+        composeRule.onNodeWithText("Opens Android's ad settings", substring = true).assertExists()
+        composeRule.onAllNodesWithText("Opens Google's form", substring = true).assertCountEquals(0)
+        // It opened, so there is nothing to explain.
+        composeRule.onAllNodesWithText("would not open Android's ad settings", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun whenAndroidsAdSettingsCannotBeOpenedAShortSheetSaysWhereToFindThem() {
+        settings(PrivacyChoicesOption(PrivacyChoice.ANDROID_AD_SETTINGS) { false })
+
+        composeRule.onNodeWithText("Your privacy choices").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("would not open Android's ad settings", substring = true).assertExists()
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onAllNodesWithText("would not open Android's ad settings", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aSupporterHasNoRowBecauseNoAdSdkRuns() {
+        assertNull(privacyChoice(adsRemoved = true, formRequired = true))
+        assertNull(privacyChoice(adsRemoved = true, formRequired = false))
+        settings(null)
+
+        composeRule.onAllNodesWithText("Your privacy choices").assertCountEquals(0)
         assertNotNull(context)
+    }
+
+    @Test
+    fun androidsAdSettingsAreOpenedByTheGoogleSettingsAction() {
+        val started = mutableListOf<String?>()
+
+        assertTrue(AndroidAdSettings { started += it.action }.open())
+
+        assertEquals(listOf("com.google.android.gms.settings.ADS_PRIVACY"), started)
+    }
+
+    @Test
+    fun aPhoneWithoutThatPageGivesFalseInsteadOfFailing() {
+        assertFalse(AndroidAdSettings { throw ActivityNotFoundException() }.open())
+        assertFalse(AndroidAdSettings { throw SecurityException() }.open())
     }
 }

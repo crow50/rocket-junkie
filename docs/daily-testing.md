@@ -47,7 +47,7 @@ with "Run workflow". Updating over the installed one keeps your data.
   labelled "Third-party · matched by us", and "Why am I seeing this?" says which rule matched it and on what. The list never shows these streams; only the Launch page and Watch do.
   A launch whose broadcast does not name it (or whose time is not in the broadcast's window) simply has none.
 - **The ad (#21):** a debug build shows Google's sample ad, marked "Ad", after the third row of Next up (the spotlight counts as the first), and nowhere else: not on a Launch page, an Event page or Watch. Fewer than three
-  rows in Next up: no ad. A first start in the EEA (or a debug build set to it, docs/ads.md) shows Google's consent form before any ad, and Settings then has "Ad privacy options". Never tap a live ad of our own.
+  rows in Next up: no ad. A first start in the EEA (or a debug build set to it, docs/ads.md) shows Google's consent form before any ad, and Settings has "Your privacy choices" for everyone (Google's form in the EEA, Android's ad settings elsewhere, none for a Supporter). Never tap a live ad of our own.
 - **Theme (#83):** Settings > Theme; picking the one already selected does nothing.
 - **Back, and the system bars:** back from a Launch page and from a sheet; nothing sits under the status or navigation bar.
 
