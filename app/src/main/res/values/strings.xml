@@ -234,6 +234,7 @@
     <string name="mission_row_next">%1$s %2$s · planned · in %3$s</string>
     <string name="mission_plan_note">These steps follow the plan. They are not confirmed.</string>
     <string name="mission_estimates">Times are estimates.</string>
+    <string name="mission_sketch">A sketch of the plan, not where the rocket is.</string>
     <string name="mission_why_title">Where the clock and the steps come from</string>
     <string name="mission_why_body">The clock counts from the launch\'s target time, which Launch Library 2 corrects to the actual liftoff. The steps are the ones it plans, each at a time after liftoff, and the app shows which should be next by the clock. They are inferred (Derived), not reported: nothing tells us where the rocket is or whether a step happened. It shows while a launch is in flight and has no stream to watch.</string>
     <string name="tile_tbd">TBD</string>
