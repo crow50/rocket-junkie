@@ -97,8 +97,13 @@ android {
             // debug build sends none, which is safe. The live id above is not read here.
             val umamiDebugWebsiteId = providers.gradleProperty("rocketjunkie.umamiWebsiteIdDebug").getOrElse("")
             buildConfigField("String", "UMAMI_WEBSITE_ID", "\"$umamiDebugWebsiteId\"")
+            // Ads work, so a debug build shows none: no consent form, no SDK, no empty slot. To try ads in a debug build, pass
+            // -Procketjunkie.adsInDebug=true (docs/ads.md). A release build always has them.
+            val adsInDebug = providers.gradleProperty("rocketjunkie.adsInDebug").getOrElse("false").toBoolean()
+            buildConfigField("boolean", "ADS_ENABLED", "$adsInDebug")
         }
         release {
+            buildConfigField("boolean", "ADS_ENABLED", "true")
             manifestPlaceholders["admobAppId"] = admobAppId
             buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"$admobNativeUnitId\"")
             buildConfigField("String", "UMP_DEBUG_GEOGRAPHY", "\"\"")
