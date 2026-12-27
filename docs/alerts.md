@@ -89,6 +89,19 @@ BOOT_COMPLETED broadcast to the app (`am broadcast -f 0x20 -a android.intent.act
 put the reminder and the held-alert alarms back. A real restart was not done: it changes the phone's wireless debugging
 port, which only its owner can read.
 
+## Notifications: explaining, asking, and saying they are off (#91)
+
+From Android 13 an alert is silent without leave to show notifications. At the first Follow (or at start-up, for someone who already
+follows something and was never asked) the app shows its own sheet first: "Allow notifications so reminders and alerts for the
+launches you follow can reach you", with **Continue** and **Maybe later**.
+
+- **Continue** goes on to Android's own question, which is shown once only (`NotificationPermissionPrompt.markAsked`).
+- **Maybe later** asks nothing of Android and is asked again at the next Follow added, once more at most (twice in all).
+- While something is followed and notifications are off, after the person has had their say (Android was asked, or Maybe later,
+  or the phone is older than Android 13), the list shows "Notifications are off. Reminders for the launches you follow will not
+  arrive." with an **Open settings** button for the app's notification page in Android. There is no "Not now" for it. It is read
+  again each time the app is returned to, so it goes once notifications are allowed.
+
 ## Not done yet (#39)
 
 - Doze, with and without the permission to set exact alarms, was measured on 27 Dec. Battery saver and the
