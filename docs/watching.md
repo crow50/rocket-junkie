@@ -16,6 +16,21 @@ revisions listed on the revision-history page (1 June and 4 May) concern analyti
 | A player that never starts is not left as a black box. | The panel says it is loading, behind the player, until the player is shown. The page reports when YouTube's player is ready. If its load fails, or 15 s pass without it, the panel shows the same "Open in YouTube" fallback. `adb logcat -s StreamPlayer` shows a load failure. |
 | No background playback. | The video is paused when the activity stops, and not resumed on return. A picture-in-picture window only pauses the activity, so it keeps playing. |
 
+## The notice before the first video (#172)
+
+The player is YouTube's, so watching in the app loads YouTube's code: YouTube (Google) can see the phone's IP address and may
+store cookies on it. Two things follow:
+
+- **Privacy-enhanced mode.** `PlayerPage` passes `host: https://www.youtube-nocookie.com` to the IFrame API, so the player's frame
+  comes from YouTube's privacy-enhanced host, which stores nothing about a visitor until the video is played. The API script itself
+  is still loaded from `www.youtube.com/iframe_api`: that is YouTube's only address for it.
+- **A notice, once.** Before the first video would play in the app (from Watch, a picker row, or a page opened already on a stream
+  from the Live now strip or an alert), a sheet says what loading the player means, with **Watch here**, **Open in YouTube
+  instead** and **Cancel**. The first two are remembered on this phone only (`WatchChoices`, the `watch` preferences; nothing is
+  sent to us and nothing is counted). After Watch here, videos play in the app with no further notice. After Open in YouTube
+  instead, every video that would play in the app opens in YouTube instead (the existing outside path). Cancel starts nothing and
+  asks again next time. Settings, "YouTube player notice", says what was chosen and "Show the notice again" forgets it.
+
 ## Which Streams play in the app
 
 `StreamPlayback.of` decides. A Stream plays in the app when the API marks it `youtube` and a video id can be read

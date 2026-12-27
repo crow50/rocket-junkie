@@ -80,6 +80,8 @@ fun SettingsScreen(
     privacyChoices: PrivacyChoicesOption? = null,
     /** The Supporter pack (#22): the rows that buy it and restore it; null shows none (a build without Play). */
     supporter: SupporterOption? = null,
+    /** The notice before the first video plays in the app (#172): what was chosen, and how to be asked again; null shows no row. */
+    watchNotice: WatchNoticeOption? = null,
 ) {
     val uris = LocalUriHandler.current
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -121,6 +123,8 @@ fun SettingsScreen(
             }
 
             supporter?.let { SupporterSection(it) }
+
+            watchNotice?.let { WatchNoticeSection(it) }
 
             quietHours?.let { QuietHoursSection(it) }
 
@@ -166,6 +170,28 @@ private fun PrivacyChoicesRow(option: PrivacyChoicesOption) {
             text = { Text(stringResource(R.string.privacy_choices_sheet_body)) },
             confirmButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(R.string.privacy_choices_sheet_close)) } },
         )
+    }
+}
+
+/** What was answered at the notice before the first video (null: not yet), and how to forget it so the notice shows again (#172). */
+class WatchNoticeOption(val choice: app.rocketjunkie.watch.WatchChoice?, val onForget: () -> Unit)
+
+@Composable
+private fun WatchNoticeSection(option: WatchNoticeOption) {
+    Section(R.string.watch_choice_title)
+    Entry(
+        title = stringResource(R.string.watch_choice_title),
+        detail = stringResource(
+            when (option.choice) {
+                null -> R.string.watch_choice_asked
+                app.rocketjunkie.watch.WatchChoice.WATCH_HERE -> R.string.watch_choice_here
+                app.rocketjunkie.watch.WatchChoice.OPEN_IN_YOUTUBE -> R.string.watch_choice_youtube
+            },
+        ),
+        onClick = null,
+    )
+    if (option.choice != null) {
+        Entry(title = stringResource(R.string.watch_choice_forget), detail = null, onClick = option.onForget)
     }
 }
 
