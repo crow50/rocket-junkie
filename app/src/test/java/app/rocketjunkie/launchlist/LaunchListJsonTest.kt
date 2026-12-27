@@ -44,6 +44,26 @@ class LaunchListJsonTest {
         assertEquals("fr", parsed(Locale.FRENCH).liveStreamId)
     }
 
+    // #90, US EVA-103's shape: the publisher's page is ranked first and the same broadcast on YouTube second.
+    @Test
+    fun theCardsWatchStreamIsTheFirstThatPlaysInTheAppWhileTheWatchUrlStaysTheFirstListed() {
+        fun stream(id: String, url: String, kind: String) =
+            """{"id":"$id","url":"$url","language":"English","playbackKind":"$kind","live":true,"hidden":false,"provenance":{"class":"Asserted"}}"""
+        val body = """{"dataAsOf":null,"launches":[{"id":"x","name":"X","streams":[${stream("page", "https://plus.nasa.gov/scheduled-video/x/", "open_link")},${stream("yt", "https://www.youtube.com/watch?v=HTJjdMPllkQ", "youtube")}]}]}"""
+        val launch = LaunchListJson.parse(body, NOW, listOf(Locale.ENGLISH)).launches.single()
+
+        assertEquals("https://plus.nasa.gov/scheduled-video/x/", launch.watchUrl)
+        assertEquals("yt", launch.watchStreamId)
+    }
+
+    @Test
+    fun noWatchStreamWhenNoneCanPlayInTheAppOrTheVideoIdCannotBeRead() {
+        val body = """{"dataAsOf":null,"launches":[{"id":"x","name":"X","streams":[
+            {"id":"a","url":"https://example.test/s","language":"English","playbackKind":"open_link","hidden":false,"provenance":{"class":"Asserted"}},
+            {"id":"b","url":"https://www.youtube.com/@agency","language":"English","playbackKind":"youtube","hidden":false,"provenance":{"class":"Asserted"}}]}]}"""
+        assertEquals(null, LaunchListJson.parse(body, NOW, listOf(Locale.ENGLISH)).launches.single().watchStreamId)
+    }
+
     @Test
     fun readsThePadsForecastCloudWhenTheApiGivesOneAndIgnoresOneItCannotRead() {
         fun weather(json: String) = LaunchListJson.parse(

@@ -54,6 +54,14 @@ first Stream. A broadcast can be listed twice, once as a page on the publisher's
 on YouTube: the YouTube one is what Watch plays, and the page stays in the list as another Stream that opens outside the
 app. A Stream the user picked, or one the Live now strip passed in, always wins over this default.
 
+### The same Stream from the card, the strip and the page (#90)
+
+The Next up card's **Watch** opens the Launch's page with the first showable Stream, in the picker's order, that plays in the app
+(`watchStreamId`, read from the list), so a Stream does the same thing from the card as from the Live now strip and from its own page,
+with the notice (#172) before the first video. Only when no Stream can play in the app does Watch open the first one outside,
+and its label then reads "Watch ↗" and is announced as "Watch, opens outside the app". A row's chip that says a Stream is listed reads
+"Open page to watch": it opens the page and plays nothing.
+
 ### The phone's language first
 
 `StreamLanguage.order` reorders the API's ranking on the phone (#7). Groups, in order: Streams whose `language` is the

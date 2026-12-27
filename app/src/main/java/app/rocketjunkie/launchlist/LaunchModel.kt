@@ -74,6 +74,11 @@ data class ApiLaunch(
     /** The best Stream to watch, if any may be shown. */
     val watchUrl: String? = null,
     /**
+     * The id of the first showable Stream, in the picker's order, that plays in the app (#90): what the Next up card's Watch opens, so
+     * the card and the page play the same Stream. Null when none can, and Watch then opens [watchUrl] outside the app.
+     */
+    val watchStreamId: String? = null,
+    /**
      * The first Stream, in the API's ranking, that is live now and can be watched in the app: a
      * `youtube` Stream that is not hidden and is Asserted or Derived. Null when there is none; the
      * Launch's status plays no part in it.

@@ -158,7 +158,7 @@ class EventsInTheListTest {
         // "Live now" is on the row and on the strip's item.
         composeRule.onAllNodesWithText("Live now").assertCountEquals(2)
         // Cygnus has a Stream; the plain docking says none is posted yet.
-        composeRule.onAllNodesWithText("▶ Stream", substring = true).assertCountEquals(4) // events 1, 5, 8, 9 (no Launch in the fixture has a Stream)
+        composeRule.onAllNodesWithText("Open page to watch", substring = true).assertCountEquals(4) // events 1, 5, 8, 9 (no Launch in the fixture has a Stream)
         composeRule.onAllNodesWithText("Stream not yet posted").assertCountEquals(3) // events 2, 3 and the Month docking (7)
     }
 

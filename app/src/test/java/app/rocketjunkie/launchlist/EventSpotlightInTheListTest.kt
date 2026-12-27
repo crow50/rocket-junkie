@@ -96,7 +96,7 @@ class EventSpotlightInTheListTest {
         composeRule.onNodeWithTag(LaunchListTags.EVENT_SPOTLIGHT_PREFIX + "A").assertIsDisplayed()
         composeRule.onNodeWithText("Soon Docking").assertIsDisplayed()
         composeRule.onNode(hasTestTag(LaunchListTags.EVENT_SPOTLIGHT_PREFIX + "A") and hasText("Docking")).assertIsDisplayed()
-        composeRule.onNodeWithText("▶ Stream").assertIsDisplayed()
+        composeRule.onNodeWithText("Open page to watch").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Follow Soon Docking").assertIsDisplayed()
         composeRule.onNodeWithText("Follow").assertIsDisplayed()
     }

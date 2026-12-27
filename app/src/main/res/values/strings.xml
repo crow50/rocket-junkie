@@ -206,7 +206,9 @@
     <string name="strip_next_up">Next up</string>
     <string name="stream_none">No stream listed yet</string>
     <string name="stream_never">No stream was listed</string>
-    <string name="stream_listed">▶ Stream</string>
+    <string name="stream_listed">Open page to watch</string>
+    <string name="watch_outside">Watch ↗</string>
+    <string name="watch_outside_description">Watch, opens outside the app</string>
     <string name="tile_tbd">TBD</string>
     <!-- Crash reports and usage events: off until the user turns them on (docs/error-reporting.md). -->
     <string name="error_reports_title">Crash reports and usage</string>
