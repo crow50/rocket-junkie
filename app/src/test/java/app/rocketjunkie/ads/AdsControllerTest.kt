@@ -58,6 +58,18 @@ class AdsControllerTest {
     private fun TestScope.controller(removed: FakeRemoved = FakeRemoved(), source: FakeSource = FakeSource(log)) =
         AdsController(removed, source, CoroutineScope(StandardTestDispatcher(testScheduler) + Job()))
 
+    // A debug build shows no ad: nothing of Google runs, and the slot stays hidden.
+    @Test
+    fun aDisabledControllerRunsNoConsentFormNoSdkAndAsksForNoAd() = runTest {
+        val ads = AdsController(FakeRemoved(), FakeSource(log), CoroutineScope(StandardTestDispatcher(testScheduler) + Job()), enabled = false)
+
+        ads.start(FakeConsent(log))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), log.calls)
+        assertEquals(AdSlotState.Hidden, ads.state.value)
+    }
+
     @Test
     fun anAdIsAskedForOnlyAfterTheConsentFlowHasRunAndAllowedIt() = runTest {
         val ads = controller()

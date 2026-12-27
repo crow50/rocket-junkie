@@ -377,7 +377,7 @@ open class MainActivity : ComponentActivity() {
                                             app.quietHoursStore.save(it)
                                         },
                                         // For everyone who sees ads (#170): Google's form where its consent flow says one is required, Android's ad settings elsewhere.
-                                        privacyChoices = privacyChoice(adsRemoved = supporter.supporter, formRequired = consent.privacyOptionsRequired)?.let { choice ->
+                                        privacyChoices = privacyChoice(adsRemoved = supporter.supporter || !BuildConfig.ADS_ENABLED, formRequired = consent.privacyOptionsRequired)?.let { choice ->
                                             PrivacyChoicesOption(choice) {
                                                 if (choice == PrivacyChoice.GOOGLE_FORM) {
                                                     consent.showPrivacyOptions()

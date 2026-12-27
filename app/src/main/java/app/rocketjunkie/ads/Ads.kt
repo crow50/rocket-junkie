@@ -74,13 +74,15 @@ interface NativeAdSource {
 }
 
 /**
- * Decides when the ad is asked for (#21, #22): never when the Supporter pack has removed ads (then neither the consent form nor
+ * Decides when the ad is asked for (#21, #22): never in a debug build (EJ, 27 Dec: ads work, so testing shows none), never when the Supporter pack has removed ads (then neither the consent form nor
  * the SDK is started), never before the consent flow has run, and never when it says ads may not be requested.
  */
 class AdsController(
     private val removed: AdsRemovedStore,
     private val source: NativeAdSource,
     private val scope: CoroutineScope,
+    /** False in a debug build, which shows no ad (rocketjunkie.adsInDebug turns them back on); a release build is always true. */
+    private val enabled: Boolean = true,
 ) {
     private val _state = MutableStateFlow<AdSlotState>(AdSlotState.Hidden)
     val state: StateFlow<AdSlotState> = _state.asStateFlow()
@@ -89,6 +91,8 @@ class AdsController(
     /** Runs once for the process, with the consent flow of the screen that is up. A later call does nothing. */
     fun start(consent: AdConsent) {
         if (started) return
+        // A debug build: no consent form, no SDK, no request, and no slot in the list.
+        if (!enabled) return
         // The Supporter pack: no consent form, no SDK, no request.
         if (removed.adsRemoved) return
         started = true

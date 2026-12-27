@@ -166,4 +166,15 @@ class AdsConfigTest {
         assertFalse(AndroidAdSettings { throw ActivityNotFoundException() }.open())
         assertFalse(AndroidAdSettings { throw SecurityException() }.open())
     }
+
+    @Test
+    fun aDebugBuildShowsNoAdUnlessAskedForAndAReleaseBuildAlwaysDoes() {
+        // These tests are a debug build with no -P properties.
+        assertTrue(BuildConfig.DEBUG)
+        val gradle = java.io.File("build.gradle.kts").readText()
+        val debug = gradle.substringAfter("buildTypes {").substringAfter("debug {").substringBefore("release {")
+        val release = gradle.substringAfter("release {")
+        assertTrue(debug, debug.contains("rocketjunkie.adsInDebug") && debug.contains("\"ADS_ENABLED\""))
+        assertTrue(release, release.contains("buildConfigField(\"boolean\", \"ADS_ENABLED\", \"true\")"))
+    }
 }

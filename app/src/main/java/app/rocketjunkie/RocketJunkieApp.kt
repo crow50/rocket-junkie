@@ -154,7 +154,7 @@ open class RocketJunkieApp : Application() {
     }
 
     /** The list's one ad: asked for after the consent form, and never when the ads are removed. */
-    val ads: AdsController by lazy { AdsController(adsRemoved, nativeAdSource, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
+    val ads: AdsController by lazy { AdsController(adsRemoved, nativeAdSource, CoroutineScope(SupervisorJob() + Dispatchers.Main), enabled = BuildConfig.ADS_ENABLED) }
 
     /** What the user follows, and Home, both kept only on this device. */
     private val follows by lazy { FollowStore(SharedPreferencesFollowPersistence(this), onEvent = ::recordUsage) }

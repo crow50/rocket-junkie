@@ -17,6 +17,14 @@ removes the ad for good.
    owner's to confirm**: it is the one place, `AdPlacement.AFTER_ROW`.
 6. **Your privacy choices** (#170). Settings has this row for everyone who sees ads, one tap from Settings (California's rules accept this wording as the link people look for to opt out of the sharing of personal information for personalised ads). Where Google's consent flow says a form is required (the EEA, and the US states that require one), it opens Google's privacy options form, as the UMP rules require. Everywhere else the form cannot be opened, so it opens Android's own ad settings (the Google settings action `com.google.android.gms.settings.ADS_PRIVACY`), where a person can reset or delete the advertising ID or turn off ad personalisation; if the phone has no such page, a short sheet says where to find those settings. The row's second line says which of the two it will open. A Supporter has no row: no ad SDK runs for them (#22). `PrivacyChoices.kt` decides which, and `AdsConfigTest` covers the three cases (form required, not required, ads removed). **Not yet checked on a real phone:** that the Google settings action opens on the test phone (the sheet is the fallback).
 
+## No ad in a debug build (27 Dec)
+
+Ads work, so a **debug build shows none**: the controller does nothing (no consent form, no SDK start, no request), the list has no ad slot and no gap,
+and Settings has no "Your privacy choices" row (it is about ads). The switch is `BuildConfig.ADS_ENABLED`, set in `app/build.gradle.kts`: `true` in the **release**
+build type, always; in the **debug** build type it is `false` unless Gradle is given `-Procketjunkie.adsInDebug=true`, which is how to try the ad or the
+consent form on a test phone (see "Testing the consent form on the test phone" below, which also needs it). Nothing else about the release path changed: the ids, the consent flow, the placement
+and the Supporter pack are as above.
+
 ## Ids: one place
 
 `app/build.gradle.kts` holds them at the top: the app id goes into the manifest as the `admobAppId` placeholder and the ad unit id into `BuildConfig.ADMOB_NATIVE_UNIT_ID`.
@@ -34,7 +42,7 @@ a real id or the release block loses one.
 
 The real unit can be tried safely, and the form's EEA and US-state cases forced, on a registered test device. In a debug build:
 
-1. Install and open the app once with ads on. In `adb logcat -s Ads`, the first request prints "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList("<id>"))": that is the phone's id.
+1. Build with `-Procketjunkie.adsInDebug=true` (a debug build shows no ad otherwise), then install and open the app once with ads on. In `adb logcat -s Ads`, the first request prints "Use RequestConfiguration.Builder().setTestDeviceIds(Arrays.asList("<id>"))": that is the phone's id.
 2. Build with `-Procketjunkie.admobTestDeviceId=<id>` to register it, and add `-Procketjunkie.umpDebugGeography=eea` or `us-state` (or `other`) to make the form behave as in that place. Both settings go in `~/.gradle/gradle.properties`
    or on the command line, and neither is committed. A release build ignores both and never reads them.
 3. `eea`: the form appears on first start (consent, manage options, do not consent), and Your privacy choices in Settings opens it again. `us-state`: the US states' opt-out form appears, and the row opens it again. `other`: no form, and the row opens Android's ad settings. Clear the app's data to see a form again.
