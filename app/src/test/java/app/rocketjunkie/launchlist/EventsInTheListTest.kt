@@ -3,6 +3,8 @@ package app.rocketjunkie.launchlist
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +14,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
 import app.rocketjunkie.events.ApiEvent
 import app.rocketjunkie.events.ApiEventStream
 import app.rocketjunkie.events.EventGroup
@@ -74,6 +79,7 @@ class EventsInTheListTest {
         }
         CompositionLocalProvider(LocalUriHandler provides uris) {
             val parsed = parsedFixture()
+            var kinds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(app.rocketjunkie.events.EventKind.DEFAULT) }
             LaunchListScreen(
                 state = LaunchListState.Loaded(parsed.launches, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
                 refreshing = false,
@@ -84,6 +90,8 @@ class EventsInTheListTest {
                 followed = followed,
                 events = list,
                 onOpenEvent = { event -> eventsTapped += event.id },
+                eventKinds = kinds,
+                onEventKinds = { kinds = it },
             )
         }
     }
@@ -92,13 +100,13 @@ class EventsInTheListTest {
     private fun absent(vararg names: String) = names.forEach { composeRule.onAllNodesWithText(it).assertCountEquals(0) }
 
     @Test
-    fun theDefaultViewMixesLaunchesAndTheEventsThatQualifyAndLeavesOutPressAndStreamlessFlybys() {
+    fun theDefaultViewMixesLaunchesAndEveryKindOfEventThatQualifiesAndLeavesOutStreamlessFlybys() {
         show()
 
-        shown("Hour precision, Go", "Cygnus Berthing", "Spacewalk One", "Plain Docking", "Streamed Flyby", "Landing Today", "Month Docking")
+        shown("Hour precision, Go", "Cygnus Berthing", "Spacewalk One", "Plain Docking", "Streamed Flyby", "Landing Today", "Month Docking", "Crew Briefing")
         // The live one is in the strip as well as in its row.
         composeRule.onAllNodesWithText("Live Relocation").assertCountEquals(2)
-        absent("Lunar Flyby", "Crew Briefing")
+        absent("Lunar Flyby")
     }
 
     @Test
@@ -115,21 +123,61 @@ class EventsInTheListTest {
         absent("Hour precision, Go")
     }
 
+    /** A sheet's rows are pressed by their action: a touch may land while it is still sliding in. */
+    private fun pressInTheSheet(label: String) {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    // #200: Event types, a sheet with a checkbox per kind the data has.
     @Test
-    fun thePressEventsSubChipAppearsOnlyWithTheEventsChipAndBringsPressEventsIn() {
+    fun theEventTypesChipOpensASheetWithOneCheckboxPerKindTheDataHasAndAllOnToStart() {
         show()
-        absent("Press events")
+        composeRule.onNodeWithText("Event types").performClick()
+        composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Events").performClick()
-        composeRule.onNodeWithText("Press events").assertIsDisplayed()
+        shown("All", "Spacewalks", "Dockings", "Landings", "Press events", "Other")
+        // No test events in this data, so there is no Tests row.
+        absent("Tests")
+        composeRule.onNodeWithText("Spacewalks").assertIsOn()
+        composeRule.onNodeWithText("Press events").assertIsOn()
+    }
+
+    @Test
+    fun untickingAKindHidesItsEventsAndTheChipSaysHowManyKindsAreOn() {
+        show()
+        composeRule.onNodeWithText("Event types").performClick()
+        pressInTheSheet("Press events")
+
         absent("Crew Briefing")
+        shown("Cygnus Berthing", "Spacewalk One")
+        composeRule.onAllNodesWithText("Event types (4 of 5)").assertCountEquals(1)
 
-        composeRule.onNodeWithText("Press events").performClick()
+        pressInTheSheet("Dockings")
+        absent("Cygnus Berthing", "Plain Docking")
+        shown("Spacewalk One")
+
+        pressInTheSheet("All")
+        shown("Crew Briefing", "Cygnus Berthing", "Plain Docking")
+        composeRule.onAllNodesWithText("Event types (", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun theLastKindThatIsOnCannotBeTurnedOff() {
+        show()
+        composeRule.onNodeWithText("Event types").performClick()
+        for (kind in listOf("Spacewalks", "Dockings", "Landings", "Other")) pressInTheSheet(kind)
+
+        // Only Press events is left on, and it is disabled so the list is never emptied.
+        composeRule.onNodeWithText("Press events").assertIsNotEnabled()
         shown("Crew Briefing")
+    }
 
-        // Turning Events off takes the sub-chip, and the press events, away.
-        composeRule.onNodeWithText("Events").performClick()
-        absent("Press events", "Crew Briefing")
+    @Test
+    fun theEventTypesChipIsOnlyThereOnceThereAreEventsToChooseBetween() {
+        show(list = emptyList())
+        absent("Event types")
     }
 
     @Test
@@ -146,7 +194,7 @@ class EventsInTheListTest {
     fun withNoEventsThereAreNoEventChipsAndTheListIsAsBefore() {
         show(list = emptyList())
 
-        absent("Events", "Launches", "Press events")
+        absent("Events", "Launches", "Event types")
         shown("Followed", "Hour precision, Go")
     }
 
@@ -158,7 +206,7 @@ class EventsInTheListTest {
         // "Live now" is on the row and on the strip's item.
         composeRule.onAllNodesWithText("Live now").assertCountEquals(2)
         // Cygnus has a Stream; the plain docking says none is posted yet.
-        composeRule.onAllNodesWithText("Open page to watch", substring = true).assertCountEquals(4) // events 1, 5, 8, 9 (no Launch in the fixture has a Stream)
+        composeRule.onAllNodesWithText("Open page to watch", substring = true).assertCountEquals(5) // events 1, 5, 6, 8, 9 (no Launch in the fixture has a Stream)
         composeRule.onAllNodesWithText("Stream not yet posted").assertCountEquals(3) // events 2, 3 and the Month docking (7)
     }
 

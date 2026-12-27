@@ -52,7 +52,7 @@ class EventSpotlightInTheListTest {
         if (withStream) listOf(ApiEventStream("s$id", "https://www.youtube.com/watch?v=$id$id$id$id$id$id$id$id$id$id$id".take(43), false, false, "NASA", "youtube")) else emptyList(),
     )
 
-    private fun show(launchIds: Set<String>, events: List<ApiEvent>, followed: Set<String> = emptySet()) = composeRule.setContent {
+    private fun show(launchIds: Set<String>, events: List<ApiEvent>, followed: Set<String> = emptySet(), kinds: Set<app.rocketjunkie.events.EventKind> = app.rocketjunkie.events.EventKind.DEFAULT) = composeRule.setContent {
         val parsed = parsedFixture()
         LaunchListScreen(
             state = LaunchListState.Loaded(parsed.launches.filter { it.id in launchIds }, DataFreshness(parsed.dataAsOf, parsed.serverTime, 5_000, NOW)),
@@ -64,6 +64,7 @@ class EventSpotlightInTheListTest {
             followed = followed,
             events = events,
             onOpenEvent = { eventsTapped += it.id },
+            eventKinds = kinds,
         )
     }
 
@@ -207,9 +208,9 @@ class EventSpotlightInTheListTest {
 
     @Test
     fun theEventsChipWithNothingToShowHasNoSpotlight() {
-        // The only Event is a Press event, which the Events chip leaves out until Press events is on.
+        // The only Event is a Press event, and press events are not ticked in the Event types sheet.
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event")
-        show(setOf("1", "12"), listOf(press))
+        show(setOf("1", "12"), listOf(press), kinds = app.rocketjunkie.events.EventKind.entries.toSet() - app.rocketjunkie.events.EventKind.PRESS)
 
         composeRule.onNodeWithText("Events").performClick()
 
@@ -218,16 +219,20 @@ class EventSpotlightInTheListTest {
     }
 
     @Test
-    fun pressEventsCanTakeTheSpotlightOnlyWithTheirChip() {
+    fun pressEventsTakeTheSpotlightOnlyWhileTheirKindIsTicked() {
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
         show(setOf("1"), listOf(press, later))
-
         composeRule.onNodeWithText("Events").performClick()
-        // Without the Press events chip the briefing is not shown at all, so the next Event has the card.
-        assertEventSpotlight("B")
-
-        composeRule.onNodeWithText("Press events").performClick()
+        // Every kind is ticked to start with, so the soonest Event has the card, the briefing.
         assertEventSpotlight("P")
+    }
+
+    @Test
+    fun withPressEventsUntickedTheNextEventHasTheCard() {
+        val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
+        show(setOf("1"), listOf(press, later), kinds = app.rocketjunkie.events.EventKind.entries.toSet() - app.rocketjunkie.events.EventKind.PRESS)
+        composeRule.onNodeWithText("Events").performClick()
+        assertEventSpotlight("B")
     }
 
     @Test

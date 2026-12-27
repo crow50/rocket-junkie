@@ -98,20 +98,19 @@ class ListKeepsItsPlaceTest {
         openEventAndGoBack(LaunchListTags.EVENT_SPOTLIGHT_PREFIX + "e1")
 
         chipsOn(1)
-        shown("Cygnus Berthing", "Press events")
+        shown("Cygnus Berthing", "Event types")
         absent("Hour precision, Go")
     }
 
     @Test
-    fun thePressEventsChipSurvivesOpeningAPressEventAndBack() {
+    fun theEventsChipStillShowsAPressEventAfterOpeningItAndBack() {
         waitFor("Cygnus Berthing")
         composeRule.onNodeWithText("Events").performClick()
-        composeRule.onNodeWithText("Press events").performClick()
         shown("Crew Briefing")
 
         openEventAndGoBack(LaunchListTags.EVENT_ROW_PREFIX + "p1")
 
-        chipsOn(2)
+        chipsOn(1)
         shown("Crew Briefing", "Cygnus Berthing")
         absent("Hour precision, Go")
     }
@@ -120,13 +119,12 @@ class ListKeepsItsPlaceTest {
     fun theChipsSurviveARoundTripThroughSettings() {
         waitFor("Cygnus Berthing")
         composeRule.onNodeWithText("Events").performClick()
-        composeRule.onNodeWithText("Press events").performClick()
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.onNodeWithText("About and legal").assertExists()
         composeRule.onNodeWithText("Back").performClick()
 
-        chipsOn(2)
+        chipsOn(1)
         shown("Crew Briefing")
         absent("Hour precision, Go")
     }

@@ -82,6 +82,7 @@ import app.rocketjunkie.events.LiveEvents
 import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.events.ListEntry
 import app.rocketjunkie.events.EventFilter
+import app.rocketjunkie.events.EventKind
 import app.rocketjunkie.events.ApiEvent
 import app.rocketjunkie.events.eventFollowKey
 import app.rocketjunkie.follow.FollowButton
@@ -152,6 +153,7 @@ fun LaunchListRoute(
     val state by viewModel.state.collectAsState()
     val autoFollowed by viewModel.autoFollowed.collectAsState()
     val timelines by viewModel.timelines.collectAsState()
+    val eventKinds by viewModel.environment.eventKinds.kinds.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val moment = rememberMoment(viewModel.environment)
@@ -194,6 +196,8 @@ fun LaunchListRoute(
         autoFollowed = autoFollowed?.let { AutoFollowedNotice(it.size, viewModel::undoAutoFollow, viewModel::dismissAutoFollowed) },
         timelines = timelines,
         onNeedTimeline = viewModel::needTimeline,
+        eventKinds = eventKinds,
+        onEventKinds = viewModel.environment.eventKinds::set,
         sightingQuestion = question,
         visibilityConfig = tuned,
         skyForecast = sky,
@@ -291,6 +295,9 @@ fun LaunchListScreen(
     /** The planned steps of the Launches the tracker has needed (#55), by Launch id, and the ask for one. */
     timelines: Map<String, List<TimelineStep>> = emptyMap(),
     onNeedTimeline: (String) -> Unit = {},
+    /** The kinds of Event shown, and the change of them (#200). */
+    eventKinds: Set<EventKind> = EventKind.DEFAULT,
+    onEventKinds: (Set<EventKind>) -> Unit = {},
     /** Opens the system switch for exact reminders; the bell at the top shows while this is not null. */
     onAllowExactReminders: (() -> Unit)? = null,
     /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
@@ -346,7 +353,7 @@ fun LaunchListScreen(
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
                     is LaunchListState.Loaded -> LoadedList(
-                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed, timelines, onNeedTimeline,
+                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed, timelines, onNeedTimeline, eventKinds, onEventKinds,
                         sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
                     )
                 }
@@ -396,6 +403,8 @@ private fun LoadedList(
     autoFollowed: AutoFollowedNotice?,
     timelines: Map<String, List<TimelineStep>>,
     onNeedTimeline: (String) -> Unit,
+    eventKinds: Set<EventKind>,
+    onEventKinds: (Set<EventKind>) -> Unit,
     sightingQuestion: SightingQuestion?,
     visibilityConfig: VisibilityConfig,
     onResetTuning: () -> Unit,
@@ -410,8 +419,8 @@ private fun LoadedList(
     // The chips (#28): neither Launches nor Events on shows both. They are kept while the screen is open, like Followed.
     var launchesOnly by rememberSaveable { mutableStateOf(false) }
     var eventsOnly by rememberSaveable { mutableStateOf(false) }
-    var pressToo by rememberSaveable { mutableStateOf(false) }
-    val filter = EventFilter(launches = launchesOnly, events = eventsOnly, press = pressToo, followedOnly = followedOnly)
+    var choosingKinds by rememberSaveable { mutableStateOf(false) }
+    val filter = EventFilter(launches = launchesOnly, events = eventsOnly, kinds = eventKinds, followedOnly = followedOnly)
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
     val zone = ZoneId.systemDefault()
@@ -420,7 +429,7 @@ private fun LoadedList(
         val shown = if (followedOnly) state.launches.filter { it.id in followed } else state.launches
         if (filter.showLaunches) LaunchTiming.rows(shown, moment.wall, settings.recentFor) else emptyList()
     }
-    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, pressToo) {
+    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, eventKinds) {
         EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
     }
     // Events with a Stream live now sit in the strip too, unless the chips narrow the list to launches.
@@ -492,20 +501,26 @@ private fun LoadedList(
                     )
                     FilterChip(
                         selected = eventsOnly,
-                        onClick = {
-                            eventsOnly = !eventsOnly
-                            if (!eventsOnly) pressToo = false
-                        },
+                        onClick = { eventsOnly = !eventsOnly },
                         label = { Text(stringResource(R.string.filter_events)) },
                         leadingIcon = if (eventsOnly) ({ Text("✓") }) else null,
                     )
-                    if (eventsOnly) {
-                        FilterChip(
-                            selected = pressToo,
-                            onClick = { pressToo = !pressToo },
-                            label = { Text(stringResource(R.string.filter_press_events)) },
-                            leadingIcon = if (pressToo) ({ Text("✓") }) else null,
-                        )
+                    // The kinds of Event, behind a sheet (#200): spacewalks, dockings, landings, press events, tests and the rest.
+                    val present = remember(events) { events.map { EventKind.of(it) }.distinct().sorted() }
+                    val onCount = present.count { it in eventKinds }
+                    FilterChip(
+                        selected = onCount < present.size,
+                        onClick = { choosingKinds = true },
+                        label = {
+                            Text(
+                                if (onCount < present.size) stringResource(R.string.filter_event_types_some, onCount, present.size)
+                                else stringResource(R.string.filter_event_types),
+                            )
+                        },
+                        leadingIcon = if (onCount < present.size) ({ Text("✓") }) else null,
+                    )
+                    if (choosingKinds) {
+                        EventKindsSheet(present, eventKinds, onEventKinds, onDismiss = { choosingKinds = false })
                     }
                 }
             }

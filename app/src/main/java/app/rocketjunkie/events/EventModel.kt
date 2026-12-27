@@ -123,8 +123,8 @@ object EventsJson {
 data class EventFilter(
     val launches: Boolean = false,
     val events: Boolean = false,
-    /** The "Press events" sub-chip, offered only while [events] is on. */
-    val press: Boolean = false,
+    /** The kinds of Event shown (#200), from the sheet the person chose them in: all of them until they untick some. */
+    val kinds: Set<EventKind> = EventKind.DEFAULT,
     val followedOnly: Boolean = false,
 ) {
     /** Neither chip on shows both; Launches on, only launches; Events on, only events; both on, both. */
@@ -149,11 +149,10 @@ object EventListing {
         return rows.sortedWith(compareBy<EventRow> { it.group }.then { a, b -> if (a.group == LaunchGroup.RECENT) byTime.compare(b, a) else byTime.compare(a, b) })
     }
 
-    /** The default view and its narrowings: Press Events only when asked for, with-stream Events only with a Stream to watch. */
-    fun shown(e: ApiEvent, filter: EventFilter): Boolean = when (e.group) {
-        EventGroup.ALWAYS -> true
+    /** The Events a view shows: of a kind that is ticked, and with a Stream to watch where the Worker says so. */
+    fun shown(e: ApiEvent, filter: EventFilter): Boolean = EventKind.of(e) in filter.kinds && when (e.group) {
+        EventGroup.ALWAYS, EventGroup.PRESS -> true
         EventGroup.WITH_STREAM -> e.visibleStreams.isNotEmpty()
-        EventGroup.PRESS -> filter.events && filter.press
     }
 
     fun group(e: ApiEvent, now: Instant, recentFor: Duration): LaunchGroup? {

@@ -133,7 +133,16 @@
     <string name="filter_followed">Followed</string>
     <string name="filter_launches">Launches</string>
     <string name="filter_events">Events</string>
-    <string name="filter_press_events">Press events</string>
+    <string name="filter_event_types">Event types</string>
+    <string name="filter_event_types_some">Event types (%1$d of %2$d)</string>
+    <string name="event_kinds_title">Event types</string>
+    <string name="event_kinds_all">All</string>
+    <string name="event_kind_spacewalks">Spacewalks</string>
+    <string name="event_kind_dockings">Dockings</string>
+    <string name="event_kind_landings">Landings</string>
+    <string name="event_kind_press">Press events</string>
+    <string name="event_kind_tests">Tests</string>
+    <string name="event_kind_other">Other</string>
     <string name="event_type_eva">Spacewalk</string>
     <string name="event_underway">Underway now</string>
     <string name="event_live">Live now</string>

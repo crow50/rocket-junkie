@@ -67,6 +67,8 @@ class LaunchListEnvironment(
     val eventAlerts: LaunchAlerts? = null,
     /** Where a Launch's planned steps come from, for the spotlight's tracker (#55). None unless the app wires it. */
     val timelines: TimelineSource = TimelineSource { null },
+    /** The kinds of Event the list shows, as chosen and kept on this phone (#200). */
+    val eventKinds: app.rocketjunkie.events.EventKindStore = app.rocketjunkie.events.EventKindStore(),
 ) : Clocks {
     override fun now() = Moment(wallClock.instant(), elapsedRealtime())
 }
