@@ -127,6 +127,9 @@ open class RocketJunkieApp : Application() {
 
     private val settings by lazy { LaunchListSettingsStore(this) }
 
+    /** The kinds of Event the list shows, kept between visits (#200). */
+    val eventKinds: app.rocketjunkie.events.EventKindStore by lazy { app.rocketjunkie.events.EventKindStore(app.rocketjunkie.events.SharedPreferencesEventKinds(this)) }
+
     /** What the person chose at the notice before the first video plays in the app (#172). Kept only on this phone. */
     val watchChoices: app.rocketjunkie.watch.WatchChoices by lazy { app.rocketjunkie.watch.WatchChoices(app.rocketjunkie.watch.SharedPreferencesWatchChoice(this)) }
 
@@ -249,6 +252,7 @@ open class RocketJunkieApp : Application() {
         sightings = sightings,
         ownSky = ownSky,
         events = events,
+        eventKinds = eventKinds,
         timelines = TimelineSource { id ->
             (source.fetch(id, null) as? FetchResult.Fresh)?.let { LaunchDetailJson.parse(it.body, java.time.Instant.now()).detail.timeline?.steps }
         },

@@ -118,16 +118,47 @@ class EventsTest {
     private fun shown(filter: EventFilter) = EventListing.rows(everything, filter, NOW, recentFor).map { it.event.id }.sorted()
 
     @Test
-    fun theDefaultViewShowsAlwaysEventsAndOnlyWithStreamEventsThatHaveAVisibleStream() {
-        assertEquals(listOf("dock", "flyby-stream"), shown(EventFilter()))
+    fun theDefaultViewShowsEveryKindAndOnlyWithStreamEventsThatHaveAVisibleStream() {
+        assertEquals(listOf("dock", "flyby-stream", "press"), shown(EventFilter()))
+    }
+
+    // #200: the kinds are ticked in a sheet, and what is not ticked is not shown, in any view.
+    @Test
+    fun anEventOfAKindThatIsNotTickedIsNotShown() {
+        val noPress = EventKind.entries.toSet() - EventKind.PRESS
+        assertEquals(listOf("dock", "flyby-stream"), shown(EventFilter(kinds = noPress)))
+        assertEquals(listOf("dock", "flyby-stream"), shown(eventsOnly.copy(kinds = noPress)))
+        assertEquals(listOf("press"), shown(EventFilter(kinds = setOf(EventKind.PRESS))))
+        assertEquals(emptyList<String>(), shown(EventFilter(kinds = setOf(EventKind.SPACEWALK))))
     }
 
     @Test
-    fun pressEventsComeOnlyWithTheEventsChipAndItsSubChip() {
-        assertEquals(listOf("dock", "flyby-stream"), shown(eventsOnly))
-        assertEquals(listOf("dock", "flyby-stream", "press"), shown(eventsOnly.copy(press = true)))
-        // The sub-chip means nothing without the Events chip.
-        assertEquals(listOf("dock", "flyby-stream"), shown(EventFilter(press = true)))
+    fun theKindsComeFromTheTypeNameAndAPressGroupAndAnythingNewIsOther() {
+        fun kind(type: String?, group: EventGroup = EventGroup.ALWAYS) = EventKind.of(event("x", type = type, group = group))
+        assertEquals(EventKind.SPACEWALK, kind("EVA"))
+        assertEquals(EventKind.SPACEWALK, kind("Spacewalk"))
+        assertEquals(EventKind.DOCKING, kind("Docking"))
+        assertEquals(EventKind.DOCKING, kind("Undocking"))
+        assertEquals(EventKind.DOCKING, kind("Spacecraft Relocation"))
+        assertEquals(EventKind.LANDING, kind("Landing"))
+        assertEquals(EventKind.PRESS, kind("Press Conference"))
+        assertEquals(EventKind.PRESS, kind("Anything", group = EventGroup.PRESS))
+        assertEquals(EventKind.TEST, kind("Static Fire"))
+        assertEquals(EventKind.TEST, kind("Wet Dress Rehearsal"))
+        assertEquals(EventKind.OTHER, kind("Flyby"))
+        assertEquals(EventKind.OTHER, kind(null))
+    }
+
+    @Test
+    fun theChoiceIsKeptAndNeverEmpty() {
+        val persistence = InMemoryEventKindPersistence()
+        val store = EventKindStore(persistence)
+        assertEquals(EventKind.DEFAULT, store.kinds.value)
+
+        store.set(setOf(EventKind.SPACEWALK, EventKind.DOCKING))
+        store.set(emptySet())
+        assertEquals(setOf(EventKind.SPACEWALK, EventKind.DOCKING), store.kinds.value)
+        assertEquals(setOf(EventKind.SPACEWALK, EventKind.DOCKING), EventKindStore(persistence).kinds.value)
     }
 
     @Test
