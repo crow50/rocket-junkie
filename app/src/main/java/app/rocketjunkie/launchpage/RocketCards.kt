@@ -5,6 +5,8 @@ import app.rocketjunkie.R
 import app.rocketjunkie.launchlist.TimeDisplay
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.greatCircleKm
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 /** Which heading a card of the rocket's detail sits under. */
 enum class RocketSection { ROCKET, LANDING }
@@ -26,6 +28,8 @@ fun rocketCards(
     launched: Boolean = false,
     /** The Pad's position, to tell a landing at the launch site from one elsewhere (#16). */
     pad: GeoPoint? = null,
+    /** Today, to tell a rocket type's first launch that has happened from one still planned (#176). */
+    today: LocalDate = LocalDate.now(),
 ): List<RocketCard> {
     fun s(id: Int, vararg args: Any) = resources.getString(id, *args)
     val cards = mutableListOf<RocketCard>()
@@ -38,7 +42,8 @@ fun rocketCards(
                 { s(R.string.rocket_mass, format.mass(it)) }, { s(R.string.rocket_thrust, format.thrust(it)) }),
             both(v.leoCapacityKg, v.gtoCapacityKg, { s(R.string.rocket_capacity, format.payload(it.first), format.payload(it.second)) },
                 { s(R.string.rocket_capacity_leo, format.payload(it)) }, { s(R.string.rocket_capacity_gto, format.payload(it)) }),
-            reuse(v, format, resources),
+            reuse(v, resources),
+            firstLaunch(v, format, resources, today),
             v.totalLaunches?.let { total ->
                 val launches = resources.getQuantityString(R.plurals.rocket_launches, total, total)
                 v.successfulLaunches?.let { s(R.string.rocket_launches_successful, launches, it) } ?: launches
@@ -118,14 +123,25 @@ private fun boosterLabel(type: String?, resources: Resources): String = when (ty
     else -> type
 }
 
-private fun reuse(v: RocketVehicle, format: RocketFormat, resources: Resources): String? {
-    val first = format.date(v.maidenFlight)
-    return when {
-        v.reusable == true -> if (first != null) resources.getString(R.string.rocket_reusable_first, first) else resources.getString(R.string.rocket_reusable)
-        v.reusable == false -> if (first != null) resources.getString(R.string.rocket_not_reusable_first, first) else resources.getString(R.string.rocket_not_reusable)
-        first != null -> resources.getString(R.string.rocket_first_flew, first)
-        else -> null
+/** Whether the rocket is flown again: its own line, so nothing else reads as being about this vehicle (#176). */
+private fun reuse(v: RocketVehicle, resources: Resources): String? = when (v.reusable) {
+    true -> resources.getString(R.string.rocket_reusable)
+    false -> resources.getString(R.string.rocket_single_use)
+    null -> null
+}
+
+/**
+ * When this type of rocket first launched, on its own line and named as the type's, not this vehicle's (#176). A date still ahead
+ * (LL2 lists a planned first launch for a new type) says so instead of "launched".
+ */
+private fun firstLaunch(v: RocketVehicle, format: RocketFormat, resources: Resources, today: LocalDate): String? {
+    val date = format.date(v.maidenFlight) ?: return null
+    val ahead = try {
+        LocalDate.parse(v.maidenFlight).isAfter(today)
+    } catch (e: DateTimeParseException) {
+        false
     }
+    return resources.getString(if (ahead) R.string.rocket_first_launch_planned else R.string.rocket_first_launched, date)
 }
 
 /** Two values read as one line, or whichever one there is, or nothing. */

@@ -260,11 +260,10 @@
     <string name="rocket_capacity">To low Earth orbit %1$s · to geostationary transfer orbit %2$s</string>
     <string name="rocket_capacity_leo">To low Earth orbit %1$s</string>
     <string name="rocket_capacity_gto">To geostationary transfer orbit %1$s</string>
-    <string name="rocket_reusable_first">Reusable · first flew %1$s</string>
     <string name="rocket_reusable">Reusable</string>
-    <string name="rocket_not_reusable_first">Not reusable · first flew %1$s</string>
-    <string name="rocket_not_reusable">Not reusable</string>
-    <string name="rocket_first_flew">First flew %1$s</string>
+    <string name="rocket_single_use">Single use</string>
+    <string name="rocket_first_launched">Rocket type first launched %1$s</string>
+    <string name="rocket_first_launch_planned">Rocket type first launch planned %1$s</string>
     <plurals name="rocket_launches">
         <item quantity="one">%1$d launch</item>
         <item quantity="other">%1$d launches</item>
