@@ -428,8 +428,11 @@ private fun LoadedList(
     // The tracker (#55): for the spotlight Launch only, while it is in its window, from its planned steps (asked for when it enters it).
     val trackedLaunch = (spotlight as? ListEntry.OfLaunch)?.row?.launch
     val inTrackerWindow = trackedLaunch?.let { FlightTracker.inWindow(it, moment.wall) } == true
-    LaunchedEffect(trackedLaunch?.id, inTrackerWindow) { if (inTrackerWindow) trackedLaunch?.let { onNeedTimeline(it.id) } }
-    val tracker = trackedLaunch?.let { FlightTracker.view(it, timelines[it.id], moment.wall) }
+    // An In Flight Launch with no stream shows the mission clock instead (#198): it needs the same steps, for as long as it flies.
+    val missionClock = trackedLaunch?.let { MissionClock.view(it, timelines[it.id], moment.wall) }
+    val needsSteps = inTrackerWindow || (trackedLaunch?.let { MissionClock.applies(it, moment.wall) } == true)
+    LaunchedEffect(trackedLaunch?.id, needsSteps) { if (needsSteps) trackedLaunch?.let { onNeedTimeline(it.id) } }
+    val tracker = if (missionClock != null) null else trackedLaunch?.let { FlightTracker.view(it, timelines[it.id], moment.wall) }
     val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
         rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
     }
@@ -518,7 +521,7 @@ private fun LoadedList(
                 item(key = spotlight.key) {
                     when (spotlight) {
                         is ListEntry.OfLaunch ->
-                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast, tracker)
+                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast, tracker, missionClock)
                         is ListEntry.OfEvent ->
                             EventSpotlightCard(spotlight.row, display, onOpenEvent, eventFollowKey(spotlight.row.event.id) in followed, onFollow)
                     }
@@ -582,6 +585,7 @@ private fun SpotlightCard(
     onResetTuning: () -> Unit,
     skyForecast: SkyForecast?,
     tracker: TrackerView? = null,
+    missionClock: MissionClockView? = null,
 ) {
     val launch = row.launch
     val uris = LocalUriHandler.current
@@ -610,6 +614,7 @@ private fun SpotlightCard(
                 }
                 estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
                 tracker?.let { FlightTrackerPanel(it) }
+                missionClock?.let { MissionClockPanel(it) }
                 val url = launch.watchUrl
                 // Follow sits with the card's other action, clear of the flight path drawn up its right side.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
