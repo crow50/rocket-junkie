@@ -92,8 +92,8 @@ port, which only its owner can read.
 ## Notifications: explaining, asking, and saying they are off (#91)
 
 From Android 13 an alert is silent without leave to show notifications. At the first Follow (or at start-up, for someone who already
-follows something and was never asked) the app shows its own sheet first: "Allow notifications so reminders and alerts for the
-launches you follow can reach you", with **Continue** and **Maybe later**.
+follows something and was never asked) the app shows its own sheet first: "Get reminders and alerts for the
+launches you follow.", with **Continue** and **Maybe later**.
 
 - **Continue** goes on to Android's own question, which is shown once only (`NotificationPermissionPrompt.markAsked`).
 - **Maybe later** asks nothing of Android and is asked again at the next Follow added, once more at most (twice in all).

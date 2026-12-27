@@ -269,14 +269,14 @@ class LaunchListScreenTest {
     @Test
     fun theLineSaysHowManyWereFollowedAndThatNewOnesAreToo() {
         showWithAutoFollowed(3)
-        composeRule.onNodeWithText("Following 3 launches that may be visible from here").assertIsDisplayed()
-        composeRule.onNodeWithText("New ones that may be visible are followed too.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Following 3 launches you may be able to see from here").assertIsDisplayed()
+        composeRule.onNodeWithText("We'll follow new ones too.", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun oneLaunchIsInTheSingular() {
         showWithAutoFollowed(1)
-        composeRule.onNodeWithText("Following 1 launch that may be visible from here").assertIsDisplayed()
+        composeRule.onNodeWithText("Following 1 launch you may be able to see from here").assertIsDisplayed()
     }
 
     @Test
@@ -290,7 +290,7 @@ class LaunchListScreenTest {
         assertEquals(1, undone)
         assertEquals(1, dismissed)
 
-        composeRule.onNodeWithText("Show followed").performClick()
+        composeRule.onNodeWithText("See them").performClick()
         // The Followed chip is on: nothing is followed in this list, so it says so.
         composeRule.onNodeWithText("You are not following any launches yet").assertIsDisplayed()
     }
@@ -320,18 +320,18 @@ class LaunchListScreenTest {
     fun theSpotlightInItsWindowShowsThePlannedStepTheNextOneAndThatItIsOnlyThePlan() {
         showTracked(minutesToTarget = 5)
 
-        composeRule.onNodeWithText("Planned now: Propellant load complete (T-10m)").assertIsDisplayed()
+        composeRule.onNodeWithText("Now: Propellant load complete (T-10m)").assertIsDisplayed()
         composeRule.onNodeWithText("Next: Liftoff in 5:00").assertIsDisplayed()
-        composeRule.onNodeWithText("Following the plan and the clock, not live tracking.").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("Liftoff not confirmed")).assertCountEquals(0)
+        composeRule.onNodeWithText("Simulated from the launch plan.").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Waiting for liftoff confirmation")).assertCountEquals(0)
     }
 
     @Test
     fun afterT0WithoutConfirmationItSaysLiftoffIsNotConfirmed() {
         showTracked(minutesToTarget = -1)
 
-        composeRule.onNodeWithText("Liftoff not confirmed").assertIsDisplayed()
-        composeRule.onNodeWithText("Planned now: Liftoff (T+0)").assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting for liftoff confirmation").assertIsDisplayed()
+        composeRule.onNodeWithText("Now: Liftoff (T+0)").assertIsDisplayed()
     }
 
     @Test
@@ -339,20 +339,20 @@ class LaunchListScreenTest {
         showTracked(minutesToTarget = 5)
 
         composeRule.onNodeWithText("Why am I seeing this?").performClick()
-        composeRule.onNodeWithText("Where this step comes from").assertIsDisplayed()
-        composeRule.onNodeWithText("It is inferred (Derived), not reported", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("How this works").assertIsDisplayed()
+        composeRule.onNodeWithText("It can't see the rocket", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun noTrackerOutsideTheWindowOnAHoldOrWithoutASchedule() {
         showTracked(minutesToTarget = 120)
-        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Now: ", substring = true)).assertCountEquals(0)
     }
 
     @Test
     fun aHoldStopsItAndAMissingTimelineShowsNone() {
         showTracked(minutesToTarget = 5, state = LaunchState.HOLD)
-        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Now: ", substring = true)).assertCountEquals(0)
     }
 
     @Test
@@ -361,7 +361,7 @@ class LaunchListScreenTest {
         showTracked(minutesToTarget = 5, steps = null, onNeed = { asked += it })
         composeRule.waitForIdle()
         assertEquals(listOf("13"), asked)
-        composeRule.onAllNodes(hasText("Planned now", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Now: ", substring = true)).assertCountEquals(0)
     }
 
     // #198: the mission clock for a Launch in flight with no stream. Fixture launch 8 is in flight, 5 minutes after its target time at NOW.
@@ -391,19 +391,19 @@ class LaunchListScreenTest {
         composeRule.onNodeWithText("T+1m2s Max Q · planned").assertIsDisplayed()
         composeRule.onNodeWithText("T+6m29s Booster landing · planned · in 1:29").assertIsDisplayed()
         composeRule.onNodeWithText("T+9m Ship engine cutoff · planned").assertIsDisplayed()
-        composeRule.onNodeWithText("These steps follow the plan. They are not confirmed.").assertIsDisplayed()
+        composeRule.onNodeWithText("Simulated timeline.").assertIsDisplayed()
     }
 
     @Test
     fun theSketchIsThereWithAPlanAndSaysItIsNotWhereTheRocketIs() {
         showInFlight(ascent)
-        composeRule.onAllNodes(hasText("A sketch of the plan, not where the rocket is.")).assertCountEquals(1)
+        composeRule.onAllNodes(hasText("Simulated flight path")).assertCountEquals(1)
     }
 
     @Test
     fun withNoTimelineItIsTheClockAndTheWordsTimesAreEstimates() {
         showInFlight(steps = null)
-        composeRule.onAllNodes(hasText("A sketch of the plan", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Simulated flight path")).assertCountEquals(0)
 
         composeRule.onNodeWithText("T+00:05:00").assertIsDisplayed()
         composeRule.onNodeWithText("Times are estimates.").assertIsDisplayed()
@@ -421,8 +421,8 @@ class LaunchListScreenTest {
         showInFlight(ascent)
 
         composeRule.onNodeWithText("Why am I seeing this?").performClick()
-        composeRule.onNodeWithText("Where the clock and the steps come from").assertIsDisplayed()
-        composeRule.onNodeWithText("They are inferred (Derived), not reported", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("How this works").assertIsDisplayed()
+        composeRule.onNodeWithText("The app can't see the rocket", substring = true).assertIsDisplayed()
     }
 
     private val events = mutableListOf<UsageEvent>()
@@ -456,7 +456,7 @@ class LaunchListScreenTest {
         showSpotlight(watchUrl = "https://plus.nasa.gov/scheduled-video/x/")
 
         composeRule.onNodeWithText("Watch ↗").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Watch, opens outside the app").performClick()
+        composeRule.onNodeWithContentDescription("Watch (opens another app)").performClick()
 
         assertEquals(listOf("https://plus.nasa.gov/scheduled-video/x/"), opened)
         assertEquals(emptyList<Pair<String, String>>(), watched)

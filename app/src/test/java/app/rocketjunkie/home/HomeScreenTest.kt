@@ -117,7 +117,7 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Remove").performClick()
         // It asks first (#89), and says what stays.
         composeRule.onNodeWithText("Remove your Home?").assertIsDisplayed()
-        composeRule.onNodeWithText("Launches already followed stay followed.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("You'll keep following what you already follow.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
         assertNotNull(store.home())
         composeRule.onNodeWithText("Location saved").assertIsDisplayed()

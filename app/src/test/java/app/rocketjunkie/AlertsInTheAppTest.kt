@@ -64,7 +64,7 @@ class AlertsInTheAppTest {
 
         composeRule.onNodeWithContentDescription("Follow Hour precision, Go").performClick()
 
-        waitFor("Allow notifications so reminders and alerts")
+        waitFor("Get reminders and alerts for the launches")
         assertNull(requested())
 
         pressInTheSheet("Continue")
@@ -97,14 +97,14 @@ class AlertsInTheAppTest {
     fun maybeLaterAsksAndroidNothingAndTheListSaysNotificationsAreOffWithAWayToTurnThemOn() {
         notificationsOff()
         follow()
-        waitFor("Allow notifications so reminders and alerts")
+        waitFor("Get reminders and alerts for the launches")
         composeRule.onAllNodesWithText("Notifications are off").assertCountEquals(0)
 
         pressInTheSheet("Maybe later")
 
         assertNull(requested())
         waitFor("Notifications are off")
-        waitFor("Reminders for the launches you follow will not arrive.")
+        waitFor("You won't get reminders for the launches you follow.")
         composeRule.onNodeWithText("Open settings").performClick()
         val started = shadowOf(composeRule.activity).nextStartedActivity
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, started.action)
@@ -115,7 +115,7 @@ class AlertsInTheAppTest {
     fun theNoticeGoesWhenNotificationsAreAllowedAndTheAppIsReturnedTo() {
         notificationsOff()
         follow()
-        waitFor("Allow notifications so reminders and alerts")
+        waitFor("Get reminders and alerts for the launches")
         pressInTheSheet("Maybe later")
         waitFor("Notifications are off")
 

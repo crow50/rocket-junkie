@@ -61,8 +61,8 @@ class SettingsScreenTest {
         var forgotten = 0
         show(watchNotice = WatchNoticeOption(app.rocketjunkie.watch.WatchChoice.OPEN_IN_YOUTUBE) { forgotten++ })
 
-        composeRule.onNodeWithText("You chose Open in YouTube. Videos open outside the app.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Show the notice again").performScrollTo().performClick()
+        composeRule.onNodeWithText("Videos open in YouTube.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Ask me again").performScrollTo().performClick()
         assertEquals(1, forgotten)
     }
 
@@ -70,8 +70,8 @@ class SettingsScreenTest {
     fun beforeAnyAnswerTheWatchNoticeRowOffersNothingToForget() {
         show(watchNotice = WatchNoticeOption(null) {})
 
-        composeRule.onNodeWithText("Shown before the first video plays in the app.").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("Show the notice again").assertCountEquals(0)
+        composeRule.onNodeWithText("Asks before your first video.").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Ask me again").assertCountEquals(0)
     }
 
     @Test

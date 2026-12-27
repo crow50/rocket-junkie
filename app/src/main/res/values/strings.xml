@@ -6,11 +6,11 @@
     <string name="late_reminders_not_now">Not now</string>
     <!-- Before Android asks to show notifications, and after a No (#91). -->
     <string name="notifications_explain_title">Allow notifications?</string>
-    <string name="notifications_explain_body">Allow notifications so reminders and alerts for the launches you follow can reach you.</string>
+    <string name="notifications_explain_body">Get reminders and alerts for the launches you follow.</string>
     <string name="notifications_explain_continue">Continue</string>
     <string name="notifications_explain_later">Maybe later</string>
     <string name="notifications_off_title">Notifications are off</string>
-    <string name="notifications_off_body">Reminders for the launches you follow will not arrive.</string>
+    <string name="notifications_off_body">You won\'t get reminders for the launches you follow.</string>
     <string name="notifications_off_button">Open settings</string>
     <!-- The bell at the top of the list, there for as long as exact reminders are off. -->
     <string name="exact_reminders_button">Allow exact reminders</string>
@@ -81,17 +81,17 @@
     <string name="home_save">Save</string>
     <string name="home_remove">Remove</string>
     <string name="home_remove_title">Remove your Home?</string>
-    <string name="home_remove_body">Launches already followed stay followed. New ones will no longer be followed for you.</string>
+    <string name="home_remove_body">You\'ll keep following what you already follow. New launches won\'t be added.</string>
     <string name="home_remove_confirm">Remove Home</string>
     <string name="home_remove_cancel">Cancel</string>
     <!-- What setting Home followed (#89). -->
     <plurals name="auto_followed_title">
-        <item quantity="one">Following %d launch that may be visible from here</item>
-        <item quantity="other">Following %d launches that may be visible from here</item>
+        <item quantity="one">Following %d launch you may be able to see from here</item>
+        <item quantity="other">Following %d launches you may be able to see from here</item>
     </plurals>
-    <string name="auto_followed_body">New ones that may be visible are followed too. You can unfollow any launch with its star.</string>
+    <string name="auto_followed_body">We\'ll follow new ones too. Tap a star to unfollow.</string>
     <string name="auto_followed_undo">Undo</string>
-    <string name="auto_followed_show">Show followed</string>
+    <string name="auto_followed_show">See them</string>
     <string name="auto_followed_ok">OK</string>
 
     <!-- Launch list (issue #11) -->
@@ -217,26 +217,26 @@
     <string name="stream_never">No stream was listed</string>
     <string name="stream_listed">Open page to watch</string>
     <string name="watch_outside">Watch ↗</string>
-    <string name="watch_outside_description">Watch, opens outside the app</string>
+    <string name="watch_outside_description">Watch (opens another app)</string>
     <!-- The flight tracker on the spotlight card (#55): the plan, followed on the clock, never live tracking. -->
-    <string name="tracker_unconfirmed">Liftoff not confirmed</string>
-    <string name="tracker_now">Planned now: %1$s (%2$s)</string>
-    <string name="tracker_before_first">Before the first planned step</string>
+    <string name="tracker_unconfirmed">Waiting for liftoff confirmation</string>
+    <string name="tracker_now">Now: %1$s (%2$s)</string>
+    <string name="tracker_before_first">Counting down</string>
     <string name="tracker_next">Next: %1$s in %2$s</string>
-    <string name="tracker_plan">Following the plan and the clock, not live tracking.</string>
+    <string name="tracker_plan">Simulated from the launch plan.</string>
     <string name="tracker_why">Why am I seeing this?</string>
-    <string name="tracker_why_title">Where this step comes from</string>
-    <string name="tracker_why_body">Launch Library 2 lists the steps a launch is planned to go through, each at a time after liftoff. This app works out which step the launch should be at from the clock and that plan. It is inferred (Derived), not reported: nothing tells us where the rocket is, and a hold or scrub stops it. It shows from 40 minutes before liftoff to 15 minutes after.</string>
+    <string name="tracker_why_title">How this works</string>
+    <string name="tracker_why_body">Launch Library 2 lists the steps a launch goes through and when, counted from liftoff. The app checks the clock against that list to show where the launch should be. It can\'t see the rocket, so a hold or a scrub stops it. It shows from 40 minutes before liftoff to 15 minutes after.</string>
     <string name="tracker_why_close">Close</string>
     <!-- The mission clock for a launch in flight with no stream (#198). -->
     <string name="mission_clock">T+%1$s</string>
     <string name="mission_row">%1$s %2$s · planned</string>
     <string name="mission_row_next">%1$s %2$s · planned · in %3$s</string>
-    <string name="mission_plan_note">These steps follow the plan. They are not confirmed.</string>
+    <string name="mission_plan_note">Simulated timeline.</string>
     <string name="mission_estimates">Times are estimates.</string>
-    <string name="mission_sketch">A sketch of the plan, not where the rocket is.</string>
-    <string name="mission_why_title">Where the clock and the steps come from</string>
-    <string name="mission_why_body">The clock counts from the launch\'s target time, which Launch Library 2 corrects to the actual liftoff. The steps are the ones it plans, each at a time after liftoff, and the app shows which should be next by the clock. They are inferred (Derived), not reported: nothing tells us where the rocket is or whether a step happened. It shows while a launch is in flight and has no stream to watch.</string>
+    <string name="mission_sketch">Simulated flight path</string>
+    <string name="mission_why_title">How this works</string>
+    <string name="mission_why_body">The clock counts from the launch\'s target time, which Launch Library 2 corrects to the real liftoff. The steps are its plan for the flight, shown as they come up on the clock. The app can\'t see the rocket, so a step may be early or late. It shows while a launch is in flight and has no stream to watch.</string>
     <string name="tile_tbd">TBD</string>
     <!-- Crash reports and usage events: off until the user turns them on (docs/error-reporting.md). -->
     <string name="error_reports_title">Crash reports and usage</string>
@@ -289,15 +289,15 @@
     <string name="open_in_youtube">Open in YouTube</string>
     <!-- The notice before the first video plays in the app (#172). -->
     <string name="watch_notice_title">Watch in the app?</string>
-    <string name="watch_notice_body">Watching loads YouTube\'s player. YouTube (Google) can see your IP address and may store cookies on your phone.</string>
+    <string name="watch_notice_body">Videos play through YouTube. YouTube can see your IP address and may save cookies on your phone.</string>
     <string name="watch_notice_here">Watch here</string>
     <string name="watch_notice_youtube">Open in YouTube instead</string>
     <string name="watch_notice_cancel">Cancel</string>
-    <string name="watch_choice_title">YouTube player notice</string>
-    <string name="watch_choice_asked">Shown before the first video plays in the app.</string>
-    <string name="watch_choice_here">You chose Watch here. Videos play in the app.</string>
-    <string name="watch_choice_youtube">You chose Open in YouTube. Videos open outside the app.</string>
-    <string name="watch_choice_forget">Show the notice again</string>
+    <string name="watch_choice_title">Watching in the app</string>
+    <string name="watch_choice_asked">Asks before your first video.</string>
+    <string name="watch_choice_here">Videos play in the app.</string>
+    <string name="watch_choice_youtube">Videos open in YouTube.</string>
+    <string name="watch_choice_forget">Ask me again</string>
     <string name="player_not_embeddable">This video can\'t be played here.</string>
     <string name="player_unavailable">This video isn\'t available.</string>
     <string name="player_failed">The video couldn\'t be played.</string>

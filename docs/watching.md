@@ -29,7 +29,7 @@ store cookies on it. Two things follow:
   instead** and **Cancel**. The first two are remembered on this phone only (`WatchChoices`, the `watch` preferences; nothing is
   sent to us and nothing is counted). After Watch here, videos play in the app with no further notice. After Open in YouTube
   instead, every video that would play in the app opens in YouTube instead (the existing outside path). Cancel starts nothing and
-  asks again next time. Settings, "YouTube player notice", says what was chosen and "Show the notice again" forgets it.
+  asks again next time. Settings, "Watching in the app", says what was chosen and "Ask me again" forgets it.
 
 **What the WebView stores (checked 27 Dec on the test phone, Android 17, with the debug build of this change; the WebView's own
 data was cleared first).** With the notice showing, no WebView page has been loaded and the cookie store holds nothing. After
@@ -59,7 +59,7 @@ app. A Stream the user picked, or one the Live now strip passed in, always wins 
 The Next up card's **Watch** opens the Launch's page with the first showable Stream, in the picker's order, that plays in the app
 (`watchStreamId`, read from the list), so a Stream does the same thing from the card as from the Live now strip and from its own page,
 with the notice (#172) before the first video. Only when no Stream can play in the app does Watch open the first one outside,
-and its label then reads "Watch ↗" and is announced as "Watch, opens outside the app". A row's chip that says a Stream is listed reads
+and its label then reads "Watch ↗" and is announced as "Watch (opens another app)". A row's chip that says a Stream is listed reads
 "Open page to watch": it opens the page and plays nothing.
 
 ### The phone's language first
