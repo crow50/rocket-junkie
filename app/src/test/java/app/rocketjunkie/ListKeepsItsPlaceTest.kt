@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import app.rocketjunkie.launchlist.LaunchListTags
 import org.junit.Rule
@@ -103,14 +104,21 @@ class ListKeepsItsPlaceTest {
     }
 
     @Test
-    fun theEventsChipStillShowsAPressEventAfterOpeningItAndBack() {
+    fun theEventTypesChoiceSurvivesOpeningAPressEventAndBack() {
         waitFor("Cygnus Berthing")
         composeRule.onNodeWithText("Events").performClick()
+        absent("Crew Briefing")
+        composeRule.onNodeWithText("Event types").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Press events").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
         shown("Crew Briefing")
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.waitForIdle()
 
         openEventAndGoBack(LaunchListTags.EVENT_ROW_PREFIX + "p1")
 
-        chipsOn(1)
+        chipsOn(2)
         shown("Crew Briefing", "Cygnus Berthing")
         absent("Hour precision, Go")
     }
@@ -125,7 +133,7 @@ class ListKeepsItsPlaceTest {
         composeRule.onNodeWithText("Back").performClick()
 
         chipsOn(1)
-        shown("Crew Briefing")
+        shown("Cygnus Berthing")
         absent("Hour precision, Go")
     }
 

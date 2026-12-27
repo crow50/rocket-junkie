@@ -221,16 +221,16 @@ class EventSpotlightInTheListTest {
     @Test
     fun pressEventsTakeTheSpotlightOnlyWhileTheirKindIsTicked() {
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
-        show(setOf("1"), listOf(press, later))
+        show(setOf("1"), listOf(press, later), kinds = app.rocketjunkie.events.EventKind.entries.toSet())
         composeRule.onNodeWithText("Events").performClick()
-        // Every kind is ticked to start with, so the soonest Event has the card, the briefing.
+        // With press events ticked, the soonest Event has the card, the briefing.
         assertEventSpotlight("P")
     }
 
     @Test
-    fun withPressEventsUntickedTheNextEventHasTheCard() {
+    fun withPressEventsUntickedAsTheyStartTheNextEventHasTheCard() {
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
-        show(setOf("1"), listOf(press, later), kinds = app.rocketjunkie.events.EventKind.entries.toSet() - app.rocketjunkie.events.EventKind.PRESS)
+        show(setOf("1"), listOf(press, later))
         composeRule.onNodeWithText("Events").performClick()
         assertEventSpotlight("B")
     }
