@@ -118,6 +118,8 @@ data class StatusChanged(
     override val launchName: String,
     val from: String,
     val to: String,
+    /** A scrub whose next try is already followed in its place (#102), which the alert says. */
+    val followingNextTry: Boolean = false,
 ) : ChangeAlert
 
 /**
@@ -156,6 +158,12 @@ interface LaunchMemory {
 /** Whether the user follows a Launch. Supplied by Follow (#18). */
 fun interface Follows {
     fun isFollowed(launchId: String): Boolean
+
+    /**
+     * [to] is the next try of [from], a Launch that was scrubbed (#102). If [from] is followed and nothing was ever decided
+     * about [to], follow [to] the same way and return true; otherwise change nothing and return false.
+     */
+    fun carryOver(from: String, to: String): Boolean = false
 }
 
 /** Puts alerts on the phone. Quiet hours and reboot/Doze survival (#39) live behind this. */
@@ -183,7 +191,8 @@ class LaunchAlerts(
     /**
      * Brings alerts up to date with [listed], a list the app has read, and with what is followed now. A
      * remembered Launch that is no longer followed loses its reminders. One replaced by its next try was
-     * scrubbed, which is announced; its Follow does not carry over.
+     * scrubbed, which is announced; its Follow carries over to the next try (#102), so the next try is followed
+     * before anything else here looks at it, and the scrub alert says so.
      *
      * [asOf] is when the list was read: a Launch a push told of after that is newer than the list and is
      * left as the push made it. When the list is not [authoritative] (only the saved copy, which may be
@@ -191,6 +200,18 @@ class LaunchAlerts(
      */
     @Synchronized
     fun sync(listed: List<LaunchUpdate>, asOf: Instant = Instant.MAX, authoritative: Boolean = true) {
+        // A chain of tries (a try scrubbed, its next try scrubbed too) may be listed together, so go on until nothing more carries.
+        val carriedFrom = HashSet<String>()
+        do {
+            var carried = false
+            for (update in listed) {
+                val previous = update.previousLaunchId ?: continue
+                if (follows.carryOver(previous, update.launchId)) {
+                    carriedFrom += previous
+                    carried = true
+                }
+            }
+        } while (carried)
         for (update in listed) {
             if (pushedAt[update.launchId]?.isAfter(asOf) == true) continue
             if (!authoritative && memory.lastKnown(update.launchId) != null) continue
@@ -203,7 +224,7 @@ class LaunchAlerts(
             if (followed && (id in listedIds || !authoritative)) continue
             scheduler.replaceReminders(id, emptySet())
             val replaced = id in replacedIds
-            if (followed && replaced) announceScrub(id)
+            if (followed && replaced) announceScrub(id, followingNextTry = id in carriedFrom)
             if (!followed || replaced) memory.forget(id)
         }
     }
@@ -215,10 +236,10 @@ class LaunchAlerts(
         onUpdate(update)
     }
 
-    private fun announceScrub(launchId: String) {
+    private fun announceScrub(launchId: String, followingNextTry: Boolean = false) {
         val previous = memory.lastKnown(launchId)?.takeIf { it.hasPreciseTime() } ?: return
         if (previous.status != SCRUBBED) {
-            scheduler.post(StatusChanged(launchId, previous.name, previous.status, SCRUBBED))
+            scheduler.post(StatusChanged(launchId, previous.name, previous.status, SCRUBBED, followingNextTry))
         }
     }
 

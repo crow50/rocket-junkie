@@ -82,7 +82,12 @@ class NotificationAlertScheduler(
             is StatusChanged -> {
                 // A scrub is Derived, and says so.
                 val to = if (alert.to == SCRUBBED) "$SCRUBBED, inferred by us" else alert.to
-                show(alert.launchId, alert.launchName, STATUS_CHANNEL, "Status: $to (was ${alert.from})")
+                show(
+                    alert.launchId,
+                    alert.launchName,
+                    STATUS_CHANNEL,
+                    "Status: $to (was ${alert.from})" + if (alert.followingNextTry) ". Following the next try." else "",
+                )
             }
             is StreamWentLive -> {
                 val named = alert.label?.let { ": $it" }.orEmpty()
