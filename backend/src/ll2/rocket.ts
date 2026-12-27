@@ -64,11 +64,21 @@ export interface Booster {
   landing: Landing | null;
 }
 
+/** The spacecraft (or Starship's ship) a Launch flies, with its own landing (#177): `Ship 43` returning to Starbase, a Dragon's splashdown. */
+export interface SpacecraftStage {
+  /** The spacecraft's name, as LL2 gives it ("Ship 43"). */
+  name: string | null;
+  serialNumber: string | null;
+  landing: Landing | null;
+}
+
 export interface RocketDetail {
   /** Null when the configuration could not be read. */
   vehicle: RocketVehicle | null;
   /** Null when LL2 says nothing about stages; empty when it lists none. */
   boosters: Booster[] | null;
+  /** The spacecraft stages that have a landing: null when LL2 says nothing about them; empty when none lands. */
+  spacecraft: SpacecraftStage[] | null;
 }
 
 type Obj = Record<string, unknown>;
@@ -152,6 +162,11 @@ function booster(stage: Obj): Booster {
   };
 }
 
+function spacecraftStage(stage: Obj): SpacecraftStage {
+  const spacecraft = isObj(stage.spacecraft) ? stage.spacecraft : {};
+  return { name: str(spacecraft.name), serialNumber: str(spacecraft.serial_number), landing: landing(stage.landing) };
+}
+
 /** What a launch object says of its rocket; null when it has no rocket. */
 export function rocketDetailOf(raw: Obj): RocketDetail | null {
   const rocket = raw.rocket;
@@ -159,5 +174,9 @@ export function rocketDetailOf(raw: Obj): RocketDetail | null {
   return {
     vehicle: vehicle(rocket.configuration),
     boosters: Array.isArray(rocket.launcher_stage) ? rocket.launcher_stage.filter(isObj).map(booster) : null,
+    // Only a stage that has a landing is kept: a spacecraft that stays in orbit or burns up is not a landing.
+    spacecraft: Array.isArray(rocket.spacecraft_stage)
+      ? rocket.spacecraft_stage.filter(isObj).map(spacecraftStage).filter((s) => s.landing !== null)
+      : null,
   };
 }

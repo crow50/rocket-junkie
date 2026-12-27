@@ -581,6 +581,8 @@ export async function updateReference(
 export interface StoredRocketDetail {
   vehicle: string | null;
   boosters: string | null;
+  /** The spacecraft stages that land (#177). */
+  spacecraft: string | null;
 }
 
 /** The stored rocket detail of each of the given Launches that has any. */
@@ -589,10 +591,10 @@ export async function rocketDetailsFor(db: D1Database, launchIds: number[]): Pro
   for (let i = 0; i < launchIds.length; i += 90) {
     const chunk = launchIds.slice(i, i + 90);
     const { results } = await db
-      .prepare(`SELECT launch_id, vehicle, boosters FROM launch_rocket_detail WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT launch_id, vehicle, boosters, spacecraft FROM launch_rocket_detail WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
       .bind(...chunk)
-      .all<{ launch_id: number; vehicle: string | null; boosters: string | null }>();
-    for (const r of results) out.set(r.launch_id, { vehicle: r.vehicle, boosters: r.boosters });
+      .all<{ launch_id: number; vehicle: string | null; boosters: string | null; spacecraft: string | null }>();
+    for (const r of results) out.set(r.launch_id, { vehicle: r.vehicle, boosters: r.boosters, spacecraft: r.spacecraft });
   }
   return out;
 }
@@ -602,10 +604,11 @@ export async function setRocketDetail(db: D1Database, launchId: number, next: St
   const activityId = await writeActivity(db, prov);
   await db
     .prepare(
-      `INSERT INTO launch_rocket_detail (launch_id, vehicle, boosters, activity_id) VALUES (?, ?, ?, ?)
-       ON CONFLICT (launch_id) DO UPDATE SET vehicle = excluded.vehicle, boosters = excluded.boosters, activity_id = excluded.activity_id`,
+      `INSERT INTO launch_rocket_detail (launch_id, vehicle, boosters, spacecraft, activity_id) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (launch_id) DO UPDATE SET vehicle = excluded.vehicle, boosters = excluded.boosters, spacecraft = excluded.spacecraft,
+         activity_id = excluded.activity_id`,
     )
-    .bind(launchId, next.vehicle, next.boosters, activityId)
+    .bind(launchId, next.vehicle, next.boosters, next.spacecraft, activityId)
     .run();
 }
 

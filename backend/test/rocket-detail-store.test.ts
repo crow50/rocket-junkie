@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { liveLaunchForSource, recordInferredFact } from "../src/domain";
 import { db, fakeLl2, iso, launch, MIN, resetDb, T0, U } from "./support/fake-ll2";
 import real from "./fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json";
+import starship from "./fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json";
 
 // Issue #60: a rocket's configuration, boosters and landings arrive with the detailed lookups (ADR-0006,
 // ADR-0008), are kept with their Provenance, and are served by the read API. The rocket is the real
@@ -146,5 +147,27 @@ describe("rocket detail from a detailed lookup", () => {
     ll2.show(launch(T0 + 150 * MIN, { n: 1, rocket: landed, status: "success" }));
     await ll2.runTo(T0 + 160 * MIN);
     expect((await page()).rocketDetail.boosters[0].landing.success).toBe(true);
+  });
+
+  // Issue #177: Starship Flight 16's ship lands about 22 hours after liftoff, while the Launch is still listed.
+  it("serves the ship's planned landing and then its outcome, and a Falcon 9 has none", async () => {
+    const planned = structuredClone(starship.rocket) as any;
+    planned.spacecraft_stage[0].landing.success = null;
+    const ll2 = world(planned);
+    await runFor(ll2, 15);
+    expect((await page()).rocketDetail.spacecraft).toEqual([
+      expect.objectContaining({ name: "Ship 43", serialNumber: "S43", landing: expect.objectContaining({ attempt: true, success: null }) }),
+    ]);
+
+    const landed = structuredClone(starship.rocket) as any;
+    ll2.show(launch(T0 + 150 * MIN, { n: 1, rocket: landed, status: "success" }));
+    await ll2.runTo(T0 + 160 * MIN);
+    expect((await page()).rocketDetail.spacecraft[0].landing).toMatchObject({ attempt: true, success: true, description: expect.stringContaining("Ship 43 has returned") });
+  });
+
+  it("has no spacecraft landing for a rocket whose capture lists none", async () => {
+    const ll2 = world();
+    await runFor(ll2, 15);
+    expect((await page()).rocketDetail.spacecraft).toBeNull();
   });
 });

@@ -70,6 +70,7 @@ object LaunchDetailJson {
         return ApiRocketDetail(
             vehicle = o.optJSONObject("vehicle")?.let(::vehicle),
             boosters = o.optJSONArray("boosters")?.let { items(it, ::booster) },
+            spacecraft = o.optJSONArray("spacecraft")?.let { items(it, ::spacecraft) },
             provenance = provenance(o.optJSONObject("provenance")) ?: return null,
         )
     }
@@ -102,6 +103,12 @@ object LaunchDetailJson {
         flights = whole(o, "flights"),
         attemptedLandings = whole(o, "attemptedLandings"),
         successfulLandings = whole(o, "successfulLandings"),
+        landing = o.optJSONObject("landing")?.let(::landing),
+    )
+
+    private fun spacecraft(o: JSONObject) = ApiSpacecraft(
+        name = text(o, "name"),
+        serialNumber = text(o, "serialNumber"),
         landing = o.optJSONObject("landing")?.let(::landing),
     )
 

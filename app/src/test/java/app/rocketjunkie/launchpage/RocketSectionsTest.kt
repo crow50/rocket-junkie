@@ -171,6 +171,34 @@ class RocketSectionsTest {
         assertNowhere("Reusable", "Single use", "Rocket type first")
     }
 
+    // #177: Starship's ship has its own landing, under the booster's, named for the ship.
+    private val shipLanding = ApiLanding(
+        attempt = true, success = true, description = "Ship 43 has returned to its launch site at Starbase.", downrangeKm = 0.0,
+        location = Named("Orbital Launch Mount B", "OLM-B"), position = null, type = Named("Return to Launch Site", "RTLS"),
+    )
+
+    @Test
+    fun aShipsLandingIsItsOwnCardNamedForTheShipAndTheBoostersIsNamedForTheBooster() {
+        show(with(rocket.copy(spacecraft = listOf(ApiSpacecraft("Ship 43", "S43", shipLanding)))))
+
+        assertShows("Landing · Ship 43", "Orbital Launch Mount B", "Return to Launch Site (RTLS)", "Landed", "Landing · B1093")
+        assertNowhere("Booster S43", "Ship 43 booster")
+    }
+
+    @Test
+    fun aShipsPlannedLandingBeforeItLandsSaysPlanned() {
+        show(with(rocket.copy(spacecraft = listOf(ApiSpacecraft("Ship 43", "S43", shipLanding.copy(success = null))))))
+        assertShows("Landing · Ship 43")
+        assertTrue(texts().count { it == "Landing planned" } >= 1)
+    }
+
+    @Test
+    fun aLaunchWithoutASpacecraftLandingKeepsTheSingleLandingCardAsItWas() {
+        show()
+        assertShows("Landing")
+        assertNowhere("Landing · ")
+    }
+
     @Test
     fun aLaunchWithNoRocketDetailShowsNoneOfIt() {
         show(with(null))

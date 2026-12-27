@@ -79,8 +79,7 @@ fun rocketCards(
         if (b.serialNumber != null || lines.isNotEmpty()) cards += RocketCard(RocketSection.ROCKET, boosterLabel(b.type, resources), b.serialNumber, lines)
     }
 
-    for (b in boosters) {
-        val l = b.landing ?: continue
+    fun landingCard(l: ApiLanding, label: String) {
         val lines = listOfNotNull(
             l.type?.let { type -> type.abbrev?.let { s(R.string.landing_type, type.name, it) } ?: type.name },
             when {
@@ -92,8 +91,19 @@ fun rocketCards(
             },
             l.downrangeKm?.let { s(R.string.landing_downrange, format.distance(it)) },
         ) + landingSky(l, pad, display, resources)
-        val label = if (boosters.size > 1 && b.serialNumber != null) s(R.string.landing_label_for, b.serialNumber) else s(R.string.landing_label)
         if (l.location != null || lines.isNotEmpty()) cards += RocketCard(RocketSection.LANDING, label, l.location?.name, lines)
+    }
+    for (b in boosters) {
+        val l = b.landing ?: continue
+        // With more than one landing, each is named for what lands (a ship's own landing makes the booster's one of two).
+        val several = boosters.size > 1 || detail.spacecraft.orEmpty().any { it.landing != null }
+        landingCard(l, if (several && b.serialNumber != null) s(R.string.landing_label_for, b.serialNumber) else s(R.string.landing_label))
+    }
+    // The ship's own landing, under the booster's, named for the ship, never as a booster (#177).
+    for (c in detail.spacecraft.orEmpty()) {
+        val l = c.landing ?: continue
+        val named = c.name ?: c.serialNumber
+        landingCard(l, if (named != null) s(R.string.landing_label_for, named) else s(R.string.landing_label))
     }
     return cards
 }
