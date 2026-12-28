@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
@@ -889,12 +891,25 @@ private fun EventRowView(
                     }
                 }
             }
-            // Beside the row's own tap target, so it opens the Launch while the row opens the page.
-            if (launchId != null) {
-                TextButton(onClick = { onOpenLaunch(launchId) }) { Text(stringResource(R.string.event_open_launch)) }
+            // Beside the row's own tap target, so it opens the Launch while the row opens the page. Under the star, not
+            // beside it: a button beside it took a fifth of the row's width and made a long name wrap (#212).
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                // The same star as a Launch's, through the same FollowStore as the Event page (#155): the key is the Event's follow key.
+                FollowButton(event.name, followed, { onFollow(eventFollowKey(event.id), it) })
+                if (launchId != null) {
+                    Text(
+                        stringResource(R.string.event_open_launch),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onOpenLaunch(launchId) }
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = 8.dp),
+                    )
+                }
             }
-            // The same star as a Launch's, through the same FollowStore as the Event page (#155): the key is the Event's follow key.
-            FollowButton(event.name, followed, { onFollow(eventFollowKey(event.id), it) })
         }
     }
 }
