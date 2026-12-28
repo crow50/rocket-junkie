@@ -82,6 +82,8 @@ scripts/device/phone start
 | Reminder | wait, then `notifications` | "T-10 min" on the `reminders` channel. Alarms are inexact: note how late |
 | Status | `fake_backend.py hold`, `refresh` | "Status: On Hold (was Go for Launch)" |
 | Time | `fake_backend.py move --by 60`, `refresh` | "Target time moved to ..." |
+| Flight tracker | `fake_backend.py go --in -1`, `refresh` (or `inflight --ago 4` for a launch already in flight) | Tracker card: "Now: ..." / "Next: ...", mission clock and "Simulated flight path" |
+| Events | `fake_backend.py events`, `refresh` (`--stream` gives the live one a stream, `--ship` lets a launch land a ship) | Five events on the Events tab; Press events stay unticked until chosen |
 | Scrub | `fake_backend.py scrub --in 1440`, `refresh` | "Status: Scrubbed, inferred by us (was On Hold)" |
 | Tap | `shade`, then `tap "<the alert's text>"` | that Launch's page opens |
 | Cold tap | swipe the app from Recents, tap an alert, go home, open the app by its icon | still one copy of the app |
