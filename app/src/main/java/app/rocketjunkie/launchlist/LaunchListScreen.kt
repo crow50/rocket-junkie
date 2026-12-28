@@ -846,6 +846,7 @@ private fun eventTypeLabel(typeName: String?): String? = when (typeName) {
  * An Event's row (#28): the day, its type and name, the timing, and whether there is a Stream, with the Follow star (#155). Tapping opens its
  * Stream, or its Launch when it has no Stream; one with neither is not tappable. With both, "Launch" opens the Launch.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EventRowView(
     row: EventRow,
@@ -878,7 +879,7 @@ private fun EventRowView(
                     Text(event.name, style = MaterialTheme.typography.titleMedium)
                     event.location?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     RowTimingText(row.timing, display)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (event.webcastLive) Text(stringResource(R.string.event_live), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                         if (stream != null) {
                             Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
@@ -917,18 +918,22 @@ private fun EventDateTile(event: ApiEvent, display: TimeDisplay) {
 
 /** The status in a row: its colour as a dot, the words, and whether there is a Stream. */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun RowStatus(launch: ApiLaunch) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        val colour = statusColour(launch.state)
-        Canvas(Modifier.size(9.dp)) { drawCircle(colour) }
-        val status = if (launch.state == LaunchState.SCRUBBED) {
-            stringResource(R.string.outcome_scrubbed)
-        } else {
-            launch.status ?: stringResource(R.string.status_unknown)
-        }
-        Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (launch.state == LaunchState.HOLD) {
-            Text(stringResource(R.string.chip_on_hold), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour)
+    // Wraps, so a long status leaves the Stream marker a line of its own instead of squeezing it (#211).
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val colour = statusColour(launch.state)
+            Canvas(Modifier.size(9.dp)) { drawCircle(colour) }
+            val status = if (launch.state == LaunchState.SCRUBBED) {
+                stringResource(R.string.outcome_scrubbed)
+            } else {
+                launch.status ?: stringResource(R.string.status_unknown)
+            }
+            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (launch.state == LaunchState.HOLD) {
+                Text(stringResource(R.string.chip_on_hold), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour)
+            }
         }
         if (launch.watchUrl != null) {
             Text(stringResource(R.string.stream_listed), style = MaterialTheme.typography.labelMedium, color = Flame, fontWeight = FontWeight.Bold)
