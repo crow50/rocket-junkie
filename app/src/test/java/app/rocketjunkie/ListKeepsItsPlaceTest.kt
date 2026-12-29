@@ -89,58 +89,67 @@ class ListKeepsItsPlaceTest {
         absent("Cygnus Berthing")
     }
 
+    private fun selectEventsOnly(tickPress: Boolean = false) {
+        composeRule.onNodeWithTag(LaunchListTags.EVENTS_CHIP).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            androidx.compose.ui.test.isSelectable().and(hasText("Events only")),
+        ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        if (tickPress) {
+            composeRule.onNodeWithText("Press events").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText("Done").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
     @Test
     fun theEventsChipSurvivesOpeningAnEventAndBack() {
         waitFor("Cygnus Berthing")
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
         absent("Hour precision, Go")
 
-        // With the Events chip on, the Cygnus Berthing is the next item: the spotlight card.
+        // With Events only on, Cygnus Berthing is the next item: the spotlight card.
         openEventAndGoBack(LaunchListTags.EVENT_SPOTLIGHT_PREFIX + "e1")
 
         chipsOn(1)
-        shown("Cygnus Berthing", "Event types")
-        absent("Hour precision, Go")
+        shown("Cygnus Berthing", "Events only")
+        absent("Hour precision, Go", "Event types")
     }
 
     @Test
     fun theEventTypesChoiceSurvivesOpeningAPressEventAndBack() {
         waitFor("Cygnus Berthing")
-        composeRule.onNodeWithText("Events").performClick()
         absent("Crew Briefing")
-        composeRule.onNodeWithText("Event types").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Press events").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        composeRule.waitForIdle()
+        selectEventsOnly(tickPress = true)
         shown("Crew Briefing")
-        androidx.test.espresso.Espresso.pressBack()
-        composeRule.waitForIdle()
 
         openEventAndGoBack(LaunchListTags.EVENT_ROW_PREFIX + "p1")
 
-        chipsOn(2)
-        shown("Crew Briefing", "Cygnus Berthing")
+        chipsOn(1)
+        shown("Crew Briefing", "Cygnus Berthing", "Events only")
         absent("Hour precision, Go")
     }
 
     @Test
     fun theChipsSurviveARoundTripThroughSettings() {
         waitFor("Cygnus Berthing")
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.onNodeWithText("About and legal").assertExists()
         composeRule.onNodeWithText("Back").performClick()
 
         chipsOn(1)
-        shown("Cygnus Berthing")
+        shown("Cygnus Berthing", "Events only")
         absent("Hour precision, Go")
     }
 
     @Test
     fun aNewSessionStartsWithNoChipsOn() {
         waitFor("Cygnus Berthing")
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
         chipsOn(1)
 
         // The app really closed and opened again: a new screen with nothing saved.

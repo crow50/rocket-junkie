@@ -133,9 +133,14 @@
     <string name="filter_followed">Followed</string>
     <string name="filter_launches">Launches</string>
     <string name="filter_events">Events</string>
-    <string name="filter_event_types">Event types</string>
-    <string name="filter_event_types_some">Event types (%1$d of %2$d)</string>
+    <string name="filter_events_only">Events only</string>
+    <string name="filter_events_some">Events (%1$d of %2$d)</string>
+    <string name="filter_events_only_some">Events only (%1$d of %2$d)</string>
+    <string name="events_sheet_done">Done</string>
+    <string name="events_scope_with_launches">With launches</string>
+    <string name="events_scope_only">Events only</string>
     <string name="event_kinds_title">Event types</string>
+    <string name="event_kinds_reset">Reset</string>
     <string name="event_kinds_all">All</string>
     <string name="event_kind_spacewalks">Spacewalks</string>
     <string name="event_kind_dockings">Dockings</string>
