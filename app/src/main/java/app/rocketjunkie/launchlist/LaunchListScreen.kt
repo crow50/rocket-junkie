@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -126,6 +128,9 @@ object LaunchListTags {
     /** The "Live now / Next up" strip, and its items by Launch id. */
     const val STRIP = "strip"
     const val STRIP_PREFIX = "strip-"
+
+    /** The unified Events filter chip. */
+    const val EVENTS_CHIP = "filter-events"
 }
 
 /** The time on both clocks, refreshed every second so countdowns tick, online or not. */
@@ -421,7 +426,7 @@ private fun LoadedList(
     // The chips (#28): neither Launches nor Events on shows both. They are kept while the screen is open, like Followed.
     var launchesOnly by rememberSaveable { mutableStateOf(false) }
     var eventsOnly by rememberSaveable { mutableStateOf(false) }
-    var choosingKinds by rememberSaveable { mutableStateOf(false) }
+    var choosingEvents by rememberSaveable { mutableStateOf(false) }
     val filter = EventFilter(launches = launchesOnly, events = eventsOnly, kinds = eventKinds, followedOnly = followedOnly)
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
@@ -497,34 +502,54 @@ private fun LoadedList(
                 if (events.isNotEmpty()) {
                     FilterChip(
                         selected = launchesOnly,
-                        onClick = { launchesOnly = !launchesOnly },
+                        onClick = {
+                            launchesOnly = !launchesOnly
+                            if (launchesOnly) eventsOnly = false
+                        },
                         label = { Text(stringResource(R.string.filter_launches)) },
                         leadingIcon = if (launchesOnly) ({ Text("✓") }) else null,
                     )
-                    FilterChip(
-                        selected = eventsOnly,
-                        onClick = { eventsOnly = !eventsOnly },
-                        label = { Text(stringResource(R.string.filter_events)) },
-                        leadingIcon = if (eventsOnly) ({ Text("✓") }) else null,
-                    )
-                    // The kinds of Event, behind a sheet (#200): spacewalks, dockings, landings, press events, tests and the rest.
+                    // One chip for Events and their types (#200): tapping opens the sheet to switch between "With launches" and "Events only" and pick types.
                     val present = remember(events) { events.map { EventKind.of(it) }.distinct().sorted() }
                     val onCount = present.count { it in eventKinds }
-                    // Ticked only when the person has changed it from what the list starts with, so a first view does not look filtered.
-                    val changed = eventKinds != EventKind.DEFAULT
+                    // Ticked when viewing events only, or when the person has changed the types from what the list starts with.
+                    val kindsChanged = eventKinds != EventKind.DEFAULT
+                    val eventsActive = eventsOnly || kindsChanged
+                    val eventsLabel = when {
+                        eventsOnly && kindsChanged && onCount < present.size ->
+                            stringResource(R.string.filter_events_only_some, onCount, present.size)
+                        eventsOnly -> stringResource(R.string.filter_events_only)
+                        kindsChanged && onCount < present.size ->
+                            stringResource(R.string.filter_events_some, onCount, present.size)
+                        else -> stringResource(R.string.filter_events)
+                    }
                     FilterChip(
-                        selected = changed,
-                        onClick = { choosingKinds = true },
-                        label = {
-                            Text(
-                                if (changed && onCount < present.size) stringResource(R.string.filter_event_types_some, onCount, present.size)
-                                else stringResource(R.string.filter_event_types),
+                        selected = eventsActive,
+                        onClick = { choosingEvents = true },
+                        label = { Text(eventsLabel) },
+                        leadingIcon = if (eventsActive) ({ Text("✓") }) else null,
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.ArrowDropDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize),
                             )
                         },
-                        leadingIcon = if (changed) ({ Text("✓") }) else null,
+                        modifier = Modifier.semantics { testTag = LaunchListTags.EVENTS_CHIP },
                     )
-                    if (choosingKinds) {
-                        EventKindsSheet(present, eventKinds, onEventKinds, onDismiss = { choosingKinds = false })
+                    if (choosingEvents) {
+                        EventKindsSheet(
+                            present = present,
+                            selected = eventKinds,
+                            onChange = onEventKinds,
+                            eventsOnly = eventsOnly,
+                            launchesOnly = launchesOnly,
+                            onScope = { only ->
+                                eventsOnly = only
+                                launchesOnly = false
+                            },
+                            onDismiss = { choosingEvents = false },
+                        )
                     }
                 }
             }

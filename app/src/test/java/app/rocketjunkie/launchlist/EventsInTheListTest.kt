@@ -110,39 +110,68 @@ class EventsInTheListTest {
         absent("Lunar Flyby", "Crew Briefing")
     }
 
+    private fun openEventsSheet() {
+        composeRule.onNodeWithTag(LaunchListTags.EVENTS_CHIP).performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** A sheet's rows are pressed by their action: a touch may land while it is still sliding in. */
+    private fun pressInTheSheet(label: String) {
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(label).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    /** Selects the "Events only" segment inside the Events sheet (filtering by selectable so it never collides with the chip label). */
+    private fun pressScopeInTheSheet(label: String) {
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            androidx.compose.ui.test.isSelectable().and(androidx.compose.ui.test.hasText(label)),
+        ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
     @Test
-    fun theLaunchesChipShowsOnlyLaunchesAndTheEventsChipOnlyEvents() {
+    fun theLaunchesChipShowsOnlyLaunchesAndTheEventsSheetSwitchesBetweenWithLaunchesAndEventsOnly() {
         show()
 
         composeRule.onNodeWithText("Launches").performClick()
         shown("Hour precision, Go")
         absent("Cygnus Berthing", "Spacewalk One")
 
-        composeRule.onNodeWithText("Launches").performClick() // off again
-        composeRule.onNodeWithText("Events").performClick()
+        // Switching to Events only from the sheet clears Launches automatically.
+        openEventsSheet()
+        pressScopeInTheSheet("Events only")
+        pressInTheSheet("Done")
         shown("Cygnus Berthing", "Spacewalk One")
         absent("Hour precision, Go")
+        composeRule.onNodeWithTag(LaunchListTags.EVENTS_CHIP).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Events only").assertCountEquals(1)
+
+        // Tapping Launches while Events only is on switches directly to Launches only.
+        composeRule.onNodeWithText("Launches").performClick()
+        shown("Hour precision, Go")
+        absent("Cygnus Berthing", "Spacewalk One")
+        composeRule.onAllNodesWithText("Events").assertCountEquals(1)
+
+        // Choosing With launches in the sheet restores both Launches and Events.
+        openEventsSheet()
+        pressScopeInTheSheet("With launches")
+        pressInTheSheet("Done")
+        shown("Hour precision, Go", "Cygnus Berthing", "Spacewalk One")
     }
 
-    /** A sheet's rows are pressed by their action: a touch may land while it is still sliding in. */
-    private fun pressInTheSheet(label: String) {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        composeRule.waitForIdle()
-    }
-
-    // #200: Event types, a sheet with a checkbox per kind the data has.
+    // #200: Unified Events chip opens a sheet with scope ("With launches" / "Events only") and a checkbox per kind the data has.
     @Test
-    fun theEventTypesChipOpensASheetWithOneCheckboxPerKindTheDataHasAndPressEventsOffToStart() {
+    fun theEventsChipOpensASheetWithScopeAndOneCheckboxPerKindTheDataHasAndPressEventsOffToStart() {
         show()
-        // A first view is not narrowed by anything the person did not choose: the chip is not ticked.
-        absent("✓")
-        composeRule.onNodeWithText("Event types").performClick()
-        composeRule.waitForIdle()
+        // A first view has no separate "Event types" chip and is not ticked until the person filters.
+        absent("✓", "Event types")
+        openEventsSheet()
 
-        shown("All", "Spacewalks", "Dockings", "Landings", "Press events", "Other")
-        // No test events in this data, so there is no Tests row.
-        absent("Tests")
+        shown("With launches", "Events only", "Event types", "All", "Spacewalks", "Dockings", "Landings", "Press events", "Other")
+        // No test events in this data, so there is no Tests row; defaults match, so no Reset button yet.
+        absent("Tests", "Reset")
         composeRule.onNodeWithText("Spacewalks").assertIsOn()
         composeRule.onNodeWithText("Press events").assertIsOff()
     }
@@ -151,16 +180,30 @@ class EventsInTheListTest {
     fun tickingPressEventsBringsThemInAndUntickingAKindHidesItsEventsWhileTheChipSaysHowManyAreOn() {
         show()
         absent("Crew Briefing")
-        composeRule.onNodeWithText("Event types").performClick()
+        openEventsSheet()
         pressInTheSheet("Press events")
 
-        shown("Crew Briefing", "Cygnus Berthing", "Spacewalk One")
+        shown("Crew Briefing", "Cygnus Berthing", "Spacewalk One", "Reset")
 
         pressInTheSheet("Dockings")
         absent("Cygnus Berthing", "Plain Docking")
         shown("Spacewalk One", "Crew Briefing")
-        composeRule.onAllNodesWithText("Event types (4 of 5)").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Events (4 of 5)").assertCountEquals(1)
 
+        // Switching to Events only updates the chip label with both the scope and the type count.
+        pressScopeInTheSheet("Events only")
+        composeRule.onAllNodesWithText("Events only (4 of 5)").assertCountEquals(1)
+        absent("Hour precision, Go")
+
+        // Reset puts types back to default (Press off, Dockings back on) while keeping Events only.
+        pressInTheSheet("Reset")
+        absent("Crew Briefing", "Reset")
+        shown("Cygnus Berthing", "Plain Docking")
+        pressInTheSheet("Done")
+        composeRule.onAllNodesWithText("Events only").assertCountEquals(1)
+
+        // All turns on every present kind, including Press events.
+        openEventsSheet()
         pressInTheSheet("All")
         shown("Crew Briefing", "Cygnus Berthing", "Plain Docking")
     }
@@ -168,18 +211,12 @@ class EventsInTheListTest {
     @Test
     fun theLastKindThatIsOnCannotBeTurnedOff() {
         show()
-        composeRule.onNodeWithText("Event types").performClick()
+        openEventsSheet()
         for (kind in listOf("Spacewalks", "Dockings", "Landings")) pressInTheSheet(kind)
 
         // Only Other is left on, and it is disabled so the list is never emptied.
         composeRule.onNodeWithText("Other").assertIsNotEnabled()
         shown("Streamed Flyby")
-    }
-
-    @Test
-    fun theEventTypesChipIsOnlyThereOnceThereAreEventsToChooseBetween() {
-        show(list = emptyList())
-        absent("Event types")
     }
 
     @Test
@@ -197,6 +234,7 @@ class EventsInTheListTest {
         show(list = emptyList())
 
         absent("Events", "Launches", "Event types")
+        composeRule.onAllNodesWithTag(LaunchListTags.EVENTS_CHIP).assertCountEquals(0)
         shown("Followed", "Hour precision, Go")
     }
 

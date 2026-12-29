@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import app.rocketjunkie.events.ApiEvent
 import app.rocketjunkie.events.ApiEventStream
 import app.rocketjunkie.events.EventGroup
@@ -196,23 +197,34 @@ class EventSpotlightInTheListTest {
         assertEquals(1, spotlightCards())
     }
 
+    private fun selectEventsOnly() {
+        composeRule.onNodeWithTag(LaunchListTags.EVENTS_CHIP).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            androidx.compose.ui.test.isSelectable().and(androidx.compose.ui.test.hasText("Events only")),
+        ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Done").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
     @Test
     fun theEventsChipSpotlightsTheNextEventNotTheSoonerLaunch() {
         show(setOf("16", "1"), listOf(event("A", "Far Docking", inHours(20)), later))
         assertLaunchSpotlight()
 
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
 
         assertEventSpotlight("A")
     }
 
     @Test
     fun theEventsChipWithNothingToShowHasNoSpotlight() {
-        // The only Event is a Press event, and press events are not ticked in the Event types sheet.
+        // The only Event is a Press event, and press events are not ticked in the Events sheet.
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event")
         show(setOf("1", "12"), listOf(press), kinds = app.rocketjunkie.events.EventKind.entries.toSet() - app.rocketjunkie.events.EventKind.PRESS)
 
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
 
         assertEquals(0, spotlightCards())
         composeRule.onNodeWithText("No upcoming launches").assertIsDisplayed()
@@ -222,7 +234,7 @@ class EventSpotlightInTheListTest {
     fun pressEventsTakeTheSpotlightOnlyWhileTheirKindIsTicked() {
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
         show(setOf("1"), listOf(press, later), kinds = app.rocketjunkie.events.EventKind.entries.toSet())
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
         // With press events ticked, the soonest Event has the card, the briefing.
         assertEventSpotlight("P")
     }
@@ -231,7 +243,7 @@ class EventSpotlightInTheListTest {
     fun withPressEventsUntickedAsTheyStartTheNextEventHasTheCard() {
         val press = event("P", "Crew Briefing", NOW.plus(Duration.ofMinutes(10)), group = EventGroup.PRESS, type = "Press Event", withStream = true)
         show(setOf("1"), listOf(press, later))
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
         assertEventSpotlight("B")
     }
 
@@ -270,7 +282,7 @@ class EventSpotlightInTheListTest {
     fun followedCombinedWithEventsOnlyIsOnlyFollowedEvents() {
         show(setOf("16", "1"), listOf(soon, later), followed = setOf("16", eventFollowKey("B")))
         composeRule.onNodeWithText("Followed").performClick()
-        composeRule.onNodeWithText("Events").performClick()
+        selectEventsOnly()
         assertEventSpotlight("B")
     }
 }
