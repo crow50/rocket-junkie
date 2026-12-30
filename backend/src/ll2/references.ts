@@ -7,20 +7,14 @@
 // unconfirmed until a real capture.
 
 import {
-  addAttachmentFields,
-  attach,
-  liveLaunchesForSources,
-  recordAssertion,
   referencesAssertedBy,
-  scrubbedAmong,
-  updateReference,
-  withdrawAttachment,
+  syncAssertedReferences,
   type AssertedReference,
   type ReferenceAbout,
   type ReferenceDetails,
   type ReferenceKind,
 } from "../domain";
-import type { NormalizeContext, Normalizer } from "./normalizers";
+import { resolveActiveLaunches, type NormalizeContext, type Normalizer } from "./normalizers";
 import type { Settings } from "./settings";
 import { isObj, ll2Assertion, SOURCE_NAME, str, type Ll2Launch } from "./shape";
 
@@ -131,49 +125,40 @@ function detailsOf(page: Listed, stored?: AssertedReference): ReferenceDetails {
   };
 }
 
-const sameDetails = (a: ReferenceDetails, b: ReferenceDetails) =>
-  a.title === b.title && a.kind === b.kind && a.about === b.about && a.aboutName === b.aboutName;
-
 export const references: Normalizer = {
   name: "references",
   async normalizePage(launches, ctx) {
     const { db } = ctx;
-    const held = await liveLaunchesForSources(db, launches.map((l) => l.id));
+    const held = await resolveActiveLaunches(launches, ctx);
     const ids = [...held.values()].map((l) => l.id);
-    const scrubbed = await scrubbedAmong(db, ids);
+    if (ids.length === 0) return;
     const asserted = await referencesAssertedBy(db, ids, SOURCE_NAME);
 
     // Once per Launch, so a launch object repeated in a response is not attached twice.
     for (const l of new Map(launches.map((l) => [l.id, l])).values()) {
       const launch = held.get(l.id);
       // A scrubbed try's References stay as they were; the next try gets its own (ADR-0004).
-      if (!launch || scrubbed.has(launch.id) || launch.status === "Scrubbed") continue;
+      if (!launch) continue;
 
       const { pages, reported } = readPages(l, ctx);
       const stored = new Map((asserted.get(launch.id) ?? []).map((r) => [pageKey(new URL(r.url)), r]));
       const prov = ll2Assertion(ctx, l.url);
 
-      for (const [key, page] of pages) {
-        const old = stored.get(key);
-        stored.delete(key);
-        const details = detailsOf(page, old);
-        if (!old) {
-          const { id } = await recordAssertion(db, { type: "reference", url: page.url, ...details }, prov);
-          await attach(db, { type: "launch", id: launch.id }, { type: "reference", id }, prov, [...page.names.keys()]);
-          continue;
-        }
-        await addAttachmentFields(db, old.attachmentId, [...page.names.keys()].filter((f) => !old.fields.includes(f)));
-        if (!sameDetails(old, details)) await updateReference(db, old.referenceId, details, prov);
-      }
-
-      // What is left in `stored` this response did not list. Only a `detailed` response withdraws,
-      // and only when it speaks for every field the page came from (ADR-0006).
-      if (l.raw.response_mode !== "detailed") continue;
-      for (const gone of stored.values()) {
-        if (gone.fields.length > 0 && gone.fields.every((f) => reported.has(f))) {
-          await withdrawAttachment(db, gone.attachmentId, prov);
-        }
-      }
+      await syncAssertedReferences(
+        db,
+        launch.id,
+        [...pages.entries()].map(([key, page]) => ({
+          key,
+          url: page.url,
+          details: detailsOf(page, stored.get(key)),
+          fields: [...page.names.keys()],
+        })),
+        stored,
+        reported,
+        // Only a `detailed` response withdraws, and only when it speaks for every field the page came from (ADR-0006).
+        l.raw.response_mode === "detailed",
+        prov,
+      );
     }
   },
 };

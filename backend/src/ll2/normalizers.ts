@@ -3,19 +3,17 @@
 // images #30) plug in here without another LL2 call. No raw payloads are stored (ADR-0004).
 
 import {
+  activeLaunchesForSources,
+  applyLaunchUpdate,
+  createLaunchRetry,
   DomainError,
-  getItem,
   launchPatchChanges,
-  listFacts,
   liveLaunchesForSources,
-  padPatchChanges,
   padsForSources,
   recordAssertion,
-  recordInferredFact,
+  recordScrubFact,
   scrubbedAmong,
-  setPreviousLaunch,
-  updateLaunch,
-  updatePad,
+  upsertPad,
   type ClearableLaunchField,
   type DerivedInput,
   type Launch,
@@ -82,6 +80,27 @@ export interface NormalizeContext {
   counts: PollCounts;
   /** Changes found worth telling phones about (#17), collected as the page is stored and published after the tick's writes. */
   changes: PushChange[];
+  /**
+   * Active (live, non-scrubbed) Launches for this page, keyed by LL2 source id (#217).
+   * Populated by `launchAndPad` so downstream normalizers (`streams`, `references`, `rocketDetail`,
+   * `timeline`) skip redundant D1 queries; falls back to one `activeLaunchesForSources` query when
+   * a normalizer runs standalone.
+   */
+  activeLaunches?: Map<string, Launch>;
+}
+
+/**
+ * Active (live, non-scrubbed) Launches for the given LL2 launch objects, reusing the page cache
+ * populated by `launchAndPad` whenever present (#217).
+ */
+export async function resolveActiveLaunches(launches: Ll2Launch[], ctx: NormalizeContext): Promise<Map<string, Launch>> {
+  if (ctx.activeLaunches) return ctx.activeLaunches;
+  const loaded = await activeLaunchesForSources(
+    ctx.db,
+    launches.map((l) => l.id),
+  );
+  ctx.activeLaunches = loaded;
+  return loaded;
 }
 
 export interface Normalizer {
@@ -152,41 +171,6 @@ function derived(ctx: NormalizeContext, sourceUrl: string | null, derivedFrom: n
   };
 }
 
-async function entityOf(db: D1Database, launchId: number): Promise<number> {
-  return (await getItem(db, "launch", launchId, { includeUnverified: true }))!.entityId;
-}
-
-/**
- * Mark a held try Scrubbed (#6): a Derived fact naming the rule, derived from the stored Launch and
- * carrying the new LL2 assertion as its source. The Launch is frozen from now on (ADR-0004).
- */
-async function markScrubbed(ctx: NormalizeContext, launch: Launch, l: Ll2Launch, evidence: string): Promise<void> {
-  await recordInferredFact(
-    ctx.db,
-    { type: "launch", id: launch.id },
-    { key: "status", value: "Scrubbed", evidence },
-    derived(ctx, l.url, [await entityOf(ctx.db, launch.id)]),
-  );
-  ctx.counts.scrubbed++;
-}
-
-/** Link the next try to the scrubbed one, derived from the scrub and the next try's assertion. */
-async function linkToScrubbed(ctx: NormalizeContext, launchId: number, scrubbedId: number, l: Ll2Launch): Promise<void> {
-  const facts = await listFacts(ctx.db, { type: "launch", id: scrubbedId });
-  const scrub = facts.find((f) => f.item.key === "status" && f.item.value === "Scrubbed")!;
-  await setPreviousLaunch(ctx.db, launchId, scrubbedId, derived(ctx, l.url, [scrub.entityId, await entityOf(ctx.db, launchId)]));
-}
-
-/** The fields a push is judged on, once [fields] is applied to [current] by updateLaunch's rules (a missing field keeps its value). */
-function afterUpdate(current: Launch, fields: LaunchPatch): PushView {
-  return {
-    targetTime: fields.targetTime ?? current.targetTime,
-    targetTimePrecision: fields.targetTimePrecision ?? current.targetTimePrecision,
-    status: fields.status ?? current.status,
-    webcastLive: fields.webcastLive ?? current.webcastLive,
-  };
-}
-
 /**
  * Record a change for the phones, unless it is between two states that get no alerts. `stream-live` is
  * not sent from here: the phone reads the Launch's Streams when it arrives, and the poll that sees the
@@ -225,6 +209,7 @@ export const launchAndPad: Normalizer = {
     const pads = await padsForSources(db, launches.flatMap((l) => (l.pad ? [l.pad.id] : [])));
     const states = await launchPollStates(db, [...held.values()].map((l) => l.id));
     const scrubbed = await scrubbedAmong(db, [...held.values()].map((l) => l.id));
+    const active = new Map<string, Launch>();
 
     for (const l of launches) {
       const inWindow = isInWindow(l, ctx.now, ctx.settings);
@@ -239,35 +224,42 @@ export const launchAndPad: Normalizer = {
 
       let padId: number | null = null;
       if (l.pad) {
-        const padFields = { name: l.pad.name, latitude: l.pad.latitude, longitude: l.pad.longitude };
-        const pad = pads.get(l.pad.id);
-        if (pad) {
-          if (padPatchChanges(pad, padFields)) await updatePad(db, pad.id, padFields, ll2Assertion(ctx, l.pad.url));
-          padId = pad.id;
-        } else {
-          ({ id: padId } = await recordAssertion(db, { type: "pad", sourceId: l.pad.id, ...padFields }, ll2Assertion(ctx, l.pad.url)));
-        }
-        pads.set(l.pad.id, { id: padId, sourceId: l.pad.id, ...padFields });
+        const pad = await upsertPad(
+          db,
+          l.pad.id,
+          { name: l.pad.name, latitude: l.pad.latitude, longitude: l.pad.longitude },
+          ll2Assertion(ctx, l.pad.url),
+          pads.get(l.pad.id),
+        );
+        pads.set(l.pad.id, pad);
+        padId = pad.id;
       }
 
       const fields = launchFields(l, padId);
       const clear = explicitlyEmptied(l);
       // A held try that is Scrubbed is frozen (ADR-0004); LL2's record now describes the next try.
       let scrubbedTry = current && scrubbed.has(current.id) ? current : null;
+      let scrubFactEntityId: number | undefined;
+      let latestLaunch: Launch | undefined = current;
+
       if (current && !scrubbedTry && launchPatchChanges(current, fields, clear)) {
         const verdict = inferScrub(current, { net: l.net, netPrecision: l.netPrecision, statusId: l.status.id }, ctx.now, ctx.settings);
         if (verdict.kind === "scrub") {
-          await markScrubbed(ctx, current, l, verdict.evidence);
+          const fact = await recordScrubFact(db, current.id, verdict.evidence, (entityId) => derived(ctx, l.url, [entityId]));
+          scrubFactEntityId = fact.entityId;
+          ctx.counts.scrubbed++;
           // The try keeps its own target time and goes to Scrubbed (a Derived status, ADR-0004).
-          noteChange(ctx, current, l, { ...afterUpdate(current, {}), status: "Scrubbed" }, ["scrub"]);
+          noteChange(ctx, current, l, { ...current, status: "Scrubbed" }, ["scrub"]);
           scrubbed.add(current.id);
           scrubbedTry = current;
         } else {
           try {
-            await updateLaunch(db, current.id, fields, ll2Assertion(ctx, l.url), { clear });
-            ctx.counts.updated++;
-            const after = afterUpdate(current, fields);
-            noteChange(ctx, current, l, after, detectChanges(current, after));
+            const { updated, launch } = await applyLaunchUpdate(db, current, fields, ll2Assertion(ctx, l.url), { clear });
+            latestLaunch = launch;
+            if (updated) {
+              ctx.counts.updated++;
+              noteChange(ctx, current, l, launch, detectChanges(current, launch));
+            }
           } catch (e) {
             // Frozen by a status the source itself gave as Scrubbed.
             if (!(e instanceof DomainError)) throw e;
@@ -282,18 +274,57 @@ export const launchAndPad: Normalizer = {
         // Unchanged, updated, or Scrubbed with no target we keep yet: the next try waits for one.
         if (scrubbedTry) ctx.counts.frozen++;
         launchId = current.id;
+        if (latestLaunch && !scrubbedTry && latestLaunch.status !== "Scrubbed") {
+          held.set(l.id, latestLaunch);
+          active.set(l.id, latestLaunch);
+        }
       } else {
-        ({ id: launchId } = await recordAssertion(db, { type: "launch", ...fields, name: l.name }, ll2Assertion(ctx, l.url)));
+        const createdItem = { type: "launch" as const, ...fields, name: l.name };
+        const created = scrubbedTry
+          ? await createLaunchRetry(
+              db,
+              createdItem,
+              scrubbedTry.id,
+              ll2Assertion(ctx, l.url),
+              (factEntityId, newLaunchEntityId) => derived(ctx, l.url, [factEntityId, newLaunchEntityId]),
+              scrubFactEntityId,
+            )
+          : await recordAssertion(db, createdItem, ll2Assertion(ctx, l.url));
+        launchId = created.id;
         ctx.counts.created++;
-        if (scrubbedTry) await linkToScrubbed(ctx, launchId, scrubbedTry.id, l);
+        const newLaunch: Launch = {
+          id: launchId,
+          name: l.name,
+          targetTime: fields.targetTime ?? null,
+          targetTimePrecision: fields.targetTimePrecision ?? null,
+          status: fields.status ?? null,
+          padId: fields.padId ?? null,
+          sourceId: fields.sourceId ?? null,
+          statusSourceId: fields.statusSourceId ?? null,
+          statusAbbrev: fields.statusAbbrev ?? null,
+          windowStart: fields.windowStart ?? null,
+          windowEnd: fields.windowEnd ?? null,
+          rocketName: fields.rocketName ?? null,
+          agencyName: fields.agencyName ?? null,
+          agencySourceId: fields.agencySourceId ?? null,
+          missionName: fields.missionName ?? null,
+          missionDescription: fields.missionDescription ?? null,
+          webcastLive: fields.webcastLive ?? null,
+        };
+        held.set(l.id, newLaunch);
+        if (newLaunch.status !== "Scrubbed") active.set(l.id, newLaunch);
       }
       const before = states.get(launchId);
       // The feed lists upcoming Launches. A lookup of one missing from it decides for itself; any
       // other lookup (for Streams, #7) says nothing either way, so an Overdue Launch stays listed.
       const upcoming = ctx.origin !== "lookup" ? true : ctx.absent ? !hasEnded(l, ctx.now) : (before?.upcoming ?? true);
       const state = { inWindow, upcoming, lookupPending: false };
-      if (!sameState(before, state)) await setLaunchPollState(db, launchId, state);
+      if (!sameState(before, state)) {
+        await setLaunchPollState(db, launchId, state);
+        states.set(launchId, state);
+      }
     }
+    ctx.activeLaunches = active;
   },
 };
 

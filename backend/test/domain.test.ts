@@ -1,7 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { D1Meter, meterD1 } from "../src/d1-meter";
 import {
+  activeLaunchesForSources,
+  applyLaunchUpdate,
   attach,
+  createLaunchRetry,
   getItem,
   getLaunchHistory,
   getPreviousChain,
@@ -12,10 +16,13 @@ import {
   recordAssertion,
   recordDerivation,
   recordInferredFact,
+  recordScrubFact,
   recordUnverified,
   setPreviousLaunch,
+  syncAssertedStreams,
   updateLaunch,
   updatePad,
+  upsertPad,
   type AssertedInput,
   type DerivedInput,
   type UnverifiedInput,
@@ -469,5 +476,71 @@ describe("Pads by source identifier", () => {
     const got = await getItem(db, "pad", pad.id);
     expect(got?.item).toMatchObject({ name: "Space Launch Complex 40", latitude: 28.56, longitude: -80.57 });
     expect(got?.provenance.retrievedAt).toBe("2026-12-06T00:00:00Z");
+  });
+});
+
+describe("domain-level write & active-Launch operations (#217)", () => {
+  it("activeLaunchesForSources excludes asserted-Scrubbed and inferred-Scrubbed Launches in one query", async () => {
+    const activeSrc = crypto.randomUUID();
+    const assertedScrubSrc = crypto.randomUUID();
+    const inferredScrubSrc = crypto.randomUUID();
+    const active = await newLaunch({ sourceId: activeSrc, status: "Go for Launch" });
+    await newLaunch({ sourceId: assertedScrubSrc, status: "Scrubbed" });
+    const inferred = await newLaunch({ sourceId: inferredScrubSrc, status: "Go for Launch" });
+    await recordScrubFact(db, inferred.id, "moved after target time", (entityId) => derived([entityId]));
+
+    const meter = new D1Meter();
+    const found = await activeLaunchesForSources(meterD1(db, meter), [activeSrc, assertedScrubSrc, inferredScrubSrc]);
+
+    expect([...found.keys()]).toEqual([activeSrc]);
+    expect(found.get(activeSrc)?.id).toBe(active.id);
+    expect(meter.snapshot().queries).toBe(1);
+  });
+
+  it("upsertPad, applyLaunchUpdate, createLaunchRetry, and syncAssertedStreams preserve invariants", async () => {
+    const padSource = crypto.randomUUID();
+    const pad = await upsertPad(db, padSource, { name: "LC-39A", latitude: 28.6, longitude: -80.6 }, asserted());
+    const updatedPad = await upsertPad(db, padSource, { name: "LC-39A Updated", latitude: 28.6, longitude: -80.6 }, asserted(), pad);
+    expect(updatedPad.id).toBe(pad.id);
+    expect(updatedPad.name).toBe("LC-39A Updated");
+
+    const sourceId = crypto.randomUUID();
+    const created = await newLaunch({ sourceId, padId: pad.id, missionName: "Alpha" });
+    const current = (await getItem(db, "launch", created.id))!.item;
+    const { updated, launch } = await applyLaunchUpdate(db, current, { missionName: "Beta", status: "On Hold" }, asserted());
+    expect(updated).toBe(true);
+    expect(launch.missionName).toBe("Beta");
+    expect(launch.status).toBe("On Hold");
+
+    const fact = await recordScrubFact(db, launch.id, "scrubbed", (entityId) => derived([entityId]));
+    const retry = await createLaunchRetry(
+      db,
+      { type: "launch", name: "Falcon 9 Retry", sourceId, status: "Go for Launch" },
+      launch.id,
+      asserted(),
+      (factId, retryEntityId) => derived([factId, retryEntityId]),
+      fact.entityId,
+    );
+    const chain = await getPreviousChain(db, retry.id);
+    expect(chain.map((c) => c.item.id)).toEqual([retry.id, launch.id]);
+
+    const streamProv = asserted({ method: "vid_urls" });
+    const baseStream = {
+      title: "Official Webcast",
+      publisher: "SpaceX",
+      typeId: "1",
+      typeName: "Official Webcast",
+      priority: 1,
+      language: "English",
+      live: 1,
+      startTime: null,
+      endTime: null,
+    };
+    await syncAssertedStreams(db, retry.id, [{ url: "https://youtube.com/watch?v=aaaaaaaaaaa", ...baseStream }], streamProv);
+    expect((await listAttachments(db, { type: "launch", id: retry.id })).length).toBe(1);
+    await syncAssertedStreams(db, retry.id, [], streamProv);
+    expect((await listAttachments(db, { type: "launch", id: retry.id })).length).toBe(0);
+    await syncAssertedStreams(db, retry.id, [{ url: "https://youtube.com/watch?v=aaaaaaaaaaa", ...baseStream }], streamProv);
+    expect((await listAttachments(db, { type: "launch", id: retry.id })).length).toBe(1);
   });
 });

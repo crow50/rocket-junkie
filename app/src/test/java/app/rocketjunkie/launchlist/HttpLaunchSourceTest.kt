@@ -98,9 +98,9 @@ class HttpLaunchSourceTest {
         val source = serve { Reply(200, body) }
         source.fetch(etag = null)
         val headers = requests.single().headers
-        // Only what a plain GET needs: where it goes, what we accept, who the app is, and cache
-        // directives. No cookie, no authorisation, no referrer, nothing that identifies the user.
-        assertEquals(setOf("accept", "cache-control", "connection", "host", "pragma", "user-agent"), headers.keys)
+        // Only what a plain GET needs: where it goes, what we accept, who the app is, and cache/transport
+        // headers. No cookie, no authorisation, no referrer, nothing that identifies the user.
+        assertEquals(setOf("accept", "accept-encoding", "cache-control", "connection", "host", "user-agent"), headers.keys)
         assertEquals("RocketJunkie/test", headers["user-agent"])
     }
 
@@ -128,7 +128,7 @@ class HttpLaunchSourceTest {
         assertEquals("GET /launches/42 HTTP/1.1", requests.single().requestLine)
         assertEquals("\"d1\"", requests.single().headers["if-none-match"])
         assertEquals(
-            setOf("accept", "cache-control", "connection", "host", "if-none-match", "pragma", "user-agent"),
+            setOf("accept", "accept-encoding", "cache-control", "connection", "host", "if-none-match", "user-agent"),
             requests.single().headers.keys,
         )
     }
@@ -143,6 +143,6 @@ class HttpLaunchSourceTest {
     fun anIdCannotReachAnotherRoute() {
         val source = serve { Reply(404) }
         source.fetch("../health?x=1", etag = null)
-        assertEquals("GET /launches/..%2Fhealth%3Fx%3D1 HTTP/1.1", requests.single().requestLine)
+        assertEquals("GET /launches/..%2Fhealth%3Fx=1 HTTP/1.1", requests.single().requestLine)
     }
 }

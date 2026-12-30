@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { liveLaunchForSource, recordInferredFact } from "../src/domain";
 import { db, fakeLl2, iso, launch, MIN, resetDb, T0, U } from "./support/fake-ll2";
 import real from "./fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json";
-import starship from "./fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json";
+import starship from "./fixtures/ll2/captured/rockets/lookup-detailed-rocket-starship-flight16.json";
 
 // Issue #60: a rocket's configuration, boosters and landings arrive with the detailed lookups (ADR-0006,
 // ADR-0008), are kept with their Provenance, and are served by the read API. The rocket is the real

@@ -94,17 +94,14 @@ import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.CountOnce
 import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.watch.LocalStreamPlayer
-import app.rocketjunkie.watch.PictureInPictureWhen
-import app.rocketjunkie.watch.PickerEntry
 import app.rocketjunkie.watch.Playback
 import app.rocketjunkie.watch.PlayerFailure
 import app.rocketjunkie.watch.StreamLabel
 import app.rocketjunkie.watch.StreamPlayback
-import app.rocketjunkie.watch.LocalWatchChoices
-import app.rocketjunkie.watch.WatchChoice
-import app.rocketjunkie.watch.WatchDecision
-import app.rocketjunkie.watch.WatchNotice
+import app.rocketjunkie.watch.WatchMode
+import app.rocketjunkie.watch.WatchSession
 import app.rocketjunkie.watch.rememberInPictureInPicture
+import app.rocketjunkie.watch.rememberWatchSession
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -201,87 +198,14 @@ private fun LoadedPage(
     val whys = whys(state, display)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
-    val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
-    // The Stream the user chose; until they choose, the best one. Pinned once playing, so a refresh that
-    // re-ranks the Streams never changes the video under them. If a pinned Stream is withdrawn, the
-    // panel goes back to inviting a tap on the best one rather than starting another video.
-    // A Stream chosen on the list starts the page already watching it, if the Launch still has it.
-    val startWith = entries.firstOrNull { it.stream.id == watchStreamId && it.playback is Playback.Embedded }
-    var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
-    val uris = LocalUriHandler.current
-    val choices = LocalWatchChoices.current
-    // A page that opens already on a Stream still asks first, until the notice has been answered (#172).
-    var playing by rememberSaveable { mutableStateOf(startWith != null && choices.decide() == WatchDecision.PLAY_HERE) }
-    // The Stream waiting for the answer to the notice, if the notice is showing.
-    var asking by rememberSaveable { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
-    val usage = LocalUsage.current
-    // A page that opens already playing (a live item of the strip, a "Stream is live" alert) is a start too,
-    // counted once: a rotation or a restored page must not count it again.
-    var openedPlaying by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(startWith?.stream?.id) {
-        if (startWith != null && !openedPlaying) {
-            openedPlaying = true
-            when (choices.decide()) {
-                WatchDecision.PLAY_HERE -> usage(UsageEvent.StreamStartedInApp)
-                WatchDecision.ASK -> asking = startWith.stream.id
-                WatchDecision.OPEN_IN_YOUTUBE -> {
-                    usage(UsageEvent.StreamStartedExternal)
-                    uris.openWebPage(StreamPlayback.openInYouTube((startWith.playback as Playback.Embedded).videoId))
-                }
-            }
-        }
-    }
-    val selected = entries.firstOrNull { it.stream.id == pickedId } ?: StreamPlayback.default(entries)
-    val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
-    val embedded = selected?.playback as? Playback.Embedded
-    val watching = playing && embedded != null && selected.stream.id == pickedId
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    PictureInPictureWhen(enabled = watching && failure == null && embedded.pictureInPicture == true)
-    /** Watching starts at the top of the page, where the player is fully in view. */
-    fun startHere(entry: PickerEntry) {
-        pickedId = entry.stream.id
-        playing = true
-        failed = null
-        usage(UsageEvent.StreamStartedInApp)
-        scope.launch { scroll.animateScrollTo(0) }
-    }
-    fun openInYouTube(playback: Playback.Embedded) {
-        usage(UsageEvent.StreamStartedExternal)
-        uris.openWebPage(StreamPlayback.openInYouTube(playback.videoId))
-    }
-    fun watch(entry: PickerEntry) {
-        when (val playback = entry.playback) {
-            is Playback.Embedded -> when (choices.decide()) {
-                WatchDecision.PLAY_HERE -> startHere(entry)
-                WatchDecision.OPEN_IN_YOUTUBE -> openInYouTube(playback)
-                WatchDecision.ASK -> asking = entry.stream.id
-            }
-            is Playback.OpenLink -> {
-                usage(UsageEvent.StreamStartedExternal)
-                uris.openWebPage(playback.url)
-            }
-        }
-    }
-    asking?.let { id ->
-        entries.firstOrNull { it.stream.id == id }?.let { entry ->
-            val playback = entry.playback as Playback.Embedded
-            WatchNotice(
-                onWatchHere = {
-                    choices.answer(WatchChoice.WATCH_HERE)
-                    asking = null
-                    startHere(entry)
-                },
-                onOpenInYouTube = {
-                    choices.answer(WatchChoice.OPEN_IN_YOUTUBE)
-                    asking = null
-                    openInYouTube(playback)
-                },
-                onCancel = { asking = null },
-            )
-        }
-    }
+    val watch = rememberWatchSession(
+        streams = detail.streams,
+        watchStreamId = watchStreamId,
+        onScrollToPlayer = { scope.launch { scroll.animateScrollTo(0) } },
+    )
+    val uris = LocalUriHandler.current
     val side = if (inPip) 0.dp else 16.dp
     Column(
         modifier = Modifier
@@ -308,22 +232,9 @@ private fun LoadedPage(
         WatchPanel(
             skySeed = launch.id.hashCode(),
             finished = launch.state.isOutcome,
-            entry = selected,
-            mode = when {
-                !watching -> WatchMode.Idle // `watching` includes embedded != null, so embedded is set below
-                failure != null -> WatchMode.Failed(failure, embedded.videoId)
-                else -> WatchMode.Playing(embedded.videoId)
-            },
+            session = watch,
             inPip = inPip,
-            why = selected?.let { why(streamKey(it.stream)) },
-            onWatch = { selected?.let(::watch) },
-            onFailure = { code ->
-                selected?.let {
-                    // The player may report the same Stream failing more than once; it is one failure.
-                    if (failed?.first != it.stream.id) usage(UsageEvent.StreamFailed)
-                    failed = it.stream.id to StreamPlayback.failure(code)
-                }
-            },
+            why = watch.selected?.let { why(streamKey(it.stream)) },
         )
 
         if (!inPip) {
@@ -332,24 +243,7 @@ private fun LoadedPage(
             // Lower down than an estimate would be, so asking never pushes Watch off the top.
             if (visibility == LaunchVisibility.NeedsHome) SetHomePrompt(onSetHome)
 
-            // Choosing one makes it the Stream above; the one it replaces joins the list.
-            val others = entries.filterNot { it === selected }
-            if (others.isNotEmpty()) {
-                SectionLabel(stringResource(R.string.section_other_streams))
-                CardGroup(others) { entry ->
-                    val stream = entry.stream
-                    val by = listOfNotNull(stream.publisher, stream.language).joinToString(" · ")
-                    LinkRow(
-                        mark = if (entry.playback is Playback.Embedded) "▶" else "↗",
-                        title = streamTitle(stream),
-                        under = by,
-                        label = labelText(entry.label),
-                        live = stream.live,
-                        onClick = { watch(entry) },
-                        why = why(streamKey(stream)),
-                    )
-                }
-            }
+            OtherStreamsSection(watch) { why(streamKey(it)) }
 
             SectionLabel(stringResource(R.string.section_mission))
             if (detail.mission != null || detail.missionDescription != null) {
@@ -492,22 +386,32 @@ internal fun WhySheet(why: Why, now: Instant, display: TimeDisplay, onDismiss: (
 /** The box the Watch card and the player share, for the test that they are the same size (#179). */
 internal const val WATCH_BOX_TAG = "watch-box"
 
-internal sealed interface WatchMode {
-    /** Nothing playing: the panel invites a tap. */
-    data object Idle : WatchMode
-
-    data class Playing(val videoId: String) : WatchMode
-
-    /** The player could not play the video; the way out is to open it in YouTube. */
-    data class Failed(val failure: PlayerFailure, val videoId: String) : WatchMode
-}
-
 /** How a Stream says who it comes from. We never call one official ourselves; LL2's own name is shown as LL2's. */
 @Composable
 internal fun labelText(label: StreamLabel): String? = when (label) {
     is StreamLabel.Ll2Type -> label.name
     StreamLabel.ThirdPartyMatchedByUs -> stringResource(R.string.stream_third_party)
     StreamLabel.None -> null
+}
+
+/** Remaining Streams beneath the Watch panel; choosing one makes it the active Stream above. */
+@Composable
+internal fun OtherStreamsSection(session: WatchSession, why: (ApiStream) -> (@Composable () -> Unit)?) {
+    val others = session.others
+    if (others.isEmpty()) return
+    SectionLabel(stringResource(R.string.section_other_streams))
+    CardGroup(others) { entry ->
+        val stream = entry.stream
+        LinkRow(
+            mark = if (entry.playback is Playback.Embedded) "▶" else "↗",
+            title = streamTitle(stream),
+            under = listOfNotNull(stream.publisher, stream.language).joinToString(" · "),
+            label = labelText(entry.label),
+            live = stream.live,
+            onClick = { session.watch(entry) },
+            why = why(stream),
+        )
+    }
 }
 
 /** The chosen Stream, large and first: one tap to watch it. Says so where there is none. */
@@ -517,16 +421,17 @@ internal fun WatchPanel(
     skySeed: Int,
     /** The thing watched is over: "Replay", and no "coming soon". */
     finished: Boolean,
-    entry: PickerEntry?,
-    mode: WatchMode,
+    session: WatchSession,
     inPip: Boolean,
     why: (@Composable () -> Unit)?,
-    onWatch: () -> Unit,
-    onFailure: (Int) -> Unit,
     /** What the panel says where there is no Stream yet; an Event says it in its own words (#29). */
     noStreamTitle: Int = R.string.stream_none,
     noStreamHint: Int? = R.string.stream_none_hint,
 ) {
+    val entry = session.selected
+    val mode = session.mode
+    val onWatch = session::watchSelected
+    val onFailure = session::onPlayerError
     val stream = entry?.stream
     val uris = LocalUriHandler.current
     val usage = LocalUsage.current

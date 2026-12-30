@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import app.rocketjunkie.alerts.SubjectKey
 import app.rocketjunkie.launchlist.LaunchListJson
 import app.rocketjunkie.launchlist.rememberMoment
 import app.rocketjunkie.launchpage.LaunchPageEnvironment
@@ -19,9 +20,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 
 /** The id an Event's page goes by in the app's page stack, apart from every Launch's. */
-fun eventPageKey(eventId: String) = "event:$eventId"
+fun eventPageKey(eventId: String) = SubjectKey.Event(eventId).wireKey
 
-fun isEventPageKey(key: String) = key.startsWith("event:")
+fun isEventPageKey(key: String) = SubjectKey.parse(key) is SubjectKey.Event
 
 /** The page of the Event with [id] (its own id, not the stack key). */
 @Composable

@@ -21,8 +21,8 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
         // Reading what was heard is disk work, which does not belong on the main thread.
         thread {
             try {
-                app.launchListEnvironment().let { it.alerts?.rescheduleFromMemory(); it.eventAlerts?.rescheduleFromMemory() }
-                Log.i(TAG, "reminders set again from what was last heard")
+                app.alertCoordinator.rearmAll()
+                Log.i(TAG, "reminders and held alerts set again from what was last heard")
             } finally {
                 pending.finish()
             }

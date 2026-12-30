@@ -2,6 +2,7 @@ package app.rocketjunkie.events
 
 import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.alerts.StreamsOfLaunch
+import app.rocketjunkie.alerts.SubjectKey
 import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchpage.ApiStream
 import app.rocketjunkie.launchpage.LaunchDetailSource
@@ -69,8 +70,8 @@ class DetailStreamsOfEvent(
     private val clock: Clock = Clock.systemUTC(),
 ) : StreamsOfLaunch {
     override fun streamsOf(launchId: String): List<ApiStream>? {
-        if (!isEventFollowKey(launchId)) return null
-        val fetched = source.fetch(launchId.removePrefix("event:"), null) as? FetchResult.Fresh ?: return null
+        val event = SubjectKey.parse(launchId) as? SubjectKey.Event ?: return null
+        val fetched = source.fetch(event.id, null) as? FetchResult.Fresh ?: return null
         return try {
             EventDetailJson.parse(fetched.body, clock.instant()).detail.streams
         } catch (e: JSONException) {

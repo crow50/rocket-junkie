@@ -453,13 +453,34 @@ export type LaunchPatch = { [K in keyof Omit<Launch, "id">]?: Launch[K] | null }
 /** Detail fields a source can explicitly empty. Name, Pad, source id, target time and status cannot. */
 export type ClearableLaunchField = Exclude<LaunchDetailKey, "name" | "padId" | "sourceId">;
 
+/** Merge an asserted patch onto a Launch using updateLaunch's null-preserving + explicit-clear rules. */
+export function mergeLaunch(current: Launch, patch: LaunchPatch, clear: ClearableLaunchField[] = []): Launch {
+  const cleared = new Set<string>(clear);
+  const next = { ...current } as Record<string, unknown>;
+  for (const key of Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]) {
+    if (key === "id") continue;
+    next[key] = patch[key] ?? (cleared.has(key) ? null : current[key]);
+  }
+  return next as unknown as Launch;
+}
+
+/** Merge an asserted patch onto a Pad using updatePad's null-preserving rules. */
+export function mergePad(current: Pad, patch: PadPatch): Pad {
+  return {
+    ...current,
+    name: patch.name ?? current.name,
+    latitude: patch.latitude ?? current.latitude,
+    longitude: patch.longitude ?? current.longitude,
+  };
+}
+
 export async function updateLaunch(
   db: D1Database,
   launchId: number,
   patch: LaunchPatch,
   prov: AssertedInput,
   options: { clear?: ClearableLaunchField[] } = {},
-): Promise<void> {
+): Promise<boolean> {
   const row = await db
     .prepare(
       `SELECT l.*, e.activity_id AS activity_id FROM launch l JOIN prov_entity e ON e.id = l.entity_id WHERE l.id = ?`,
@@ -468,46 +489,122 @@ export async function updateLaunch(
     .first<Record<string, unknown> & { entity_id: number; activity_id: number; pad_id: number | null }>();
   if (!row) throw new DomainError(`Launch ${launchId} does not exist`);
 
-  // A missing (undefined or null) field never erases a stored value; only an explicit `clear` does.
-  const cleared = new Set<string>(options.clear ?? []);
-  const merged = (key: keyof LaunchPatch) =>
-    patch[key] ?? (cleared.has(key) ? null : (row[LAUNCH_COLUMNS[key]] ?? null));
-  const timeChanged =
-    merged("targetTime") !== row.target_time || merged("targetTimePrecision") !== row.target_time_precision;
-  const statusChanged = merged("status") !== row.status;
+  const current = mapItem("launch", row as unknown as Row);
+  const next = mergeLaunch(current, patch, options.clear);
+  const timeChanged = next.targetTime !== current.targetTime || next.targetTimePrecision !== current.targetTimePrecision;
+  const statusChanged = next.status !== current.status;
   const detailKeys = Object.keys(LAUNCH_DETAIL_COLUMNS) as LaunchDetailKey[];
-  const otherChanged = detailKeys.some((k) => merged(k) !== row[LAUNCH_DETAIL_COLUMNS[k]]);
-  if (!timeChanged && !statusChanged && !otherChanged) return;
+  const otherChanged = detailKeys.some((k) => next[k] !== current[k]);
+  if (!timeChanged && !statusChanged && !otherChanged) return false;
 
-  if ((timeChanged || statusChanged) && (row.status === FROZEN_STATUS || (await scrubbedAmong(db, [launchId])).has(launchId))) {
+  if ((timeChanged || statusChanged) && (current.status === FROZEN_STATUS || (await scrubbedAmong(db, [launchId])).has(launchId))) {
     throw new DomainError(`Launch ${launchId} is Scrubbed; its target time and status cannot change`);
   }
-  const nextPad = merged("padId") as number | null;
-  if (nextPad !== row.pad_id && nextPad !== null && !(await exists(db, "pad", nextPad))) {
-    throw new DomainError(`Pad ${nextPad} does not exist`);
+  if (next.padId !== current.padId && next.padId !== null && !(await exists(db, "pad", next.padId))) {
+    throw new DomainError(`Pad ${next.padId} does not exist`);
   }
 
+  const activityId = await writeActivity(db, prov);
+  const keys = (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).filter((k) => k !== "id");
+  const stmts: D1PreparedStatement[] = [];
   if (timeChanged) {
-    await db
-      .prepare(
-        "INSERT INTO launch_history (launch_id, field, value, precision, activity_id) VALUES (?, 'target_time', ?, ?, ?)",
-      )
-      .bind(launchId, row.target_time, row.target_time_precision, row.activity_id)
-      .run();
+    stmts.push(
+      db
+        .prepare("INSERT INTO launch_history (launch_id, field, value, precision, activity_id) VALUES (?, 'target_time', ?, ?, ?)")
+        .bind(launchId, current.targetTime, current.targetTimePrecision, row.activity_id),
+    );
   }
   if (statusChanged) {
-    await db
-      .prepare("INSERT INTO launch_history (launch_id, field, value, activity_id) VALUES (?, 'status', ?, ?)")
-      .bind(launchId, row.status, row.activity_id)
-      .run();
+    stmts.push(
+      db
+        .prepare("INSERT INTO launch_history (launch_id, field, value, activity_id) VALUES (?, 'status', ?, ?)")
+        .bind(launchId, current.status, row.activity_id),
+    );
   }
-  const activityId = await writeActivity(db, prov);
-  await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
-  const keys = (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).filter((k) => k !== "id");
-  await db
-    .prepare(`UPDATE launch SET ${keys.map((k) => `${LAUNCH_COLUMNS[k]} = ?`).join(", ")} WHERE id = ?`)
-    .bind(...keys.map((k) => merged(k as keyof LaunchPatch)), launchId)
-    .run();
+  stmts.push(
+    db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id),
+    db
+      .prepare(`UPDATE launch SET ${keys.map((k) => `${LAUNCH_COLUMNS[k]} = ?`).join(", ")} WHERE id = ?`)
+      .bind(...keys.map((k) => next[k]), launchId),
+  );
+  await db.batch(stmts);
+  return true;
+}
+
+/**
+ * Apply an asserted update to a Launch and return both whether anything changed and the resulting
+ * Launch values, so callers never duplicate null-preserving merge logic (#217).
+ */
+export async function applyLaunchUpdate(
+  db: D1Database,
+  current: Launch,
+  patch: LaunchPatch,
+  prov: AssertedInput,
+  options: { clear?: ClearableLaunchField[] } = {},
+): Promise<{ updated: boolean; launch: Launch }> {
+  const updated = await updateLaunch(db, current.id, patch, prov, options);
+  return { updated, launch: updated ? mergeLaunch(current, patch, options.clear) : current };
+}
+
+/**
+ * Create a Pad or update an existing one when its fields changed, returning the resulting Pad (#217).
+ */
+export async function upsertPad(
+  db: D1Database,
+  sourceId: string,
+  fields: { name: string; latitude: number | null; longitude: number | null },
+  prov: AssertedInput,
+  known?: Pad,
+): Promise<Pad> {
+  if (known) {
+    if (padPatchChanges(known, fields)) await updatePad(db, known.id, fields, prov);
+    return mergePad(known, fields);
+  }
+  const { id } = await recordAssertion(db, { type: "pad", sourceId, ...fields }, prov);
+  return { id, sourceId, ...fields };
+}
+
+/**
+ * Mark a held Launch Scrubbed with a Derived fact, reading only its `entity_id` without a full
+ * Provenance join (#6, #217).
+ */
+export async function recordScrubFact(
+  db: D1Database,
+  launchId: number,
+  evidence: string,
+  buildProv: (launchEntityId: number) => DerivedInput,
+): Promise<{ id: number; entityId: number }> {
+  const row = await db.prepare("SELECT entity_id FROM launch WHERE id = ?").bind(launchId).first<{ entity_id: number }>();
+  if (!row) throw new DomainError(`Launch ${launchId} does not exist`);
+  return recordInferredFact(db, { type: "launch", id: launchId }, { key: "status", value: FROZEN_STATUS, evidence }, buildProv(row.entity_id));
+}
+
+/**
+ * Record the next try of a scrubbed Launch and link it back to the scrubbed try in one operation,
+ * avoiding extra read round-trips when the scrub fact's `entityId` is already in hand (#217).
+ */
+export async function createLaunchRetry(
+  db: D1Database,
+  item: NewLaunch,
+  scrubbedLaunchId: number,
+  assertProv: AssertedInput,
+  buildLinkProv: (scrubFactEntityId: number, newLaunchEntityId: number) => DerivedInput,
+  knownScrubFactEntityId?: number,
+): Promise<{ id: number; entityId: number }> {
+  const created = await recordAssertion(db, item, assertProv);
+  let scrubEntityId = knownScrubFactEntityId;
+  if (scrubEntityId === undefined) {
+    const row = await db
+      .prepare(
+        "SELECT entity_id FROM fact WHERE subject_type = 'launch' AND subject_id = ? AND key = 'status' AND value = ? ORDER BY id LIMIT 1",
+      )
+      .bind(scrubbedLaunchId, FROZEN_STATUS)
+      .first<{ entity_id: number }>();
+    if (!row) throw new DomainError(`Scrubbed Launch ${scrubbedLaunchId} has no Scrubbed fact`);
+    scrubEntityId = row.entity_id;
+  }
+  await setPreviousLaunch(db, created.id, scrubbedLaunchId, buildLinkProv(scrubEntityId, created.entityId));
+  return created;
 }
 
 export type PadPatch = { name?: string | null; latitude?: number | null; longitude?: number | null };
@@ -518,22 +615,20 @@ export type PadPatch = { name?: string | null; latitude?: number | null; longitu
  */
 export async function updatePad(db: D1Database, padId: number, patch: PadPatch, prov: AssertedInput): Promise<void> {
   const row = await db
-    .prepare("SELECT entity_id, name, latitude, longitude FROM pad WHERE id = ?")
+    .prepare("SELECT id, entity_id, name, latitude, longitude, source_id FROM pad WHERE id = ?")
     .bind(padId)
-    .first<{ entity_id: number; name: string; latitude: number | null; longitude: number | null }>();
+    .first<{ id: number; entity_id: number; name: string; latitude: number | null; longitude: number | null; source_id: string | null }>();
   if (!row) throw new DomainError(`Pad ${padId} does not exist`);
-  const next = {
-    name: patch.name ?? row.name,
-    latitude: patch.latitude ?? row.latitude,
-    longitude: patch.longitude ?? row.longitude,
-  };
-  if (next.name === row.name && next.latitude === row.latitude && next.longitude === row.longitude) return;
+  const current: Pad = { id: row.id, name: row.name, latitude: row.latitude, longitude: row.longitude, sourceId: row.source_id };
+  const next = mergePad(current, patch);
+  if (!padPatchChanges(current, next)) return;
   const activityId = await writeActivity(db, prov);
-  await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
-  await db
-    .prepare("UPDATE pad SET name = ?, latitude = ?, longitude = ? WHERE id = ?")
-    .bind(next.name, next.latitude, next.longitude, padId)
-    .run();
+  await db.batch([
+    db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id),
+    db
+      .prepare("UPDATE pad SET name = ?, latitude = ?, longitude = ? WHERE id = ?")
+      .bind(next.name, next.latitude, next.longitude, padId),
+  ]);
 }
 
 export type StreamFields = { title: string | null } & StreamDetail;
@@ -546,15 +641,42 @@ export async function updateStream(db: D1Database, stream: Stream, next: StreamF
   const keys = ["title", ...STREAM_DETAIL_KEYS] as const;
   if (keys.every((k) => stream[k] === next[k])) return;
   const activityId = await writeActivity(db, prov);
-  await db
-    .prepare("UPDATE prov_entity SET activity_id = ? WHERE id = (SELECT entity_id FROM stream WHERE id = ?)")
-    .bind(activityId, stream.id)
-    .run();
   const columns = ["title", ...STREAM_DETAIL_KEYS.map((k) => STREAM_DETAIL_COLUMNS[k])];
-  await db
-    .prepare(`UPDATE stream SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
-    .bind(...keys.map((k) => next[k]), stream.id)
-    .run();
+  await db.batch([
+    db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = (SELECT entity_id FROM stream WHERE id = ?)").bind(activityId, stream.id),
+    db
+      .prepare(`UPDATE stream SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+      .bind(...keys.map((k) => next[k]), stream.id),
+  ]);
+}
+
+/**
+ * Synchronise a Launch's complete Asserted stream list from a source (ADR-0006, #217): one Stream
+ * per distinct URL, updated in place, reinstated if previously withdrawn, and withdrawn if no longer listed.
+ */
+export async function syncAssertedStreams(
+  db: D1Database,
+  launchId: number,
+  list: Array<{ url: string } & StreamFields>,
+  prov: AssertedInput,
+): Promise<void> {
+  const held = await streamsAssertedBy(db, launchId, prov.source);
+  const byUrl = new Map<string, { url: string } & StreamFields>();
+  for (const s of list) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
+
+  for (const { url, ...fields } of byUrl.values()) {
+    const old = held.get(url);
+    if (!old) {
+      const { id } = await recordAssertion(db, { type: "stream", url, ...fields }, prov);
+      await attach(db, { type: "launch", id: launchId }, { type: "stream", id }, prov);
+      continue;
+    }
+    await updateStream(db, old.stream, fields, prov);
+    if (old.withdrawn) await reinstateAttachment(db, old.attachmentId);
+  }
+  for (const [url, { attachmentId, withdrawn }] of held) {
+    if (!withdrawn && !byUrl.has(url)) await withdrawAttachment(db, attachmentId, prov);
+  }
 }
 
 /** Apply an asserted change to what a Reference says about its page. */
@@ -570,11 +692,56 @@ export async function updateReference(
     .first<{ entity_id: number }>();
   if (!row) throw new DomainError(`Reference ${referenceId} does not exist`);
   const activityId = await writeActivity(db, prov);
-  await db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id).run();
-  await db
-    .prepare("UPDATE reference SET title = ?, kind = ?, about = ?, about_name = ? WHERE id = ?")
-    .bind(details.title, details.kind, details.about, details.aboutName, referenceId)
-    .run();
+  await db.batch([
+    db.prepare("UPDATE prov_entity SET activity_id = ? WHERE id = ?").bind(activityId, row.entity_id),
+    db
+      .prepare("UPDATE reference SET title = ?, kind = ?, about = ?, about_name = ? WHERE id = ?")
+      .bind(details.title, details.kind, details.about, details.aboutName, referenceId),
+  ]);
+}
+
+export interface AssertedReferenceInput {
+  key: string;
+  url: string;
+  details: ReferenceDetails;
+  fields: string[];
+}
+
+const sameReferenceDetails = (a: ReferenceDetails, b: ReferenceDetails) =>
+  a.title === b.title && a.kind === b.kind && a.about === b.about && a.aboutName === b.aboutName;
+
+/**
+ * Synchronise a Launch's Asserted References from a response (#10, #217): attaches new References,
+ * merges newly-observed fields, updates changed details, and (when `withdrawMissing` is true)
+ * withdraws any stored Reference whose source fields were all spoken for by this response.
+ */
+export async function syncAssertedReferences(
+  db: D1Database,
+  launchId: number,
+  pages: AssertedReferenceInput[],
+  existing: Map<string, AssertedReference>,
+  reportedFields: Set<string>,
+  withdrawMissing: boolean,
+  prov: AssertedInput,
+): Promise<void> {
+  const remaining = new Map(existing);
+  for (const page of pages) {
+    const old = remaining.get(page.key);
+    remaining.delete(page.key);
+    if (!old) {
+      const { id } = await recordAssertion(db, { type: "reference", url: page.url, ...page.details }, prov);
+      await attach(db, { type: "launch", id: launchId }, { type: "reference", id }, prov, page.fields);
+      continue;
+    }
+    await addAttachmentFields(db, old.attachmentId, page.fields.filter((f) => !old.fields.includes(f)));
+    if (!sameReferenceDetails(old, page.details)) await updateReference(db, old.referenceId, page.details, prov);
+  }
+  if (!withdrawMissing) return;
+  for (const gone of remaining.values()) {
+    if (gone.fields.length > 0 && gone.fields.every((f) => reportedFields.has(f))) {
+      await withdrawAttachment(db, gone.attachmentId, prov);
+    }
+  }
 }
 
 /** What is stored of a Launch's rocket: each part as JSON text, null if never seen (#60, ADR-0008). */
@@ -612,6 +779,31 @@ export async function setRocketDetail(db: D1Database, launchId: number, next: St
     .run();
 }
 
+/** Merge and store a Launch's rocket detail, writing nothing when unchanged or all parts are null (#60, #217). */
+export async function syncRocketDetail(
+  db: D1Database,
+  launchId: number,
+  seen: { vehicle: unknown | null; boosters: unknown | null; spacecraft: unknown | null },
+  before: StoredRocketDetail | undefined,
+  prov: AssertedInput,
+): Promise<boolean> {
+  const next: StoredRocketDetail = {
+    vehicle: seen.vehicle ? JSON.stringify(seen.vehicle) : (before?.vehicle ?? null),
+    boosters: seen.boosters ? JSON.stringify(seen.boosters) : (before?.boosters ?? null),
+    spacecraft: seen.spacecraft ? JSON.stringify(seen.spacecraft) : (before?.spacecraft ?? null),
+  };
+  if (
+    next.vehicle === (before?.vehicle ?? null) &&
+    next.boosters === (before?.boosters ?? null) &&
+    next.spacecraft === (before?.spacecraft ?? null)
+  ) {
+    return false;
+  }
+  if (next.vehicle === null && next.boosters === null && next.spacecraft === null) return false;
+  await setRocketDetail(db, launchId, next, prov);
+  return true;
+}
+
 /** The stored timeline (a JSON list of steps) of each of the given Launches that has one (#107). */
 export async function timelinesFor(db: D1Database, launchIds: number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
@@ -636,6 +828,21 @@ export async function setTimeline(db: D1Database, launchId: number, steps: strin
     )
     .bind(launchId, steps, dropped, activityId)
     .run();
+}
+
+/** Store a Launch's timeline only when its serialised steps changed (#107, #217). */
+export async function syncTimeline(
+  db: D1Database,
+  launchId: number,
+  steps: unknown[],
+  dropped: number,
+  beforeStepsJson: string | undefined,
+  prov: AssertedInput,
+): Promise<boolean> {
+  const json = JSON.stringify(steps);
+  if (json === beforeStepsJson) return false;
+  await setTimeline(db, launchId, json, dropped, prov);
+  return true;
 }
 
 // ---------- reading ----------
@@ -728,15 +935,14 @@ export async function liveLaunchForSource(db: D1Database, sourceId: string): Pro
 
 /** Whether applying `patch` (and `clear`) to `current` would change anything, by updateLaunch's rules. */
 export function launchPatchChanges(current: Launch, patch: LaunchPatch, clear: ClearableLaunchField[] = []): boolean {
-  const cleared = new Set<string>(clear);
-  return (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).some(
-    (k) => k !== "id" && (patch[k] ?? (cleared.has(k) ? null : current[k])) !== current[k],
-  );
+  const next = mergeLaunch(current, patch, clear);
+  return (Object.keys(LAUNCH_COLUMNS) as (keyof Launch)[]).some((k) => k !== "id" && next[k] !== current[k]);
 }
 
 /** Whether applying `patch` to `current` would change anything, by updatePad's rules. */
 export function padPatchChanges(current: Pad, patch: PadPatch): boolean {
-  return (["name", "latitude", "longitude"] as const).some((k) => (patch[k] ?? current[k]) !== current[k]);
+  const next = mergePad(current, patch);
+  return next.name !== current.name || next.latitude !== current.latitude || next.longitude !== current.longitude;
 }
 
 async function bySource<K extends "launch" | "pad">(
@@ -761,6 +967,31 @@ async function bySource<K extends "launch" | "pad">(
 /** The live Launch (latest sharing the identifier) for each source identifier we hold. */
 export function liveLaunchesForSources(db: D1Database, sourceIds: string[]): Promise<Map<string, Launch>> {
   return bySource(db, "launch", sourceIds);
+}
+
+/**
+ * The active (live and not Scrubbed — neither by asserted status nor by an inferred fact) Launch
+ * for each source identifier we hold, in a single D1 query per chunk (#217).
+ */
+export async function activeLaunchesForSources(db: D1Database, sourceIds: string[]): Promise<Map<string, Launch>> {
+  const out = new Map<string, Launch>();
+  for (const chunk of chunks([...new Set(sourceIds)])) {
+    const { results } = await db
+      .prepare(
+        `SELECT ${ITEM_SQL.launch} FROM launch t
+         WHERE t.source_id IN (${chunk.map(() => "?").join(", ")})
+           AND t.id = (SELECT MAX(id) FROM launch WHERE source_id = t.source_id)
+           AND (t.status IS NULL OR t.status != ?)
+           AND NOT EXISTS (
+             SELECT 1 FROM fact f
+             WHERE f.subject_type = 'launch' AND f.subject_id = t.id AND f.key = 'status' AND f.value = ?
+           )`,
+      )
+      .bind(...chunk, FROZEN_STATUS, FROZEN_STATUS)
+      .all<Row>();
+    for (const r of results) out.set(r.source_id as string, mapItem("launch", r));
+  }
+  return out;
 }
 
 /** The Pad for each source identifier we hold. */

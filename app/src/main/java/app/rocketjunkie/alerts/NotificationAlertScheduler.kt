@@ -93,9 +93,10 @@ class NotificationAlertScheduler(
                 val named = alert.label?.let { ": $it" }.orEmpty()
                 // A Stream we matched ourselves is third-party, and never presented as official.
                 val by = if (alert.matchedByUs) " (third-party, matched by us)" else ""
-                show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream is live$named$by", alert.streamId)
+                // A Stream going live or ending in quiet hours is dropped, never held until morning (#19, #219).
+                show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream is live$named$by", alert.streamId, holdInQuietHours = false)
             }
-            is StreamEnded -> show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream ended")
+            is StreamEnded -> show(alert.launchId, alert.launchName, STREAM_CHANNEL, "Stream ended", holdInQuietHours = false)
             is TargetTimeChanged -> show(alert.launchId, alert.launchName, TIME_CHANNEL, timeChangeText(alert))
         }
     }
@@ -114,10 +115,17 @@ class NotificationAlertScheduler(
     }
 
     /** [streamId] is the Stream a tap opens Watch on; without one a tap opens the Launch page. */
-    private fun show(launchId: String, launchName: String, channel: String, text: String, streamId: String? = null) {
+    private fun show(
+        launchId: String,
+        launchName: String,
+        channel: String,
+        text: String,
+        streamId: String? = null,
+        holdInQuietHours: Boolean = true,
+    ) {
         val until = quietHours?.heldUntil(launchId, clock.instant())
         if (until != null) {
-            hold(HeldAlert(launchId, launchName, channel, text, streamId, until.toEpochMilli()))
+            if (holdInQuietHours) hold(HeldAlert(launchId, launchName, channel, text, streamId, until.toEpochMilli()))
             return
         }
         display(launchId, launchName, channel, text, streamId)
@@ -286,31 +294,35 @@ class NotificationAlertScheduler(
 }
 
 /** Whether an alert's id is an Event's follow key (#116) rather than a Launch id. */
-internal fun isEventAlertKey(id: String) = id.startsWith("event:")
+internal fun isEventAlertKey(id: String) = SubjectKey.parse(id) is SubjectKey.Event
 
 /** Shows a reminder when its alarm goes off, and counts how late it was, if the user opted in to usage reports. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Alarms set before this extra existed do not carry it: they are not counted.
         val dueAt = intent.getLongExtra(NotificationAlertScheduler.EXTRA_DUE_AT, 0)
+        val app = context.applicationContext as? RocketJunkieApp
         if (dueAt > 0) {
             val lateness = Duration.ofMillis(System.currentTimeMillis() - dueAt)
-            (context.applicationContext as? RocketJunkieApp)?.errorReporting?.record(UsageEvent.forReminder(lateness))
+            app?.errorReporting?.record(UsageEvent.forReminder(lateness))
         }
-        val app = context.applicationContext as? RocketJunkieApp
-        NotificationAlertScheduler(context, quietHours = app?.quietHoursGate).showReminder(
-            launchId = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_ID) ?: return,
-            launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return,
-            lead = Duration.ofSeconds(intent.getLongExtra(NotificationAlertScheduler.EXTRA_LEAD_SECONDS, 0)),
-            dueAt = dueAt,
-            noun = intent.getStringExtra(NotificationAlertScheduler.EXTRA_NOUN),
-        )
+        val launchId = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_ID) ?: return
+        val launchName = intent.getStringExtra(NotificationAlertScheduler.EXTRA_LAUNCH_NAME) ?: return
+        val lead = Duration.ofSeconds(intent.getLongExtra(NotificationAlertScheduler.EXTRA_LEAD_SECONDS, 0))
+        val noun = intent.getStringExtra(NotificationAlertScheduler.EXTRA_NOUN)
+        if (app != null) {
+            app.alertCoordinator.showReminder(launchId, launchName, lead, dueAt, noun)
+        } else {
+            NotificationAlertScheduler(context).showReminder(launchId, launchName, lead, dueAt, noun)
+        }
     }
 }
 
 /** Shows an alert that quiet hours held, when the window ends. */
 class HeldAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        NotificationAlertScheduler(context).showHeld(intent.getStringExtra(NotificationAlertScheduler.EXTRA_HELD_KEY) ?: return)
+        val key = intent.getStringExtra(NotificationAlertScheduler.EXTRA_HELD_KEY) ?: return
+        val app = context.applicationContext as? RocketJunkieApp
+        if (app != null) app.alertCoordinator.showHeld(key) else NotificationAlertScheduler(context).showHeld(key)
     }
 }

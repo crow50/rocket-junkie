@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyPrecision } from "../src/ll2/precision";
+import { rocketDetailOf } from "../src/ll2/rocket";
 import { streamList, validateLaunch } from "../src/ll2/shape";
 import { DEFAULT_RANKING } from "../src/streams";
 
@@ -8,6 +9,10 @@ import { DEFAULT_RANKING } from "../src/streams";
 const captured = import.meta.glob("./fixtures/ll2/captured/*.json", { eager: true, import: "default" }) as Record<
   string,
   unknown
+>;
+const capturedRockets = import.meta.glob("./fixtures/ll2/captured/rockets/*.json", { eager: true, import: "default" }) as Record<
+  string,
+  Record<string, unknown>
 >;
 const synthetic = import.meta.glob("./fixtures/ll2/synthetic/*.json", { eager: true, import: "default" }) as Record<
   string,
@@ -50,6 +55,14 @@ describe.skipIf(Object.keys(captured).length === 0)("captured LL2 responses", ()
         const name = validateLaunch(launch)?.netPrecision;
         expect(classifyPrecision(name), `${file}: ${name}`).not.toBe("unrecognised");
       }
+    }
+  });
+});
+
+describe.skipIf(Object.keys(capturedRockets).length === 0)("captured rocket-only LL2 extracts", () => {
+  it("parse as rocket detail", () => {
+    for (const [file, body] of Object.entries(capturedRockets)) {
+      expect(rocketDetailOf(body), file).not.toBeNull();
     }
   });
 });

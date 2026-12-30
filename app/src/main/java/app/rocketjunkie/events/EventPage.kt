@@ -2,24 +2,22 @@ package app.rocketjunkie.events
 
 import app.rocketjunkie.imagery.NasaImage
 import app.rocketjunkie.imagery.NasaImagesJson
+import app.rocketjunkie.launchlist.CachedResource
 import app.rocketjunkie.launchlist.DataFreshness
-import app.rocketjunkie.launchlist.FetchResult
-import app.rocketjunkie.launchlist.CachedLaunches
 import app.rocketjunkie.launchlist.LaunchListJson
+import app.rocketjunkie.launchlist.ParsedResource
+import app.rocketjunkie.launchlist.ResourceState
 import app.rocketjunkie.launchpage.ApiStream
 import app.rocketjunkie.launchpage.LaunchDetailCache
 import app.rocketjunkie.launchpage.LaunchDetailJson
 import app.rocketjunkie.launchpage.LaunchDetailSource
 import app.rocketjunkie.launchpage.Provenance
+import app.rocketjunkie.launchpage.forKey
 import java.time.Clock
 import java.time.Instant
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -102,69 +100,46 @@ sealed interface EventPageState {
 
 /**
  * One Event's page: shows what the phone already has (a page opened before can be reopened offline), then fetches the
- * detail with a conditional GET and keeps it. Without any UI, so every state can be tested. The saved copies share the
- * Launch pages' cache under a key of their own ("event-<id>"), so an Event can never be taken for a Launch.
+ * detail with a conditional GET via [CachedResource] and keeps it. The saved copies share the Launch pages' cache under
+ * a key of their own ("event-<id>"), so an Event can never be taken for a Launch.
  */
 class EventPageController(
-    private val id: String,
-    private val source: LaunchDetailSource,
-    private val cache: LaunchDetailCache,
-    private val wallClock: Clock,
-    private val elapsedRealtime: () -> Long,
+    id: String,
+    source: LaunchDetailSource,
+    cache: LaunchDetailCache,
+    wallClock: Clock,
+    elapsedRealtime: () -> Long,
 ) {
-    private val mutex = Mutex()
-    private var restored = false
-    private var etag: String? = null
+    private val resource = CachedResource(
+        source = { etag -> source.fetch(id, etag) },
+        cache = cache.forKey(KEY_PREFIX + id),
+        wallClock = wallClock,
+        elapsedRealtime = elapsedRealtime,
+        parse = { body, fallback ->
+            val parsed = EventDetailJson.parse(body, fallback)
+            ParsedResource(parsed.detail, parsed.dataAsOf, parsed.serverTime)
+        },
+        supportsNotFound = true,
+    )
+
     private val _state = MutableStateFlow<EventPageState>(EventPageState.Loading)
     val state: StateFlow<EventPageState> = _state.asStateFlow()
 
-    suspend fun restore() = mutex.withLock { restoreOnce() }
-
-    private suspend fun restoreOnce() {
-        if (restored) return
-        restored = true
-        val loaded = withContext(Dispatchers.IO) {
-            cache.load(KEY_PREFIX + id)?.let { cached ->
-                try {
-                    val parsed = EventDetailJson.parse(cached.body, cached.freshness.serverTime)
-                    etag = cached.etag
-                    EventPageState.Loaded(parsed.detail, cached.freshness)
-                } catch (e: JSONException) {
-                    null
-                }
-            }
-        }
-        if (loaded != null) _state.value = loaded
+    suspend fun restore() {
+        resource.restore()
+        publish()
     }
 
-    suspend fun refresh() = mutex.withLock {
-        restoreOnce()
-        val result = withContext(Dispatchers.IO) { source.fetch(id, etag) }
-        when (result) {
-            is FetchResult.Fresh -> try {
-                val now = result.serverTime ?: wallClock.instant()
-                val parsed = EventDetailJson.parse(result.body, now)
-                val freshness = DataFreshness(parsed.dataAsOf, parsed.serverTime, elapsedRealtime(), wallClock.instant())
-                withContext(Dispatchers.IO) { cache.save(KEY_PREFIX + id, CachedLaunches(result.body, result.etag, freshness)) }
-                etag = result.etag
-                _state.value = EventPageState.Loaded(parsed.detail, freshness)
-            } catch (e: JSONException) {
-                failed(offline = false)
-            }
-            is FetchResult.NotModified -> (_state.value as? EventPageState.Loaded)?.let { _state.value = it.copy(offline = false, refreshFailed = false) }
-            FetchResult.NotFound -> {
-                withContext(Dispatchers.IO) { cache.remove(KEY_PREFIX + id) }
-                _state.value = EventPageState.NotFound
-            }
-            is FetchResult.Unavailable -> failed(result.offline)
-        }
+    suspend fun refresh() {
+        resource.refresh { publish() }
     }
 
-    private fun failed(offline: Boolean) {
-        _state.value = when (val current = _state.value) {
-            is EventPageState.Loaded -> current.copy(offline = offline, refreshFailed = true)
-            EventPageState.NotFound -> current
-            else -> EventPageState.Unavailable(offline)
+    private fun publish() {
+        _state.value = when (val s = resource.state.value) {
+            ResourceState.Loading -> EventPageState.Loading
+            ResourceState.NotFound -> EventPageState.NotFound
+            is ResourceState.Failed -> EventPageState.Unavailable(s.offline)
+            is ResourceState.Loaded -> EventPageState.Loaded(s.value, s.freshness, s.offline, s.refreshFailed)
         }
     }
 

@@ -79,11 +79,13 @@ class QuietHoursGate(
     private val store: QuietHoursStore,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val isVisible: (launchId: String) -> Boolean,
-) {
+) : QuietHours {
     /** When [now]'s quiet window ends, or null when the alert should be shown at once. */
     fun heldUntil(launchId: String, now: Instant): Instant? {
         val settings = store.settings()
         val until = settings.heldUntil(now, zone()) ?: return null
         return if (settings.visibleOverride && isVisible(launchId)) null else until
     }
+
+    override fun isQuiet(launchId: String, at: Instant): Boolean = heldUntil(launchId, at) != null
 }

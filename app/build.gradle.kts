@@ -194,6 +194,8 @@ dependencies {
     // sees the phone's address (docs/security.md). Coil 3.0.x is the line built for the Compose 1.7 of the BOM above.
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+    // Standard HTTP client for the Worker read API (#216); already on the classpath via coil-network-okhttp.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
