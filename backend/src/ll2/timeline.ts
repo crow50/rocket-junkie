@@ -3,8 +3,8 @@
 // response carries a timeline, so only one is read. A response with no `timeline` field changes nothing; a present and empty one
 // replaces what was stored (LL2 saying it lists none). A scrubbed try is left as it is: LL2's record now describes the next try.
 
-import { liveLaunchesForSources, scrubbedAmong, setTimeline, timelinesFor, type AssertedInput } from "../domain";
-import type { Normalizer } from "./normalizers";
+import { syncTimeline, timelinesFor, type AssertedInput } from "../domain";
+import { resolveActiveLaunches, type Normalizer } from "./normalizers";
 import { isoDurationSeconds } from "./rocket";
 import { isObj, ll2Assertion, str } from "./shape";
 
@@ -52,19 +52,18 @@ export const timeline: Normalizer = {
     const { db } = ctx;
     const detailed = launches.filter((l) => l.raw.response_mode === "detailed");
     if (detailed.length === 0) return;
-    const held = await liveLaunchesForSources(db, detailed.map((l) => l.id));
-    const scrubbed = await scrubbedAmong(db, [...held.values()].map((l) => l.id));
-    const stored = await timelinesFor(db, [...held.values()].map((l) => l.id));
+    const held = await resolveActiveLaunches(detailed, ctx);
+    const ids = [...new Set(detailed.map((l) => held.get(l.id)?.id).filter((id): id is number => id !== undefined))];
+    if (ids.length === 0) return;
+    const stored = await timelinesFor(db, ids);
 
     for (const l of detailed) {
       const launch = held.get(l.id);
-      if (!launch || scrubbed.has(launch.id) || launch.status === "Scrubbed") continue;
+      if (!launch) continue;
       const seen = timelineOf(l.raw);
       if (!seen) continue;
-      const steps = JSON.stringify(seen.steps);
-      if (steps === stored.get(launch.id)) continue;
       const prov: AssertedInput = { ...ll2Assertion(ctx, l.url), method: "timeline" };
-      await setTimeline(db, launch.id, steps, seen.dropped, prov);
+      await syncTimeline(db, launch.id, seen.steps, seen.dropped, stored.get(launch.id), prov);
     }
   },
 };
