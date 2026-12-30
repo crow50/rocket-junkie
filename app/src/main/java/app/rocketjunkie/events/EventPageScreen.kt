@@ -15,7 +15,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,28 +45,19 @@ import app.rocketjunkie.launchpage.CardGroup
 import app.rocketjunkie.launchpage.Fact
 import app.rocketjunkie.launchpage.LinkRow
 import app.rocketjunkie.launchpage.Muted
+import app.rocketjunkie.launchpage.OtherStreamsSection
 import app.rocketjunkie.launchpage.Why
 import app.rocketjunkie.launchpage.WhyButton
 import app.rocketjunkie.launchpage.WhySheet
-import app.rocketjunkie.launchpage.WatchMode
 import app.rocketjunkie.launchpage.WatchPanel
-import app.rocketjunkie.launchpage.labelText
 import app.rocketjunkie.launchpage.openWebPage
 import app.rocketjunkie.launchpage.precisionWords
 import app.rocketjunkie.launchpage.streamTitle
-import app.rocketjunkie.telemetry.LocalUsage
-import app.rocketjunkie.telemetry.UsageEvent
 import app.rocketjunkie.theme.BigCountdown
 import app.rocketjunkie.theme.Pill
 import app.rocketjunkie.theme.SectionLabel
-import app.rocketjunkie.watch.PickerEntry
-import app.rocketjunkie.watch.Playback
-import app.rocketjunkie.watch.PlayerFailure
-import app.rocketjunkie.watch.StreamPlayback
-import app.rocketjunkie.watch.LocalWatchChoices
-import app.rocketjunkie.watch.WatchChoice
-import app.rocketjunkie.watch.WatchDecision
-import app.rocketjunkie.watch.WatchNotice
+import app.rocketjunkie.watch.rememberInPictureInPicture
+import app.rocketjunkie.watch.rememberWatchSession
 import java.time.Duration
 import java.time.ZoneId
 import kotlinx.coroutines.launch
@@ -93,19 +82,23 @@ fun EventPageScreen(
     followed: Boolean = false,
     onFollow: ((Boolean) -> Unit)? = null,
 ) {
+    // In a picture-in-picture window the page is just the player (#218).
+    val inPip = rememberInPictureInPicture()
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.back)) }
-                if (state is EventPageState.Loaded && onFollow != null) {
-                    Spacer(Modifier.weight(1f))
-                    FollowButton(
-                        launchName = state.detail.event.name,
-                        followed = followed,
-                        onFollow = onFollow,
-                        withLabel = true,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+            if (!inPip) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.back)) }
+                    if (state is EventPageState.Loaded && onFollow != null) {
+                        Spacer(Modifier.weight(1f))
+                        FollowButton(
+                            launchName = state.detail.event.name,
+                            followed = followed,
+                            onFollow = onFollow,
+                            withLabel = true,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                 }
             }
             when (state) {
@@ -123,7 +116,7 @@ fun EventPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is EventPageState.Loaded -> LoadedEventPage(state, moment, onOpenLaunch, launchNames, watchStreamId)
+                is EventPageState.Loaded -> LoadedEventPage(state, moment, inPip, onOpenLaunch, launchNames, watchStreamId)
             }
         }
     }
@@ -134,20 +127,25 @@ private fun streamKey(s: ApiStream) = "stream:${s.id}"
 private fun referenceKey(r: EventReference) = "reference:${r.id}"
 
 @Composable
-private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpenLaunch: (String) -> Unit, launchNames: (String) -> String?, watchStreamId: String?) {
+private fun LoadedEventPage(
+    state: EventPageState.Loaded,
+    moment: Moment,
+    inPip: Boolean,
+    onOpenLaunch: (String) -> Unit,
+    launchNames: (String) -> String?,
+    watchStreamId: String?,
+) {
     val detail = state.detail
     val event = detail.event
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
     val display = remember(locale, zone) { TimeDisplay(locale, zone) }
     val uris = LocalUriHandler.current
-    val usage = LocalUsage.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Everything on the page that can be explained: the Event, each Stream and each page.
-    val resources = LocalContext.current.resources
     val whys = buildMap {
         detail.provenance?.let { put(EVENT, Why(event.name, it, statement = stringResource(R.string.statement_event))) }
         detail.streams.forEach { put(streamKey(it), Why(streamTitle(it), it.provenance, statement = stringResource(R.string.statement_stream))) }
@@ -158,174 +156,85 @@ private fun LoadedEventPage(state: EventPageState.Loaded, moment: Moment, onOpen
     }
     fun why(key: String): (@Composable () -> Unit)? = whys[key]?.let { w -> { WhyButton(w.subject) { openWhy = key } } }
 
-    // Watch: the same ranking and language-first order as a Launch (#7); a chosen Stream is pinned once playing.
-    val entries = remember(detail.streams) { StreamPlayback.picker(detail.streams) }
-    // A Stream chosen on the strip starts the page already watching it, if the Event still has it.
-    val startWith = entries.firstOrNull { it.stream.id == watchStreamId && it.playback is Playback.Embedded }
-    var pickedId by rememberSaveable { mutableStateOf(startWith?.stream?.id) }
-    val choices = LocalWatchChoices.current
-    // A page that opens already on a Stream still asks first, until the notice has been answered (#172).
-    var playing by rememberSaveable { mutableStateOf(startWith != null && choices.decide() == WatchDecision.PLAY_HERE) }
-    // The Stream waiting for the answer to the notice, if the notice is showing.
-    var asking by rememberSaveable { mutableStateOf<String?>(null) }
-    // Counted once, however often the page is rotated or restored.
-    var openedPlaying by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(startWith?.stream?.id) {
-        if (startWith != null && !openedPlaying) {
-            openedPlaying = true
-            when (choices.decide()) {
-                WatchDecision.PLAY_HERE -> usage(UsageEvent.StreamStartedInApp)
-                WatchDecision.ASK -> asking = startWith.stream.id
-                WatchDecision.OPEN_IN_YOUTUBE -> {
-                    usage(UsageEvent.StreamStartedExternal)
-                    uris.openWebPage(StreamPlayback.openInYouTube((startWith.playback as Playback.Embedded).videoId))
-                }
-            }
-        }
-    }
-    var failed by remember { mutableStateOf<Pair<String, PlayerFailure>?>(null) }
-    val selected = entries.firstOrNull { it.stream.id == pickedId } ?: StreamPlayback.default(entries)
-    val failure = failed?.takeIf { it.first == selected?.stream?.id }?.second
-    val embedded = selected?.playback as? Playback.Embedded
-    val watching = playing && embedded != null && selected.stream.id == pickedId
-    fun startHere(entry: PickerEntry) {
-        pickedId = entry.stream.id
-        playing = true
-        failed = null
-        usage(UsageEvent.StreamStartedInApp)
-        scope.launch { scroll.animateScrollTo(0) }
-    }
-    fun openInYouTube(playback: Playback.Embedded) {
-        usage(UsageEvent.StreamStartedExternal)
-        uris.openWebPage(StreamPlayback.openInYouTube(playback.videoId))
-    }
-    fun watch(entry: PickerEntry) {
-        when (val playback = entry.playback) {
-            is Playback.Embedded -> when (choices.decide()) {
-                WatchDecision.PLAY_HERE -> startHere(entry)
-                WatchDecision.OPEN_IN_YOUTUBE -> openInYouTube(playback)
-                WatchDecision.ASK -> asking = entry.stream.id
-            }
-            is Playback.OpenLink -> {
-                usage(UsageEvent.StreamStartedExternal)
-                uris.openWebPage(playback.url)
-            }
-        }
-    }
-
-    asking?.let { id ->
-        entries.firstOrNull { it.stream.id == id }?.let { entry ->
-            val playback = entry.playback as Playback.Embedded
-            WatchNotice(
-                onWatchHere = {
-                    choices.answer(WatchChoice.WATCH_HERE)
-                    asking = null
-                    startHere(entry)
-                },
-                onOpenInYouTube = {
-                    choices.answer(WatchChoice.OPEN_IN_YOUTUBE)
-                    asking = null
-                    openInYouTube(playback)
-                },
-                onCancel = { asking = null },
-            )
-        }
-    }
+    // Watch: shared state machine, picker, privacy notice, and PiP eligibility (#7, #172, #218).
+    val watch = rememberWatchSession(
+        streams = detail.streams,
+        watchStreamId = watchStreamId,
+        onScrollToPlayer = { scope.launch { scroll.animateScrollTo(0) } },
+    )
 
     val timing = EventListing.timing(event, moment.wall)
     val ended = EventListing.group(event, moment.wall, Duration.ofDays(3650)) == LaunchGroup.RECENT
+    val side = if (inPip) 0.dp else 16.dp
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(start = side, end = side, bottom = if (inPip) 0.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        event.typeName?.let {
-            Text(
-                if (it == "EVA") stringResource(R.string.event_type_eva) else it,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
+        if (!inPip) {
+            event.typeName?.let {
+                Text(
+                    if (it == "EVA") stringResource(R.string.event_type_eva) else it,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(event.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            When(event, timing, display)
         }
-        Text(event.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        When(event, timing, display)
 
         WatchPanel(
             skySeed = event.id.hashCode(),
             finished = ended,
-            entry = selected,
-            mode = when {
-                !watching -> WatchMode.Idle
-                failure != null -> WatchMode.Failed(failure, embedded!!.videoId)
-                else -> WatchMode.Playing(embedded!!.videoId)
-            },
-            inPip = false,
-            why = selected?.let { why(streamKey(it.stream)) },
-            onWatch = { selected?.let(::watch) },
-            onFailure = { code ->
-                selected?.let {
-                    if (failed?.first != it.stream.id) usage(UsageEvent.StreamFailed)
-                    failed = it.stream.id to StreamPlayback.failure(code)
-                }
-            },
+            session = watch,
+            inPip = inPip,
+            why = watch.selected?.let { why(streamKey(it.stream)) },
             // "Stream not yet posted": they often appear only shortly before the Event.
             noStreamTitle = R.string.event_stream_not_posted,
             noStreamHint = null,
         )
 
-        val others = entries.filterNot { it === selected }
-        if (others.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.section_other_streams))
-            CardGroup(others) { entry ->
-                val stream = entry.stream
-                LinkRow(
-                    mark = if (entry.playback is Playback.Embedded) "▶" else "↗",
-                    title = streamTitle(stream),
-                    under = listOfNotNull(stream.publisher, stream.language).joinToString(" · "),
-                    label = labelText(entry.label),
-                    live = stream.live,
-                    onClick = { watch(entry) },
-                    why = why(streamKey(stream)),
-                )
+        if (!inPip) {
+            OtherStreamsSection(watch) { why(streamKey(it)) }
+
+            if (event.launchIds.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.section_related_launch))
+                CardGroup(event.launchIds) { id ->
+                    LinkRow(
+                        mark = "↗",
+                        title = launchNames(id) ?: stringResource(R.string.event_open_launch_page),
+                        under = "",
+                        label = null,
+                        live = false,
+                        onClick = { onOpenLaunch(id) },
+                        why = null,
+                    )
+                }
             }
-        }
 
-        if (event.launchIds.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.section_related_launch))
-            CardGroup(event.launchIds) { id ->
-                LinkRow(
-                    mark = "↗",
-                    title = launchNames(id) ?: stringResource(R.string.event_open_launch_page),
-                    under = "",
-                    label = null,
-                    live = false,
-                    onClick = { onOpenLaunch(id) },
-                    why = null,
-                )
+            event.duration?.let { Fact(stringResource(R.string.event_duration)) { Text(durationText(it), fontWeight = FontWeight.SemiBold) } }
+            event.location?.let { Fact(stringResource(R.string.event_location)) { Text(it, fontWeight = FontWeight.SemiBold) } }
+            detail.description?.let { Fact(stringResource(R.string.event_about), why = why(EVENT)) { Text(it) } }
+
+            // Pictures from NASA's library that matched this Event, when there are any (#31).
+            NasaSection(detail.images, onWhy = { openWhy = nasaWhyKey(it) })
+
+            if (detail.references.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.section_read_up))
+                CardGroup(detail.references) { reference ->
+                    LinkRow(
+                        mark = "↗",
+                        title = reference.title ?: reference.typeName ?: reference.url,
+                        under = if (reference.title == null) "" else reference.typeName.orEmpty(),
+                        label = null,
+                        live = false,
+                        onClick = { uris.openWebPage(reference.url) },
+                        why = why(referenceKey(reference)),
+                    )
+                }
             }
+            if (state.offline || state.refreshFailed) Muted(stringResource(R.string.event_page_saved))
         }
-
-        event.duration?.let { Fact(stringResource(R.string.event_duration)) { Text(durationText(it), fontWeight = FontWeight.SemiBold) } }
-        event.location?.let { Fact(stringResource(R.string.event_location)) { Text(it, fontWeight = FontWeight.SemiBold) } }
-        detail.description?.let { Fact(stringResource(R.string.event_about), why = why(EVENT)) { Text(it) } }
-
-        // Pictures from NASA's library that matched this Event, when there are any (#31).
-        NasaSection(detail.images, onWhy = { openWhy = nasaWhyKey(it) })
-
-        if (detail.references.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.section_read_up))
-            CardGroup(detail.references) { reference ->
-                LinkRow(
-                    mark = "↗",
-                    title = reference.title ?: reference.typeName ?: reference.url,
-                    under = if (reference.title == null) "" else reference.typeName.orEmpty(),
-                    label = null,
-                    live = false,
-                    onClick = { uris.openWebPage(reference.url) },
-                    why = why(referenceKey(reference)),
-                )
-            }
-        }
-        if (state.offline || state.refreshFailed) Muted(stringResource(R.string.event_page_saved))
     }
 
     // The item may be gone after a refresh; then there is nothing left to explain.
