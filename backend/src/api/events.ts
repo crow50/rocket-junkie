@@ -6,7 +6,7 @@ import { imagesFor } from "./images";
 import { liveLaunchSql } from "../launch-queries";
 import { targetTimeTbd } from "../ll2/precision";
 import { SOURCE_NAME } from "../ll2/shape";
-import { playbackKind, rankStreams, type StreamRanking } from "../streams";
+import { formatRankedStreams, type StreamRanking } from "../streams";
 
 interface EventRow {
   id: number;
@@ -70,25 +70,6 @@ const provenance = (method: string, retrievedAt: string, sourceUrl: string | nul
   sourceUrl,
 });
 
-function streamJson(r: StreamRow, source: EventRow) {
-  return {
-    id: String(r.id),
-    url: r.url,
-    title: r.title,
-    publisher: r.publisher,
-    ll2Type: r.type_name === null ? null : { id: r.type_id, name: r.type_name },
-    language: r.language,
-    playbackKind: playbackKind(r.url),
-    hidden: r.hidden_reason !== null,
-    hiddenReason: r.hidden_reason,
-    // LL2's per-Stream flag counts only while the Event's webcast is on.
-    live: source.webcast_live === 1 && r.live === 1,
-    startTime: r.start_time,
-    endTime: r.end_time,
-    provenance: provenance("vid_urls", r.retrieved_at, source.source_url),
-  };
-}
-
 function toJson(
   r: EventRow,
   streams: StreamRow[],
@@ -96,11 +77,25 @@ function toJson(
   launchIds: string[],
   ranking: StreamRanking,
 ) {
-  const json = streams.map((row) => ({ row, json: streamJson(row, r) }));
-  const ranked = rankStreams(
-    json.map(({ row, json: j }) => ({ j, typeName: row.type_name, publisher: row.publisher, priority: row.priority, live: j.live, startTime: row.start_time })),
+  const ranked = formatRankedStreams(
+    streams.map((s) => ({
+      id: s.id,
+      url: s.url,
+      title: s.title,
+      publisher: s.publisher,
+      typeId: s.type_id,
+      typeName: s.type_name,
+      priority: s.priority,
+      language: s.language,
+      hiddenReason: s.hidden_reason,
+      // LL2's per-Stream flag counts only while the Event's webcast is on.
+      live: r.webcast_live === 1 && s.live === 1,
+      startTime: s.start_time,
+      endTime: s.end_time,
+      provenance: provenance("vid_urls", s.retrieved_at, r.source_url),
+    })),
     ranking,
-  ).map((s) => s.j);
+  );
   return {
     id: String(r.id),
     name: r.name,

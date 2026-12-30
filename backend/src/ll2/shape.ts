@@ -57,10 +57,21 @@ export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== nu
 export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 export const id = (v: unknown): string | null =>
   typeof v === "number" && Number.isFinite(v) ? String(v) : str(v);
-const time = (v: unknown): string | null | undefined => {
+export const time = (v: unknown): string | null | undefined => {
   if (v === null || v === undefined) return null;
   return typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : undefined; // undefined = malformed
 };
+
+const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+
+/** Whole seconds of an ISO 8601 duration in days and smaller (`P46DT22H16M26S`, `PT1H23M15S`); null for any other (#223). */
+export function isoDurationSeconds(v: unknown): number | null {
+  if (typeof v !== "string" || v === "P" || v.endsWith("T")) return null;
+  const m = ISO_DURATION.exec(v);
+  if (!m) return null;
+  const [, d, h, min, s] = m;
+  return Math.floor(Number(d ?? 0) * 86_400 + Number(h ?? 0) * 3_600 + Number(min ?? 0) * 60 + Number(s ?? 0));
+}
 const coord = (v: unknown): number | null | undefined => {
   if (v === null || v === undefined || v === "") return null;
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
@@ -151,14 +162,10 @@ export interface Ll2Stream {
 }
 
 /** A URL a client may safely open: http or https only. */
-function webUrl(v: unknown): string | null {
+export function webUrl(v: unknown): string | null {
   const url = str(v);
-  if (!url) return null;
-  try {
-    return ["http:", "https:"].includes(new URL(url).protocol) ? url : null;
-  } catch {
-    return null;
-  }
+  if (!url || !URL.canParse(url)) return null;
+  return ["http:", "https:"].includes(new URL(url).protocol) ? url : null;
 }
 
 /**

@@ -3,6 +3,7 @@
 // under way. Pure: a function of the stored Launch, the observed LL2 launch and the observation time.
 // Terms follow CONTEXT.md.
 
+import { precisionRank } from "./precision";
 import { FINAL_STATUS_IDS } from "./schedule";
 
 /** Recorded as the agent of every scrub this rule produces. Bump the version when the rule changes. */
@@ -59,26 +60,6 @@ export function inferScrub(
   const windowEnd = Date.parse(stored.windowEnd ?? stored.targetTime);
   if (!coarser && !(newTarget > windowEnd + settings.scrubMarginMinutes * MINUTE)) return delay;
   return { kind: "scrub", evidence: evidence(stored, observed, observedAt) };
-}
-
-/** Finest first. Names as LL2 states them; anything unrecognised ranks coarsest, like precision.ts. */
-const PRECISION_ORDER = [
-  ["second"],
-  ["minute"],
-  ["hour"],
-  ["morning", "afternoon"],
-  ["day"],
-  ["week"],
-  ["fortnight"],
-  ["month"],
-  ["quarter", "q1", "q2", "q3", "q4"],
-  ["half", "h1", "h2"],
-  ["year", "fiscal year"],
-];
-function precisionRank(name: string | null): number {
-  const key = (name ?? "").trim().toLowerCase();
-  const rank = PRECISION_ORDER.findIndex((names) => names.some((n) => key === n || key.startsWith(`${n} `)));
-  return rank === -1 ? PRECISION_ORDER.length : rank;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -13,7 +13,7 @@ import {
 import { launchState, overdueAfter } from "../launch-state";
 import { imagesFor } from "./images";
 import { targetTimeTbd } from "../ll2/precision";
-import { playbackKind, rankStreams, type StreamRanking } from "../streams";
+import { formatRankedStreams, type StreamRanking } from "../streams";
 import { skyCoverAt } from "../weather/forecast";
 import { isPlace, samePlace } from "../weather/place";
 
@@ -110,28 +110,6 @@ const STREAM_COLUMNS = `i.publisher, i.type_id, i.type_name, i.priority, i.langu
  * are YouTube's, so they are held to the API terms (ADR-0013), and its liveness is YouTube's, not LL2's webcast flag.
  */
 const isThirdParty = (r: ProvenanceRow) => r.p_class === "Derived" && r.p_agent_name === "stream-match";
-
-function streamJson(r: StreamRow, webcastLive: boolean, current: boolean) {
-  return {
-    id: String(r.item_id),
-    url: r.url,
-    title: r.title,
-    publisher: r.publisher,
-    // LL2's own classification, repeated as given: we never call a Stream official ourselves.
-    ll2Type: r.type_name === null ? null : { id: r.type_id, name: r.type_name },
-    language: r.language,
-    playbackKind: playbackKind(r.url),
-    hidden: r.hidden_reason !== null,
-    hiddenReason: r.hidden_reason,
-    // LL2's per-Stream flag is only refreshed by a detailed lookup, so it counts only while on. A Stream matched from YouTube is
-    // live as YouTube says, while its Launch is a current try.
-    live: isThirdParty(r) ? current && r.live === 1 : webcastLive && r.live === 1,
-    startTime: r.start_time,
-    endTime: r.end_time,
-    // For a matched Stream, the inputs of the rule that held (the channel, the start and window, the signal and the form of the name).
-    provenance: r.match_inputs === null ? provenance(r) : { ...provenance(r), inputs: JSON.parse(r.match_inputs) as unknown },
-  };
-}
 
 const referenceJson = (r: ReferenceRow) => ({
   id: String(r.item_id),
@@ -357,13 +335,29 @@ interface Related {
 
 /** A Launch's Streams as listed: in ranked order. Priority only decides the order. */
 function ranked(rows: StreamRow[], ranking: StreamRanking, webcastLive: boolean, current: boolean) {
-  const rankable = rows.map((row) => {
-    const json = streamJson(row, webcastLive, current);
-    // A Stream matched from YouTube ranks as an Unofficial Webcast, but its `ll2Type` stays null: that is LL2's claim, not ours.
-    const typeName = isThirdParty(row) ? "Unofficial Webcast" : row.type_name;
-    return { json, typeName, publisher: row.publisher, priority: row.priority, live: json.live, startTime: row.start_time };
-  });
-  return rankStreams(rankable, ranking).map((s) => s.json);
+  return formatRankedStreams(
+    rows.map((r) => ({
+      id: r.item_id,
+      url: r.url,
+      title: r.title,
+      publisher: r.publisher,
+      typeId: r.type_id,
+      typeName: r.type_name,
+      // A Stream matched from YouTube ranks as an Unofficial Webcast, but its `ll2Type` stays null: that is LL2's claim, not ours.
+      rankTypeName: isThirdParty(r) ? "Unofficial Webcast" : r.type_name,
+      priority: r.priority,
+      language: r.language,
+      hiddenReason: r.hidden_reason,
+      // LL2's per-Stream flag is only refreshed by a detailed lookup, so it counts only while on. A Stream matched from YouTube is
+      // live as YouTube says, while its Launch is a current try.
+      live: isThirdParty(r) ? current && r.live === 1 : webcastLive && r.live === 1,
+      startTime: r.start_time,
+      endTime: r.end_time,
+      // For a matched Stream, the inputs of the rule that held (the channel, the start and window, the signal and the form of the name).
+      provenance: r.match_inputs === null ? provenance(r) : { ...provenance(r), inputs: JSON.parse(r.match_inputs) as unknown },
+    })),
+    ranking,
+  );
 }
 
 function toJson(r: LaunchRow, { rocketDetail, streams, references, scrubs, links, forecasts }: Related, ranking: StreamRanking) {

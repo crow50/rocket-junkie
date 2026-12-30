@@ -39,3 +39,24 @@ export function targetTimeTbd(
   if (targetTime && DAY_KNOWN.has((precision ?? "").trim().toLowerCase())) return { dateTbd: false, timeTbd: true };
   return { dateTbd: true, timeTbd: false };
 }
+
+/** Finest first. Names as LL2 states them; anything unrecognised ranks coarsest (#223). */
+const PRECISION_ORDER = [
+  ["second"],
+  ["minute"],
+  ["hour"],
+  ["morning", "afternoon"],
+  ["day"],
+  ["week"],
+  ["fortnight"],
+  ["month"],
+  ["quarter", "q1", "q2", "q3", "q4"],
+  ["half", "h1", "h2"],
+  ["year", "fiscal year"],
+];
+
+export function precisionRank(name: string | null | undefined): number {
+  const key = (name ?? "").trim().toLowerCase();
+  const rank = PRECISION_ORDER.findIndex((names) => names.some((n) => key === n || key.startsWith(`${n} `)));
+  return rank === -1 ? PRECISION_ORDER.length : rank;
+}
