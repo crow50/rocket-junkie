@@ -1,15 +1,18 @@
 package app.rocketjunkie.events
 
 import android.content.Context
+import app.rocketjunkie.launchlist.CachedLaunches
+import app.rocketjunkie.launchlist.CachedResource
+import app.rocketjunkie.launchlist.DataFreshness
 import app.rocketjunkie.launchlist.FetchResult
-import kotlinx.coroutines.Dispatchers
+import app.rocketjunkie.launchlist.ParsedResource
+import app.rocketjunkie.launchlist.ResourceCache
+import app.rocketjunkie.launchlist.ResourceState
+import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import org.json.JSONException
 
 /** Where Events come from. The real one is HTTP ([app.rocketjunkie.launchlist.HttpLaunchSource]); tests use fixtures. */
 fun interface EventSource {
@@ -50,12 +53,25 @@ class SharedPreferencesEventsCache(context: Context) : EventsCache {
 }
 
 /**
- * The Events for the list. Best effort: they refresh with the list, and a failure keeps what is held and says nothing,
- * since an Event is a bonus beside the Launches and the list's own banners already say when the backend is down.
+ * The Events for the list. Best effort: they refresh with the list via [CachedResource], and a failure
+ * keeps what is held and says nothing, since an Event is a bonus beside the Launches and the list's own
+ * banners already say when the backend is down.
  */
-class EventsStore(private val source: EventSource, private val cache: EventsCache = InMemoryEventsCache()) {
-    private val mutex = Mutex()
-    private var etag: String? = null
+class EventsStore(
+    source: EventSource,
+    cache: EventsCache = InMemoryEventsCache(),
+    wallClock: Clock = Clock.systemUTC(),
+    elapsedRealtime: () -> Long = { 0L },
+) {
+    private val resource = CachedResource(
+        source = source::fetch,
+        cache = cache.asResourceCache(),
+        wallClock = wallClock,
+        elapsedRealtime = elapsedRealtime,
+        parse = { body, fallback -> ParsedResource(EventsJson.parse(body), dataAsOf = null, serverTime = fallback) },
+        supportsNotFound = false,
+    )
+
     private val _events = MutableStateFlow<List<ApiEvent>>(emptyList())
     val events: StateFlow<List<ApiEvent>> = _events.asStateFlow()
 
@@ -65,33 +81,28 @@ class EventsStore(private val source: EventSource, private val cache: EventsCach
     val confirmed: StateFlow<Boolean> = _confirmed.asStateFlow()
 
     /** Loads the saved copy, once. A copy that cannot be read is ignored. */
-    suspend fun restore() = mutex.withLock {
-        if (_events.value.isNotEmpty()) return@withLock
-        val saved = withContext(Dispatchers.IO) { cache.load() } ?: return@withLock
-        try {
-            _events.value = EventsJson.parse(saved.first)
-            etag = saved.second
-        } catch (e: JSONException) {
-            // Dropped: the next refresh replaces it.
-        }
+    suspend fun restore() {
+        resource.restore()
+        publish()
     }
 
-    suspend fun refresh() = mutex.withLock {
-        val result = withContext(Dispatchers.IO) { source.fetch(etag) }
-        when (result) {
-            is FetchResult.Fresh -> try {
-                val parsed = EventsJson.parse(result.body)
-                withContext(Dispatchers.IO) { cache.save(result.body, result.etag) }
-                etag = result.etag
-                // The same instance when nothing changed, so the list is not redrawn.
-                if (parsed != _events.value) _events.value = parsed
-                _confirmed.value = true
-            } catch (e: JSONException) {
-                // Not a list we can read: keep what we have.
-            }
-            is FetchResult.NotModified -> _confirmed.value = true
-            // No such route yet (an older Worker), or unreachable: what is held stands.
-            else -> Unit
-        }
+    suspend fun refresh() {
+        resource.refresh { publish() }
+    }
+
+    private fun publish() {
+        val loaded = resource.state.value as? ResourceState.Loaded ?: return
+        if (loaded.value !== _events.value) _events.value = loaded.value
+        if (loaded.confirmed) _confirmed.value = true
+    }
+}
+
+private fun EventsCache.asResourceCache(): ResourceCache = object : ResourceCache {
+    override fun load(): CachedLaunches? = this@asResourceCache.load()?.let { (body, etag) ->
+        CachedLaunches(body, etag, DataFreshness(dataAsOf = null, serverTime = Instant.EPOCH, fetchedElapsedMillis = 0L, fetchedWall = Instant.EPOCH))
+    }
+
+    override fun save(cached: CachedLaunches) {
+        this@asResourceCache.save(cached.body, cached.etag)
     }
 }
