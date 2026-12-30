@@ -251,7 +251,7 @@ class AlertingApp : FixtureApp() {
         val base = super.launchListEnvironment()
         val alerts = LaunchAlerts(follows, FakeAlertScheduler(), InMemoryLaunchMemory()) { listOf(Duration.ofHours(1)) }
         return LaunchListEnvironment(
-            base.source, base.cache, base.settings, base.wallClock, base.elapsedRealtime, follows, base.home, alerts, alarmSetup,
+            base.source, base.cache, base.settings, base.wallClock, base.elapsedRealtime, follows, base.visibility, alerts, alarmSetup,
         )
     }
 }

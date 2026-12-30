@@ -13,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.VisibilitySnapshot
 import app.rocketjunkie.visibility.VisibilityTags
+import app.rocketjunkie.visibility.VisibilityUi
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +41,8 @@ class LaunchListVisibilityTest {
         composeRule.setContent {
             LaunchListScreen(
                 state, refreshing = false, moment = Moment(NOW, 5_000), settings = LaunchListSettings(),
-                onRefresh = {}, onOpen = { opened = it }, home = home, onSetHome = { homeSettings++ },
+                onRefresh = {}, onOpen = { opened = it },
+                visibility = VisibilityUi(VisibilitySnapshot(home), onSetHome = { homeSettings++ }),
             )
         }
     }

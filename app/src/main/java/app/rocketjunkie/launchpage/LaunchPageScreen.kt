@@ -83,13 +83,10 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
-import app.rocketjunkie.weather.SkyForecast
-import app.rocketjunkie.visibility.VisibilityConfig
-import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
+import app.rocketjunkie.visibility.VisibilityUi
 import app.rocketjunkie.visibility.estimate
-import app.rocketjunkie.visibility.launchVisibility
 import app.rocketjunkie.telemetry.LocalUsage
 import app.rocketjunkie.telemetry.CountOnce
 import app.rocketjunkie.telemetry.UsageEvent
@@ -119,17 +116,10 @@ fun LaunchPageScreen(
     /** Whether the user follows this Launch. */
     followed: Boolean = false,
     onFollow: (Boolean) -> Unit = {},
-    /** Home, from which the Launch's Visibility is estimated; null until the user sets it. */
-    home: GeoPoint? = null,
-    /** Opens the screen where Home is set. */
-    onSetHome: () -> Unit = {},
-    /** The Visibility thresholds as the user's answers have tuned them. */
-    visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
-    onResetTuning: () -> Unit = {},
+    /** Device-local Visibility state (Home, tuned thresholds, local sky cover) and its actions (#222). */
+    visibility: VisibilityUi = VisibilityUi(),
     /** "Did you see it?" for this Launch, when it is time to ask; the same question as at the top of the list. */
     sightingQuestion: SightingQuestion? = null,
-    /** The forecast for Home when the user opted in to "Weather where you are"; null otherwise. */
-    skyForecast: SkyForecast? = null,
 ) {
     // In a picture-in-picture window the page is just the player.
     val inPip = rememberInPictureInPicture()
@@ -167,7 +157,7 @@ fun LaunchPageScreen(
                     Text(stringResource(body), modifier = Modifier.padding(vertical = 8.dp))
                     Button(onClick = onRetry) { Text(stringResource(R.string.list_retry)) }
                 }
-                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, home, onSetHome, visibilityConfig, onResetTuning, sightingQuestion, skyForecast)
+                is LaunchPageState.Loaded -> LoadedPage(state, moment, settings, inPip, onOpenLaunch, watchStreamId, visibility, sightingQuestion)
             }
         }
     }
@@ -181,12 +171,8 @@ private fun LoadedPage(
     inPip: Boolean,
     onOpenLaunch: (String) -> Unit,
     watchStreamId: String?,
-    home: GeoPoint?,
-    onSetHome: () -> Unit,
-    visibilityConfig: VisibilityConfig,
-    onResetTuning: () -> Unit,
+    visibility: VisibilityUi,
     sightingQuestion: SightingQuestion?,
-    skyForecast: SkyForecast?,
 ) {
     val locale = currentLocale()
     val zone = ZoneId.systemDefault()
@@ -194,7 +180,7 @@ private fun LoadedPage(
     val detail = state.detail
     val launch = detail.launch
     var openWhy by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibility = remember(launch, home, visibilityConfig, skyForecast) { launchVisibility(launch, home, visibilityConfig, skyForecast) }
+    val launchVisibility = remember(launch, visibility.snapshot) { visibility.of(launch) }
     val whys = whys(state, display)
     fun why(key: String): (@Composable () -> Unit)? =
         whys[key]?.let { why -> { WhyButton(why.subject) { openWhy = key } } }
@@ -219,7 +205,7 @@ private fun LoadedPage(
             Text(launch.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             StatusLine(launch)
             sightingQuestion?.let { SightingQuestionCard(it) }
-            visibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, onSetHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
+            launchVisibility.estimate?.let { ExplainedVisibilityChip(launch.id, it, visibility.onSetHome, onResetTuning = visibility.onResetTuning, padWeather = launch.padWeather, ownSky = visibility.skyForecast) }
             ScrubBanners(
                 state = state,
                 display = display,
@@ -241,7 +227,7 @@ private fun LoadedPage(
             When(detail, moment, display)
 
             // Lower down than an estimate would be, so asking never pushes Watch off the top.
-            if (visibility == LaunchVisibility.NeedsHome) SetHomePrompt(onSetHome)
+            if (launchVisibility == LaunchVisibility.NeedsHome) SetHomePrompt(visibility.onSetHome)
 
             OtherStreamsSection(watch) { why(streamKey(it)) }
 

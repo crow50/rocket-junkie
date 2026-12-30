@@ -79,16 +79,12 @@ import app.rocketjunkie.ads.ListAdRow
 import app.rocketjunkie.ads.LocalListAd
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import app.rocketjunkie.events.EventListing
-import app.rocketjunkie.events.EventRow
-import app.rocketjunkie.events.ListEntries
-import app.rocketjunkie.events.LiveEvents
-import app.rocketjunkie.events.eventPageKey
-import app.rocketjunkie.events.ListEntry
-import app.rocketjunkie.events.EventFilter
-import app.rocketjunkie.events.EventKind
 import app.rocketjunkie.events.ApiEvent
+import app.rocketjunkie.events.EventKind
+import app.rocketjunkie.events.EventRow
+import app.rocketjunkie.events.ListEntry
 import app.rocketjunkie.events.eventFollowKey
+import app.rocketjunkie.events.eventPageKey
 import app.rocketjunkie.follow.FollowButton
 import app.rocketjunkie.launchpage.TimelineStep
 import app.rocketjunkie.launchpage.openWebPage
@@ -102,16 +98,9 @@ import app.rocketjunkie.theme.Sky
 import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
-import app.rocketjunkie.visibility.VisibilityConfig
-import app.rocketjunkie.visibility.launchToAskAbout
-import app.rocketjunkie.visibility.sightingContext
-import app.rocketjunkie.visibility.GeoPoint
-import app.rocketjunkie.visibility.LaunchVisibility
 import app.rocketjunkie.visibility.SetHomePrompt
 import app.rocketjunkie.visibility.VisibilityEstimate
-import app.rocketjunkie.visibility.estimate
-import app.rocketjunkie.visibility.launchVisibility
-import app.rocketjunkie.weather.SkyForecast
+import app.rocketjunkie.visibility.VisibilityUi
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -166,25 +155,12 @@ fun LaunchListRoute(
     val moment = rememberMoment(viewModel.environment)
     val follows = viewModel.environment.follows
     val followed by follows.followed.collectAsState()
-    val home by viewModel.environment.home.collectAsState()
     val exactReminders = rememberExactReminders(viewModel.environment.exactAlarms, followed.isNotEmpty())
-    val sightings = viewModel.environment.sightings
-    val answers by sightings.sightings.collectAsState()
-    val tuned by sightings.config.collectAsState()
-    val sky by viewModel.environment.ownSky.forecast.collectAsState()
+    val localVisibility = viewModel.environment.visibility
+    val visibilitySnapshot by localVisibility.updates.collectAsState(initial = localVisibility.current())
     val events by viewModel.environment.events.events.collectAsState()
-    val uris = LocalUriHandler.current
     val loaded = state as? LaunchListState.Loaded
-    // Looked at again each minute, which is as fine as the delay it waits for.
-    val question = remember(loaded?.launches, followed, home, answers, tuned, sky, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
-        loaded?.let {
-            launchToAskAbout(it.launches, followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned)
-        }?.let { launch ->
-            SightingQuestion(launch) { answer, reason ->
-                sightings.answer(launch.id, answer, reason, sightingContext(launch, home, tuned, sky))
-            }
-        }
-    }
+    val question = rememberSightingQuestion(localVisibility, visibilitySnapshot, loaded?.launches, followed, moment, settings)
     LaunchListScreen(
         state = state,
         refreshing = refreshing,
@@ -196,8 +172,7 @@ fun LaunchListRoute(
         onSettings = onSettings,
         followed = followed,
         onFollow = follows::set,
-        home = home,
-        onSetHome = onSetHome,
+        visibility = VisibilityUi(visibilitySnapshot, onSetHome = onSetHome, onResetTuning = localVisibility::resetTuning),
         lateReminders = exactReminders?.notice,
         notificationsOff = notificationsOff,
         autoFollowed = autoFollowed?.let { AutoFollowedNotice(it.size, viewModel::undoAutoFollow, viewModel::dismissAutoFollowed) },
@@ -206,12 +181,9 @@ fun LaunchListRoute(
         eventKinds = eventKinds,
         onEventKinds = viewModel.environment.eventKinds::set,
         sightingQuestion = question,
-        visibilityConfig = tuned,
-        skyForecast = sky,
         events = events,
         // Every Event row opens the Event's page (#29), whether or not it has a Stream.
         onOpenEvent = { event -> onOpen(eventPageKey(event.id)) },
-        onResetTuning = sightings::reset,
         onAllowExactReminders = exactReminders?.openSettings,
     )
 }
@@ -290,10 +262,8 @@ fun LaunchListScreen(
     /** The ids of the followed Launches. */
     followed: Set<String> = emptySet(),
     onFollow: (launchId: String, follow: Boolean) -> Unit = { _, _ -> },
-    /** Home, from which each Launch's Visibility is estimated; null until the user sets it. */
-    home: GeoPoint? = null,
-    /** Opens the screen where Home is set. */
-    onSetHome: () -> Unit = {},
+    /** Device-local Visibility state (Home, tuned thresholds, local sky cover) and its actions (#222). */
+    visibility: VisibilityUi = VisibilityUi(),
     /** The notice that reminders can be late, or null when there is none to show. */
     lateReminders: LateReminders? = null,
     notificationsOff: NotificationsOff? = null,
@@ -309,12 +279,6 @@ fun LaunchListScreen(
     onAllowExactReminders: (() -> Unit)? = null,
     /** "Did you see it?" about a followed Launch that has flown, or null when there is nothing to ask. */
     sightingQuestion: SightingQuestion? = null,
-    /** The Visibility thresholds as the user's answers have tuned them. */
-    visibilityConfig: VisibilityConfig = VisibilityConfig.Default,
-    /** Puts the tuned distances back to their starting values. */
-    onResetTuning: () -> Unit = {},
-    /** The forecast for Home when the user opted in to "Weather where you are"; null otherwise. */
-    skyForecast: SkyForecast? = null,
     /** The Events (#28), which the Launches and Events chips narrow the list to. */
     events: List<ApiEvent> = emptyList(),
     /** A tap on an Event row that has something to open. */
@@ -322,14 +286,9 @@ fun LaunchListScreen(
 ) {
     // What the user meets when the backend or the connection is down (#87), counted when it appears, not on each redraw.
     val usage = LocalUsage.current
-    val problem = when (state) {
-        is LaunchListState.Failed -> if (state.offline) UsageEvent.ListOffline else UsageEvent.ListFailed
-        is LaunchListState.Loaded -> if (state.offline) UsageEvent.ListOffline else if (state.refreshFailed) UsageEvent.ListFailed else null
-        LaunchListState.Loading -> null
-    }
+    val problem = LaunchListProjection.problemEvent(state)
     LaunchedEffect(problem) { problem?.let(usage) }
-    val stale = state is LaunchListState.Loaded &&
-        (state.freshness.age(moment.elapsedMillis, moment.wall)?.let { it > settings.staleAfter } ?: false)
+    val stale = LaunchListProjection.isStale(state, moment, settings)
     LaunchedEffect(stale) { if (stale) usage(UsageEvent.ListStale) }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -360,8 +319,24 @@ fun LaunchListScreen(
                         Button(onClick = onRefresh) { Text(stringResource(R.string.list_retry)) }
                     }
                     is LaunchListState.Loaded -> LoadedList(
-                        state, moment, settings, onOpen, onWatch, followed, onFollow, home, onSetHome, lateReminders, notificationsOff, autoFollowed, timelines, onNeedTimeline, eventKinds, onEventKinds,
-                        sightingQuestion, visibilityConfig, onResetTuning, skyForecast, events, onOpenEvent, onOpen,
+                        state = state,
+                        moment = moment,
+                        settings = settings,
+                        onOpen = onOpen,
+                        onWatch = onWatch,
+                        followed = followed,
+                        onFollow = onFollow,
+                        visibility = visibility,
+                        lateReminders = lateReminders,
+                        notificationsOff = notificationsOff,
+                        autoFollowed = autoFollowed,
+                        timelines = timelines,
+                        onNeedTimeline = onNeedTimeline,
+                        eventKinds = eventKinds,
+                        onEventKinds = onEventKinds,
+                        sightingQuestion = sightingQuestion,
+                        events = events,
+                        onOpenEvent = onOpenEvent,
                     )
                 }
             }
@@ -403,8 +378,7 @@ private fun LoadedList(
     onWatch: (String, String) -> Unit,
     followed: Set<String>,
     onFollow: (String, Boolean) -> Unit,
-    home: GeoPoint?,
-    onSetHome: () -> Unit,
+    visibility: VisibilityUi,
     lateReminders: LateReminders?,
     notificationsOff: NotificationsOff?,
     autoFollowed: AutoFollowedNotice?,
@@ -413,12 +387,8 @@ private fun LoadedList(
     eventKinds: Set<EventKind>,
     onEventKinds: (Set<EventKind>) -> Unit,
     sightingQuestion: SightingQuestion?,
-    visibilityConfig: VisibilityConfig,
-    onResetTuning: () -> Unit,
-    skyForecast: SkyForecast?,
     events: List<ApiEvent>,
     onOpenEvent: (ApiEvent) -> Unit,
-    onOpenLaunch: (String) -> Unit,
 ) {
     // The list's one ad, if there is one (#21): the app provides it only here, so no other screen can show one.
     val ad = LocalListAd.current
@@ -427,49 +397,45 @@ private fun LoadedList(
     var launchesOnly by rememberSaveable { mutableStateOf(false) }
     var eventsOnly by rememberSaveable { mutableStateOf(false) }
     var choosingEvents by rememberSaveable { mutableStateOf(false) }
-    val filter = EventFilter(launches = launchesOnly, events = eventsOnly, kinds = eventKinds, followedOnly = followedOnly)
+    val filterState = ListFilterState(
+        followedOnly = followedOnly,
+        launchesOnly = launchesOnly,
+        eventsOnly = eventsOnly,
+        eventKinds = eventKinds,
+    )
+    fun applyFilter(next: ListFilterState) {
+        followedOnly = next.followedOnly
+        launchesOnly = next.launchesOnly
+        eventsOnly = next.eventsOnly
+    }
+    val filter = filterState.toEventFilter()
     val locale = currentLocale()
     // Read each recomposition (cheap) so a zone change shows; the formatters are rebuilt only then.
     val zone = ZoneId.systemDefault()
     val display = remember(locale, zone) { TimeDisplay(locale, zone) }
-    val rows = remember(state.launches, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly) {
-        val shown = if (followedOnly) state.launches.filter { it.id in followed } else state.launches
-        if (filter.showLaunches) LaunchTiming.rows(shown, moment.wall, settings.recentFor) else emptyList()
+    val model = remember(
+        state, events, followed, filter, visibility.snapshot,
+        moment.wall.epochSecond, settings.recentFor, settings.stripNextUp, timelines, ad != null,
+    ) {
+        LaunchListProjection.project(
+            state = state,
+            events = events,
+            followed = followed,
+            filter = filter,
+            visibility = visibility.snapshot,
+            moment = moment,
+            settings = settings,
+            timelines = timelines,
+            hasAd = ad != null,
+        )
     }
-    val eventRows = remember(events, moment.wall.epochSecond, settings.recentFor, followedOnly, followed, launchesOnly, eventsOnly, eventKinds) {
-        EventListing.rows(events, filter, moment.wall, settings.recentFor, followed)
+    LaunchedEffect(model.trackedLaunchId, model.needsTimeline) {
+        if (model.needsTimeline) model.trackedLaunchId?.let(onNeedTimeline)
     }
-    // Events with a Stream live now sit in the strip too, unless the chips narrow the list to launches.
-    val liveEvents = remember(events, filter.showEvents) { if (filter.showEvents) LiveEvents.of(events) else emptyList() }
-    val strip = remember(state.launches, moment.wall.epochSecond, settings.stripNextUp) {
-        LiveStrip.items(state.launches, moment.wall, settings.stripNextUp)
-    }
-    // The next item, a Launch or an Event, from what the chips leave in the list (#156). What the Live now strip already shows is not also
-    // the spotlight (#201): the card is then the next thing to come. The strip is not shown for the followed view, so nothing is left out there.
-    val inStrip = remember(strip, liveEvents, followedOnly) {
-        if (followedOnly) emptySet() else strip.filterIsInstance<StripItem.Live>().mapTo(HashSet()) { it.launch.id } + liveEvents.map { "event-" + it.event.id }
-    }
-    val spotlight = ListEntries.spotlight(
-        rows.filterNot { it.launch.id in inStrip },
-        eventRows.filterNot { "event-" + it.event.id in inStrip },
-        moment.wall,
-    )
-    // The tracker (#55): for the spotlight Launch only, while it is in its window, from its planned steps (asked for when it enters it).
-    val trackedLaunch = (spotlight as? ListEntry.OfLaunch)?.row?.launch
-    val inTrackerWindow = trackedLaunch?.let { FlightTracker.inWindow(it, moment.wall) } == true
-    // An In Flight Launch with no stream shows the mission clock instead (#198): it needs the same steps, for as long as it flies.
-    val missionClock = trackedLaunch?.let { MissionClock.view(it, timelines[it.id], moment.wall) }
-    val needsSteps = inTrackerWindow || (trackedLaunch?.let { MissionClock.applies(it, moment.wall) } == true)
-    LaunchedEffect(trackedLaunch?.id, needsSteps) { if (needsSteps) trackedLaunch?.let { onNeedTimeline(it.id) } }
-    val tracker = if (missionClock != null) null else trackedLaunch?.let { FlightTracker.view(it, timelines[it.id], moment.wall) }
-    val visibilities = remember(rows, home, visibilityConfig, skyForecast) {
-        rows.associate { it.launch.id to launchVisibility(it.launch, home, visibilityConfig, skyForecast) }
-    }
-    fun estimate(row: LaunchRow) = visibilities[row.launch.id].estimate
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { StatusBanners(state.freshness, state.offline, state.refreshFailed, moment, settings) }
         // The strip is about what is on now, so it stays out of the view of followed Launches.
-        if ((strip.isNotEmpty() || liveEvents.isNotEmpty()) && !followedOnly) item(key = "strip") { StripView(strip, display, onOpen, onWatch, liveEvents) }
+        if (model.showStrip) item(key = "strip") { StripView(model.strip, display, onOpen, onWatch, model.liveEvents) }
         sightingQuestion?.let { item(key = "sighting") { SightingQuestionCard(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         autoFollowed?.let { notice ->
             item(key = "auto-followed") {
@@ -486,15 +452,15 @@ private fun LoadedList(
         notificationsOff?.let { item(key = "notifications-off") { NotificationsOffPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         lateReminders?.let { item(key = "late-reminders") { LateRemindersPrompt(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } }
         // Asked once for the whole list rather than on every row that would have an estimate.
-        if (LaunchVisibility.NeedsHome in visibilities.values) {
-            item(key = "set-home") { SetHomePrompt(onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+        if (model.needsHomePrompt) {
+            item(key = "set-home") { SetHomePrompt(visibility.onSetHome, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
         }
         item(key = "filter") {
             // Chips that can wrap on a narrow screen or a large font. Each is ticked while on: the fill alone does not say that the list is filtered.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                 FilterChip(
                     selected = followedOnly,
-                    onClick = { followedOnly = !followedOnly },
+                    onClick = { applyFilter(filterState.toggleFollowed()) },
                     label = { Text(stringResource(R.string.filter_followed)) },
                     leadingIcon = if (followedOnly) ({ Text("✓") }) else null,
                 )
@@ -502,32 +468,25 @@ private fun LoadedList(
                 if (events.isNotEmpty()) {
                     FilterChip(
                         selected = launchesOnly,
-                        onClick = {
-                            launchesOnly = !launchesOnly
-                            if (launchesOnly) eventsOnly = false
-                        },
+                        onClick = { applyFilter(filterState.toggleLaunches()) },
                         label = { Text(stringResource(R.string.filter_launches)) },
                         leadingIcon = if (launchesOnly) ({ Text("✓") }) else null,
                     )
                     // One chip for Events and their types (#200): tapping opens the sheet to switch between "With launches" and "Events only" and pick types.
-                    val present = remember(events) { events.map { EventKind.of(it) }.distinct().sorted() }
-                    val onCount = present.count { it in eventKinds }
-                    // Ticked when viewing events only, or when the person has changed the types from what the list starts with.
-                    val kindsChanged = eventKinds != EventKind.DEFAULT
-                    val eventsActive = eventsOnly || kindsChanged
+                    val chip = remember(events, filterState) { LaunchListProjection.eventsChip(events, filterState) }
                     val eventsLabel = when {
-                        eventsOnly && kindsChanged && onCount < present.size ->
-                            stringResource(R.string.filter_events_only_some, onCount, present.size)
+                        eventsOnly && chip.kindsChanged && chip.onCount < chip.present.size ->
+                            stringResource(R.string.filter_events_only_some, chip.onCount, chip.present.size)
                         eventsOnly -> stringResource(R.string.filter_events_only)
-                        kindsChanged && onCount < present.size ->
-                            stringResource(R.string.filter_events_some, onCount, present.size)
+                        chip.kindsChanged && chip.onCount < chip.present.size ->
+                            stringResource(R.string.filter_events_some, chip.onCount, chip.present.size)
                         else -> stringResource(R.string.filter_events)
                     }
                     FilterChip(
-                        selected = eventsActive,
+                        selected = chip.eventsActive,
                         onClick = { choosingEvents = true },
                         label = { Text(eventsLabel) },
-                        leadingIcon = if (eventsActive) ({ Text("✓") }) else null,
+                        leadingIcon = if (chip.eventsActive) ({ Text("✓") }) else null,
                         trailingIcon = {
                             Icon(
                                 Icons.Filled.ArrowDropDown,
@@ -539,15 +498,12 @@ private fun LoadedList(
                     )
                     if (choosingEvents) {
                         EventKindsSheet(
-                            present = present,
+                            present = chip.present,
                             selected = eventKinds,
                             onChange = onEventKinds,
                             eventsOnly = eventsOnly,
                             launchesOnly = launchesOnly,
-                            onScope = { only ->
-                                eventsOnly = only
-                                launchesOnly = false
-                            },
+                            onScope = { only -> applyFilter(filterState.setEventsScope(only)) },
                             onDismiss = { choosingEvents = false },
                         )
                     }
@@ -555,7 +511,7 @@ private fun LoadedList(
             }
         }
         // Before the first poll the status line already says "Waiting for first update".
-        if (rows.isEmpty() && eventRows.isEmpty() && (state.freshness.dataAsOf != null || followedOnly)) {
+        if (model.isEmpty) {
             item(key = "empty") {
                 Text(
                     text = stringResource(if (followedOnly) R.string.list_none_followed else R.string.list_empty),
@@ -564,38 +520,30 @@ private fun LoadedList(
                 )
             }
         }
-        for (group in LaunchGroup.entries) {
-            val members = rows.filter { it.group == group }
-            val happenings = eventRows.filter { it.group == group }
-            if (members.isEmpty() && happenings.isEmpty()) continue
-            item(key = "group-$group") { GroupHeader(group) }
-            if (spotlight?.group == group) {
-                item(key = spotlight.key) {
-                    when (spotlight) {
+        for (section in model.sections) {
+            item(key = "group-${section.group}") { GroupHeader(section.group) }
+            section.spotlight?.let { spot ->
+                item(key = spot.key) {
+                    when (spot) {
                         is ListEntry.OfLaunch ->
-                            SpotlightCard(spotlight.row, display, onOpen, onWatch, spotlight.row.launch.id in followed, onFollow, estimate(spotlight.row), onSetHome, onResetTuning, skyForecast, tracker, missionClock)
+                            SpotlightCard(
+                                spot.row, display, onOpen, onWatch, spot.row.launch.id in followed, onFollow,
+                                model.estimates[spot.row.launch.id], visibility, model.tracker, model.missionClock,
+                            )
                         is ListEntry.OfEvent ->
-                            EventSpotlightCard(spotlight.row, display, onOpenEvent, eventFollowKey(spotlight.row.event.id) in followed, onFollow)
+                            EventSpotlightCard(spot.row, display, onOpenEvent, eventFollowKey(spot.row.event.id) in followed, onFollow)
                     }
                 }
             }
-            // Launches and Events together, ordered by time (latest first in Recent), as one list. The spotlight is not listed again.
-            val entries = ListEntries.merge(
-                members.filter { spotlight?.key != it.launch.id },
-                happenings.filter { spotlight?.key != "event-" + it.event.id },
-                reverse = group == LaunchGroup.RECENT,
-            )
-            // The one ad (#21): after the third row of Next up (the spotlight is the first), and nowhere else.
-            val spotlightRows = if (spotlight?.group == group) 1 else 0
-            val adAfter = if (ad != null && group == LaunchGroup.NEXT_UP && AdPlacement.fits(spotlightRows + entries.size)) AdPlacement.AFTER_ROW - spotlightRows else null
-            val shown = entries.take(adAfter ?: entries.size)
+            val adAfter = section.adAfter
+            val shown = section.entries.take(adAfter ?: section.entries.size)
             items(shown, key = { it.key }) { entry ->
-                ListEntryView(entry, display, onOpen, followed, onFollow, ::estimate, onSetHome, onResetTuning, skyForecast, onOpenEvent, onOpenLaunch)
+                ListEntryView(entry, display, onOpen, followed, onFollow, model.estimates, visibility, onOpenEvent)
             }
             if (adAfter != null && ad != null) {
                 item(key = "ad") { ListAdRow(ad) }
-                items(entries.drop(adAfter), key = { it.key }) { entry ->
-                    ListEntryView(entry, display, onOpen, followed, onFollow, ::estimate, onSetHome, onResetTuning, skyForecast, onOpenEvent, onOpenLaunch)
+                items(section.entries.drop(adAfter), key = { it.key }) { entry ->
+                    ListEntryView(entry, display, onOpen, followed, onFollow, model.estimates, visibility, onOpenEvent)
                 }
             }
         }
@@ -609,17 +557,14 @@ private fun ListEntryView(
     onOpen: (String) -> Unit,
     followed: Set<String>,
     onFollow: (String, Boolean) -> Unit,
-    estimate: (LaunchRow) -> VisibilityEstimate?,
-    onSetHome: () -> Unit,
-    onResetTuning: () -> Unit,
-    skyForecast: SkyForecast?,
+    estimates: Map<String, VisibilityEstimate>,
+    visibility: VisibilityUi,
     onOpenEvent: (ApiEvent) -> Unit,
-    onOpenLaunch: (String) -> Unit,
 ) {
     when (entry) {
         is ListEntry.OfLaunch ->
-            LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimate(entry.row), onSetHome, onResetTuning, skyForecast)
-        is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpenLaunch, eventFollowKey(entry.row.event.id) in followed, onFollow)
+            LaunchRowView(entry.row, display, onOpen, entry.row.launch.id in followed, onFollow, estimates[entry.row.launch.id], visibility)
+        is ListEntry.OfEvent -> EventRowView(entry.row, display, onOpenEvent, onOpen, eventFollowKey(entry.row.event.id) in followed, onFollow)
     }
 }
 
@@ -633,9 +578,7 @@ private fun SpotlightCard(
     followed: Boolean,
     onFollow: (String, Boolean) -> Unit,
     estimate: VisibilityEstimate?,
-    onChangeHome: () -> Unit,
-    onResetTuning: () -> Unit,
-    skyForecast: SkyForecast?,
+    visibility: VisibilityUi,
     tracker: TrackerView? = null,
     missionClock: MissionClockView? = null,
 ) {
@@ -664,7 +607,7 @@ private fun SpotlightCard(
                 } else {
                     TimingText(timing, display)
                 }
-                estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
+                estimate?.let { ExplainedVisibilityChip(launch.id, it, visibility.onSetHome, onResetTuning = visibility.onResetTuning, padWeather = launch.padWeather, ownSky = visibility.skyForecast) }
                 tracker?.let { FlightTrackerPanel(it) }
                 missionClock?.let { MissionClockPanel(it) }
                 val url = launch.watchUrl
@@ -826,9 +769,7 @@ private fun LaunchRowView(
     followed: Boolean,
     onFollow: (String, Boolean) -> Unit,
     estimate: VisibilityEstimate?,
-    onChangeHome: () -> Unit,
-    onResetTuning: () -> Unit,
-    skyForecast: SkyForecast?,
+    visibility: VisibilityUi,
 ) {
     val launch = row.launch
     Surface(
@@ -852,7 +793,7 @@ private fun LaunchRowView(
                     if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RowTimingText(row.timing, display)
                     RowStatus(launch)
-                    estimate?.let { ExplainedVisibilityChip(launch.id, it, onChangeHome, onResetTuning = onResetTuning, padWeather = launch.padWeather, ownSky = skyForecast) }
+                    estimate?.let { ExplainedVisibilityChip(launch.id, it, visibility.onSetHome, onResetTuning = visibility.onResetTuning, padWeather = launch.padWeather, ownSky = visibility.skyForecast) }
                 }
             }
             // Beside the row's own tap target, not in it, so following does not open the Launch.

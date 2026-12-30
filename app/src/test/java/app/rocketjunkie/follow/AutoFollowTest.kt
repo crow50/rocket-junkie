@@ -4,6 +4,7 @@ import app.rocketjunkie.launchlist.ApiLaunch
 import app.rocketjunkie.launchlist.LaunchState
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.Visibility
+import app.rocketjunkie.visibility.VisibilitySnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -33,41 +34,43 @@ class AutoFollowTest {
 
     @Test
     fun aNearbyLaunchAtAKnownTimeIsVisible() {
-        assertEquals(Visibility.Possible, visibilityAtHome(launch(), home))
+        assertEquals(Visibility.Possible, VisibilitySnapshot(home).visibilityOf(launch()))
     }
 
     @Test
     fun aFarAwayLaunchIsUnlikely() {
-        assertEquals(Visibility.Unlikely, visibilityAtHome(launch(position = GeoPoint(34.6, -120.6)), home))
+        assertEquals(Visibility.Unlikely, VisibilitySnapshot(home).visibilityOf(launch(position = GeoPoint(34.6, -120.6))))
     }
 
     @Test
     fun aLaunchWithoutAKnownHourHasNoVisibility() {
-        assertEquals(null, visibilityAtHome(launch(precision = "Day", timeTbd = true), home))
-        assertEquals(null, visibilityAtHome(launch(precision = "Month", dateTbd = true), home))
+        val snapshot = VisibilitySnapshot(home)
+        assertEquals(null, snapshot.visibilityOf(launch(precision = "Day", timeTbd = true)))
+        assertEquals(null, snapshot.visibilityOf(launch(precision = "Month", dateTbd = true)))
         // The API's own flags win even when the precision looks fine.
-        assertEquals(null, visibilityAtHome(launch(dateTbd = true), home))
-        assertEquals(null, visibilityAtHome(launch(timeTbd = true), home))
-        assertEquals(null, visibilityAtHome(launch(targetTime = null), home))
+        assertEquals(null, snapshot.visibilityOf(launch(dateTbd = true)))
+        assertEquals(null, snapshot.visibilityOf(launch(timeTbd = true)))
+        assertEquals(null, snapshot.visibilityOf(launch(targetTime = null)))
     }
 
     @Test
     fun noHomeOrNoPadPositionMeansNoVisibility() {
-        assertEquals(null, visibilityAtHome(launch(), null))
-        assertEquals(null, visibilityAtHome(launch(position = null), home))
+        assertEquals(null, VisibilitySnapshot(null).visibilityOf(launch()))
+        assertEquals(null, VisibilitySnapshot(home).visibilityOf(launch(position = null)))
     }
 
     @Test
     fun aLaunchWhoseTryIsOverIsNotOneToFollow() {
-        assertEquals(null, visibilityAtHome(launch(state = LaunchState.SUCCESS), home))
-        assertEquals(null, visibilityAtHome(launch(state = LaunchState.FAILURE), home))
-        assertEquals(null, visibilityAtHome(launch(state = LaunchState.SCRUBBED), home))
-        assertEquals(null, visibilityAtHome(launch(overdue = true), home))
+        val snapshot = VisibilitySnapshot(home)
+        assertEquals(null, snapshot.visibilityOf(launch(state = LaunchState.SUCCESS)))
+        assertEquals(null, snapshot.visibilityOf(launch(state = LaunchState.FAILURE)))
+        assertEquals(null, snapshot.visibilityOf(launch(state = LaunchState.SCRUBBED)))
+        assertEquals(null, snapshot.visibilityOf(launch(overdue = true)))
     }
 
     @Test
     fun theListIsMappedById() {
-        val visibilities = visibilitiesAtHome(listOf(launch("a"), launch("b", precision = "Day", timeTbd = true)), home)
+        val visibilities = VisibilitySnapshot(home).visibilitiesOf(listOf(launch("a"), launch("b", precision = "Day", timeTbd = true)))
         assertEquals(mapOf("a" to Visibility.Possible, "b" to null), visibilities)
     }
 }

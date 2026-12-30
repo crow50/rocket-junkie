@@ -33,6 +33,7 @@ import app.rocketjunkie.launchpage.detailFresh
 import app.rocketjunkie.supporter.FakeBilling
 import app.rocketjunkie.theme.ThemeChoice
 import app.rocketjunkie.theme.ThemeStore
+import app.rocketjunkie.visibility.LocalVisibility
 import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -236,7 +237,7 @@ open class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
-        home = homeStore.updates,
+        visibility = LocalVisibility(home = homeStore.updates),
         events = eventsStore,
     )
 
@@ -251,6 +252,6 @@ open class FixtureApp : RocketJunkieApp() {
         settings = { LaunchListSettings() },
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
-        home = homeStore.updates,
+        visibility = LocalVisibility(home = homeStore.updates),
     )
 }

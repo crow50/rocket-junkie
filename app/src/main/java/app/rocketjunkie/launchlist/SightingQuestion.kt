@@ -13,13 +13,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.rocketjunkie.R
+import app.rocketjunkie.visibility.LocalVisibility
 import app.rocketjunkie.visibility.SightingAnswer
 import app.rocketjunkie.visibility.SightingReason
+import app.rocketjunkie.visibility.VisibilitySnapshot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +30,32 @@ import androidx.compose.runtime.setValue
 
 /** "Did you see [launch]?", and what is done with the answer. Null of this means there is nothing to ask. */
 class SightingQuestion(val launch: ApiLaunch, val onAnswer: (SightingAnswer, SightingReason?) -> Unit)
+
+/**
+ * Shared sighting-question wiring for both the Launch list and the Launch page (#222).
+ * Looked at again each minute, which is as fine as the delay it waits for; one answer clears both.
+ */
+@Composable
+fun rememberSightingQuestion(
+    visibility: LocalVisibility,
+    snapshot: VisibilitySnapshot,
+    launches: List<ApiLaunch>?,
+    followed: Set<String>,
+    moment: Moment,
+    settings: LaunchListSettings,
+): SightingQuestion? = remember(
+    visibility,
+    snapshot,
+    launches,
+    followed,
+    settings.askAfter,
+    settings.recentFor,
+    moment.wall.epochSecond / 60,
+) {
+    launches?.let {
+        visibility.sightingQuestionFor(snapshot, it, followed, moment.wall, settings.askAfter, settings.recentFor)
+    }
+}
 
 /**
  * One card, at the top of the list and on the Launch page. Skipping answers it without tuning anything,

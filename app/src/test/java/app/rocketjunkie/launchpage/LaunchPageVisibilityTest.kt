@@ -13,7 +13,9 @@ import app.rocketjunkie.launchlist.Moment
 import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.fixture
 import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.VisibilitySnapshot
 import app.rocketjunkie.visibility.VisibilityTags
+import app.rocketjunkie.visibility.VisibilityUi
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +39,8 @@ class LaunchPageVisibilityTest {
         composeRule.setContent {
             LaunchPageScreen(
                 state = state, moment = Moment(NOW, 5_000), settings = LaunchListSettings(),
-                onBack = {}, onRetry = {}, onOpenLaunch = {}, home = home, onSetHome = { homeSettings++ },
+                onBack = {}, onRetry = {}, onOpenLaunch = {},
+                visibility = VisibilityUi(VisibilitySnapshot(home), onSetHome = { homeSettings++ }),
             )
         }
     }

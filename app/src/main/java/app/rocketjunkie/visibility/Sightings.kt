@@ -118,13 +118,12 @@ fun launchToAskAbout(
     if (home == null) return null
     val answered = sightings.mapTo(HashSet()) { it.launchId }
     return launches
-        .filter { it.id in followed && it.id !in answered && it.state.hasLiftedOff() && !it.dateTbd && !it.timeTbd }
+        .filter { it.id in followed && it.id !in answered && it.state.hasLiftedOff() }
         .filter { launch ->
             val target = launch.targetTime ?: return@filter false
-            val pad = launch.padPosition ?: return@filter false
             if (now.isBefore(target.plus(askAfter)) || target.isBefore(now.minus(recentFor))) return@filter false
             // The estimate it had: sky cover was never known, as for the chip.
-            val estimate = estimateVisibility(home, pad, target, launch.targetTimePrecision, skyCoverPercent = null, config = config)
+            val estimate = launch.estimateVisibilityFrom(home, config = config, skyCoverPercent = null)
             estimate?.visibility == Visibility.Likely || estimate?.visibility == Visibility.Possible
         }
         .maxByOrNull { it.targetTime!! }
