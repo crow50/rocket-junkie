@@ -150,4 +150,21 @@ class QuietHoursTest {
         scheduler.rearmHeld()
         assertEquals(1, shadowOf(notifications).allNotifications.size)
     }
+
+    @Test
+    fun streamLiveAndEndedAlertsAreDroppedDuringQuietHoursAndNeverHeldForMorning() {
+        scheduler.post(StreamWentLive("dark", "Falcon 9", "s1", "SpaceX webcast", matchedByUs = false))
+        scheduler.post(StreamEnded("dark", "Falcon 9", "s1", "SpaceX webcast"))
+
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertTrue(shadowOf(alarms).scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun aVisibleLaunchStreamLiveStillAlertsDuringQuietHours() {
+        scheduler.post(StreamWentLive("visible", "Falcon 9", "s1", "SpaceX webcast", matchedByUs = false))
+
+        assertEquals(1, shadowOf(notifications).allNotifications.size)
+        assertTrue(shadowOf(alarms).scheduledAlarms.isEmpty())
+    }
 }

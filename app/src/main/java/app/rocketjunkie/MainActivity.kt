@@ -412,14 +412,13 @@ open class MainActivity : ComponentActivity() {
                                 // Keyed, so nothing of one Launch's page (scroll, open sheet) carries to another.
                                 key(id) {
                                     beneathHome.SaveableStateProvider(id) {
-                                        if (isEventPageKey(id)) {
-                                            EventPageRoute(
-                                                pages, id.removePrefix("event:"), onBack = ::back, onOpenLaunch = ::open,
+                                        when (val subject = app.rocketjunkie.alerts.SubjectKey.parse(id)) {
+                                            is app.rocketjunkie.alerts.SubjectKey.Event -> EventPageRoute(
+                                                pages, subject.id, onBack = ::back, onOpenLaunch = ::open,
                                                 watchStreamId = watchStream?.takeIf { it.first == id }?.second,
                                             )
-                                        } else {
-                                            LaunchPageRoute(
-                                                pages, id, onBack = ::back, onOpenLaunch = ::open,
+                                            is app.rocketjunkie.alerts.SubjectKey.Launch -> LaunchPageRoute(
+                                                pages, subject.id, onBack = ::back, onOpenLaunch = ::open,
                                                 watchStreamId = watchStream?.takeIf { it.first == id }?.second,
                                                 onSetHome = ::setHome,
                                             )

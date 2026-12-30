@@ -20,8 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         // Reading what was heard is disk work, which does not belong on the main thread.
         thread {
             try {
-                app.launchListEnvironment().let { it.alerts?.rescheduleFromMemory(); it.eventAlerts?.rescheduleFromMemory() }
-                NotificationAlertScheduler(context, quietHours = app.quietHoursGate).rearmHeld()
+                app.alertCoordinator.rearmAll()
             } finally {
                 pending.finish()
             }
