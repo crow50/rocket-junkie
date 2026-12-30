@@ -643,7 +643,7 @@ This is the `rocketDetail` of Falcon 9 Block 5 | USSF-491, from a real LL2 respo
 ```
 
 The `spacecraft` of Starship | Starlink Group 31-3 (Flight 16), from a real LL2 response read on 2026-12-27, after the ship had
-landed (`backend/test/fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json`, trimmed to its `rocket`). Before it
+landed (`backend/test/fixtures/ll2/captured/rockets/lookup-detailed-rocket-starship-flight16.json`, trimmed to its `rocket`). Before it
 landed `success` was `null` and the description said "will attempt":
 
 <!-- spacecraft-example -->

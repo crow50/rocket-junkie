@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import apiDoc from "../../docs/api.md?raw";
 import { isoDurationSeconds, rocketDetailOf } from "../src/ll2/rocket";
 import real from "./fixtures/ll2/captured/lookup-detailed-rocket-falcon9.json";
-import starship from "./fixtures/ll2/captured/lookup-detailed-rocket-starship-flight16.json";
+import starship from "./fixtures/ll2/captured/rockets/lookup-detailed-rocket-starship-flight16.json";
 
 // Issue #60: what the Launch page shows of a rocket (its configuration, its boosters' reuse and their
 // landings), read from the `rocket` of an LL2 `detailed` launch. The expected values are literals from

@@ -49,6 +49,7 @@ records from Launch 1 and serves whatever a test says LL2 currently holds.
 | `events/events-previous-normal.json` | A real `events/previous` response at `normal` level, captured 2026-12-21 and trimmed to 18 of the 40 events: one of each of the 14 types seen and others with streams. Streams are YouTube and plus.nasa.gov, from NASA. |
 | `lookup-by-id.json` | A real `normal` lookup by id of the first Launch in the sample (Falcon 9 Block 5 \| Amazon Leo (LF-04)). |
 | `lookup-detailed-rocket-falcon9.json` | A real `detailed` lookup of Falcon 9 Block 5 \| USSF-491, captured 2026-12-16 with one anonymous call from the owner's machine and then trimmed (images, long descriptions, families, manufacturer, program, payloads, timeline, updates and the stream and info lists removed). It has the rocket's configuration and a reused booster (B1093, 19th flight) with a planned drone ship landing (#60). |
+| `rockets/lookup-detailed-rocket-starship-flight16.json` | A real `detailed` lookup of Starship \| Starlink Group 31-3 (Flight 16), read 2026-12-27 after Ship 43 landed and trimmed to its `rocket` (#177). It sits in `rockets/` because it omits the Launch envelope (`status`, `net`, `net_precision`), so the full-Launch shape tests do not read it; `test/ll2-fixtures.test.ts` checks it with `rocketDetailOf`. |
 
 These capture steps are for the owner. Run them from your own machine, not from a Cloudflare
 Worker or a shared environment: the free limit is 15 calls an hour per IP. The block below makes
