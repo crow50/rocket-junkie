@@ -3,6 +3,7 @@
 // due; only then does it look for places and call a weather service. Coordinates within a kilometre are one place (place.ts), so a
 // pad and a landing site that are the same place are one forecast, one fetch and one row.
 
+import { liveLaunchSql } from "../launch-queries";
 import { type Forecast, type WeatherRequestInit } from "./forecast";
 import { metNorwayForecast } from "./metno";
 import { inNwsArea, nwsForecast } from "./nws";
@@ -133,7 +134,7 @@ export async function refreshWeather(deps: {
 export async function placesWanted(db: D1Database, from: string, to: string): Promise<Place[]> {
   const upcoming = `FROM launch l
        JOIN launch_poll_state s ON s.launch_id = l.id
-       WHERE s.upcoming = 1 AND l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)
+       WHERE s.upcoming = 1 AND ${liveLaunchSql("l")}
          AND l.target_time IS NOT NULL AND l.target_time >= ? AND l.target_time <= ?`;
   const places: Place[] = [];
   const add = (latitude: number | null, longitude: number | null, soonest: string) => {

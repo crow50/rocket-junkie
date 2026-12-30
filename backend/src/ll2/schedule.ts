@@ -1,8 +1,11 @@
 // Deciding what the poller does on a tick: cadence, call budget and priorities (issue #4, ADR-0005).
 // Pure functions of an injected clock and stored state, so behaviour is tested deterministically.
 
+import { FINAL_STATUS_IDS } from "../launch-queries";
 import { classifyPrecision } from "./precision";
 import type { Settings } from "./settings";
+
+export { FINAL_STATUS_IDS };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -12,13 +15,6 @@ export interface CallRecord {
   at: number;
   kind: CallKind;
 }
-
-/**
- * LL2 status ids that mean a try has a final outcome (Success, Failure, Partial Failure, Payload
- * Deployed). Used only to decide cadence and the result of a lookup, never for display: statuses are
- * stored as given and mapped to app categories when read.
- */
-export const FINAL_STATUS_IDS = new Set(["3", "4", "7", "9"]);
 
 /** Incremental polls expected in an hour at the current cadence. */
 export function incrementalPerHour(intervalMinutes: number): number {

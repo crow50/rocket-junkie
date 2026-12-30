@@ -3,6 +3,7 @@
 
 import { eventGroup } from "../events/groups";
 import { imagesFor } from "./images";
+import { liveLaunchSql } from "../launch-queries";
 import { targetTimeTbd } from "../ll2/precision";
 import { SOURCE_NAME } from "../ll2/shape";
 import { playbackKind, rankStreams, type StreamRanking } from "../streams";
@@ -152,7 +153,7 @@ async function events(db: D1Database, scope: Scope, ranking: StreamRanking, keep
     await db
       .prepare(
         `SELECT el.event_id, l.id AS launch_id FROM event_launch el
-         JOIN launch l ON l.source_id = el.launch_source_id AND l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)
+         JOIN launch l ON l.source_id = el.launch_source_id AND ${liveLaunchSql("l")}
          WHERE el.event_id IN (${scope.sql}) ORDER BY l.id`,
       )
       .bind(...scope.binds)

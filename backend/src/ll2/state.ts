@@ -1,6 +1,7 @@
 // The poller's stored state: cursor, freshness timestamps, backoff, the call log and each held
 // Launch's in/outside-window and upcoming state. Not provenance: nothing here is asserted by a source.
 
+import { d1Chunks, inPlaceholders, liveLaunchSql, notScrubbedSql } from "../launch-queries";
 import type { CallKind, CallRecord, HeldLaunch } from "./schedule";
 import type { LookupCandidate, Milestone, StreamLookupState } from "./stream-lookups";
 
@@ -116,12 +117,11 @@ export async function setLaunchPollState(db: D1Database, launchId: number, s: La
 /** Poll state for each of the given Launches that has one. */
 export async function launchPollStates(db: D1Database, launchIds: number[]): Promise<Map<number, LaunchPollState>> {
   const out = new Map<number, LaunchPollState>();
-  for (let i = 0; i < launchIds.length; i += 90) {
-    const chunk = launchIds.slice(i, i + 90);
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
       .prepare(
         `SELECT launch_id, in_window, upcoming, lookup_pending FROM launch_poll_state
-         WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`,
+         WHERE launch_id IN (${inPlaceholders(chunk.length)})`,
       )
       .bind(...chunk)
       .all<{ launch_id: number; in_window: number; upcoming: number; lookup_pending: number }>();
@@ -141,9 +141,8 @@ export async function getLaunchPollState(db: D1Database, launchId: number): Prom
 }
 
 // The live Launch for each source identifier is the latest one sharing it (ADR-0004).
-const LIVE = `l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)`;
-const NOT_SCRUBBED = `NOT EXISTS (SELECT 1 FROM fact f WHERE f.subject_type = 'launch' AND f.subject_id = l.id
-  AND f.key = 'status' AND f.value = 'Scrubbed')`;
+const LIVE = liveLaunchSql("l");
+const NOT_SCRUBBED = notScrubbedSql("l");
 
 /**
  * Live, upcoming Launches, for deciding the cadence. A Scrubbed try still waiting for its next try
@@ -244,10 +243,9 @@ const lookupState = (r: StreamLookupRow): StreamLookupState => ({
 /** The Stream lookup state of each of the given Launches that has one. */
 export async function streamLookupStates(db: D1Database, launchIds: number[]): Promise<Map<number, StreamLookupState>> {
   const out = new Map<number, StreamLookupState>();
-  for (let i = 0; i < launchIds.length; i += 90) {
-    const chunk = launchIds.slice(i, i + 90);
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
-      .prepare(`SELECT * FROM stream_lookup WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT * FROM stream_lookup WHERE launch_id IN (${inPlaceholders(chunk.length)})`)
       .bind(...chunk)
       .all<StreamLookupRow>();
     for (const r of results) out.set(r.launch_id, lookupState(r));

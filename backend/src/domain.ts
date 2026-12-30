@@ -3,6 +3,16 @@
 // (attachment subjects, derivation sources, the frozen-Launch rule). Terms follow CONTEXT.md.
 // Writes are sequential statements, not one transaction: the single poller is the only writer.
 
+import {
+  d1Chunks,
+  entityProvenanceJoins,
+  inPlaceholders,
+  liveLaunchSql,
+  notScrubbedSql,
+  provenanceColumns,
+  SCRUBBED_STATUS,
+  type ProvenanceRow,
+} from "./launch-queries";
 import { hiddenReason } from "./streams";
 
 export type ProvenanceClass = "Asserted" | "Derived" | "Unverified";
@@ -177,7 +187,7 @@ export class DomainError extends Error {
   override name = "DomainError";
 }
 
-const FROZEN_STATUS = "Scrubbed";
+const FROZEN_STATUS = SCRUBBED_STATUS;
 
 // ---------- provenance ----------
 
@@ -234,25 +244,9 @@ async function writeActivity(db: D1Database, prov: ProvenanceInput): Promise<num
   return activity!.id;
 }
 
-interface ProvRow {
-  p_entity_id: number;
-  p_class: ProvenanceClass;
-  p_agent_kind: "source" | "rule";
-  p_agent_name: string;
-  p_agent_version: string;
-  p_retrieved_at: string;
-  p_method: string;
-  p_source_url: string | null;
-}
-const PROV_COLUMNS = `
-  e.id AS p_entity_id, e.class AS p_class,
-  ag.kind AS p_agent_kind, ag.name AS p_agent_name, ag.version AS p_agent_version,
-  ac.retrieved_at AS p_retrieved_at, ac.method AS p_method, ac.source_url AS p_source_url`;
-const PROV_JOINS = `
-  JOIN prov_entity e ON e.id = X.entity_id
-  JOIN prov_activity ac ON ac.id = e.activity_id
-  JOIN prov_agent ag ON ag.id = ac.agent_id`;
-const provJoins = (table: string) => PROV_JOINS.replace("X.", `${table}.`);
+type ProvRow = ProvenanceRow;
+const PROV_COLUMNS = provenanceColumns("e");
+const provJoins = (table: string) => entityProvenanceJoins(table, "e");
 
 async function toProvenance(db: D1Database, r: ProvRow): Promise<Provenance> {
   return {
@@ -755,10 +749,9 @@ export interface StoredRocketDetail {
 /** The stored rocket detail of each of the given Launches that has any. */
 export async function rocketDetailsFor(db: D1Database, launchIds: number[]): Promise<Map<number, StoredRocketDetail>> {
   const out = new Map<number, StoredRocketDetail>();
-  for (let i = 0; i < launchIds.length; i += 90) {
-    const chunk = launchIds.slice(i, i + 90);
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
-      .prepare(`SELECT launch_id, vehicle, boosters, spacecraft FROM launch_rocket_detail WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT launch_id, vehicle, boosters, spacecraft FROM launch_rocket_detail WHERE launch_id IN (${inPlaceholders(chunk.length)})`)
       .bind(...chunk)
       .all<{ launch_id: number; vehicle: string | null; boosters: string | null; spacecraft: string | null }>();
     for (const r of results) out.set(r.launch_id, { vehicle: r.vehicle, boosters: r.boosters, spacecraft: r.spacecraft });
@@ -807,10 +800,9 @@ export async function syncRocketDetail(
 /** The stored timeline (a JSON list of steps) of each of the given Launches that has one (#107). */
 export async function timelinesFor(db: D1Database, launchIds: number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
-  for (let i = 0; i < launchIds.length; i += 90) {
-    const chunk = launchIds.slice(i, i + 90);
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
-      .prepare(`SELECT launch_id, steps FROM launch_timeline WHERE launch_id IN (${chunk.map(() => "?").join(", ")})`)
+      .prepare(`SELECT launch_id, steps FROM launch_timeline WHERE launch_id IN (${inPlaceholders(chunk.length)})`)
       .bind(...chunk)
       .all<{ launch_id: number; steps: string }>();
     for (const r of results) out.set(r.launch_id, r.steps);
@@ -901,21 +893,16 @@ export async function getItem<K extends ItemType>(
   return toStored(db, type, r);
 }
 
-/** D1 allows 100 bound values a query, so `IN` lists are queried in slices. */
-function chunks<T>(values: T[]): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < values.length; i += 90) out.push(values.slice(i, i + 90));
-  return out;
-}
-
-/** The Launches among `launchIds` marked Scrubbed by an inferred fact. */
+/** The Launches among `launchIds` marked Scrubbed by a non-Unverified inferred fact. */
 export async function scrubbedAmong(db: D1Database, launchIds: number[]): Promise<Set<number>> {
   const out = new Set<number>();
-  for (const chunk of chunks(launchIds)) {
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
       .prepare(
-        `SELECT DISTINCT subject_id FROM fact WHERE subject_type = 'launch' AND key = 'status' AND value = ?
-         AND subject_id IN (${chunk.map(() => "?").join(", ")})`,
+        `SELECT DISTINCT f.subject_id FROM fact f
+         JOIN prov_entity fe ON fe.id = f.entity_id
+         WHERE f.subject_type = 'launch' AND f.key = 'status' AND f.value = ? AND fe.class != 'Unverified'
+           AND f.subject_id IN (${inPlaceholders(chunk.length)})`,
       )
       .bind(FROZEN_STATUS, ...chunk)
       .all<{ subject_id: number }>();
@@ -951,10 +938,10 @@ async function bySource<K extends "launch" | "pad">(
   sourceIds: string[],
 ): Promise<Map<string, ItemMap[K]>> {
   const out = new Map<string, ItemMap[K]>();
-  for (const chunk of chunks([...new Set(sourceIds)])) {
+  for (const chunk of d1Chunks([...new Set(sourceIds)])) {
     const { results } = await db
       .prepare(
-        `SELECT ${ITEM_SQL[type]} FROM ${type} t WHERE t.source_id IN (${chunk.map(() => "?").join(", ")})
+        `SELECT ${ITEM_SQL[type]} FROM ${type} t WHERE t.source_id IN (${inPlaceholders(chunk.length)})
          AND t.id = (SELECT MAX(id) FROM ${type} WHERE source_id = t.source_id)`,
       )
       .bind(...chunk)
@@ -971,23 +958,19 @@ export function liveLaunchesForSources(db: D1Database, sourceIds: string[]): Pro
 
 /**
  * The active (live and not Scrubbed — neither by asserted status nor by an inferred fact) Launch
- * for each source identifier we hold, in a single D1 query per chunk (#217).
+ * for each source identifier we hold, in a single D1 query per chunk (#217, #221).
  */
 export async function activeLaunchesForSources(db: D1Database, sourceIds: string[]): Promise<Map<string, Launch>> {
   const out = new Map<string, Launch>();
-  for (const chunk of chunks([...new Set(sourceIds)])) {
+  for (const chunk of d1Chunks([...new Set(sourceIds)])) {
     const { results } = await db
       .prepare(
         `SELECT ${ITEM_SQL.launch} FROM launch t
-         WHERE t.source_id IN (${chunk.map(() => "?").join(", ")})
-           AND t.id = (SELECT MAX(id) FROM launch WHERE source_id = t.source_id)
-           AND (t.status IS NULL OR t.status != ?)
-           AND NOT EXISTS (
-             SELECT 1 FROM fact f
-             WHERE f.subject_type = 'launch' AND f.subject_id = t.id AND f.key = 'status' AND f.value = ?
-           )`,
+         WHERE t.source_id IN (${inPlaceholders(chunk.length)})
+           AND ${liveLaunchSql("t")}
+           AND ${notScrubbedSql("t")}`,
       )
-      .bind(...chunk, FROZEN_STATUS, FROZEN_STATUS)
+      .bind(...chunk)
       .all<Row>();
     for (const r of results) out.set(r.source_id as string, mapItem("launch", r));
   }
@@ -1063,7 +1046,7 @@ export async function referencesAssertedBy(
   source: string,
 ): Promise<Map<number, AssertedReference[]>> {
   const found = new Map<number, { launchId: number; ref: AssertedReference }>();
-  for (const chunk of chunks(launchIds)) {
+  for (const chunk of d1Chunks(launchIds)) {
     const { results } = await db
       .prepare(
         `SELECT a.subject_id, a.id AS attachment_id, r.id AS reference_id, r.url, r.title, r.kind, r.about,
@@ -1076,7 +1059,7 @@ export async function referencesAssertedBy(
          LEFT JOIN attachment_field f ON f.attachment_id = a.id
          WHERE a.subject_type = 'launch' AND a.item_type = 'reference' AND a.withdrawn_activity_id IS NULL
            AND e.class = 'Asserted' AND ag.kind = 'source' AND ag.name = ?
-           AND a.subject_id IN (${chunk.map(() => "?").join(", ")})
+           AND a.subject_id IN (${inPlaceholders(chunk.length)})
          ORDER BY a.id, f.field`,
       )
       .bind(source, ...chunk)
