@@ -56,8 +56,6 @@ const UPCOMING: Scope = {
   binds: [],
 };
 
-export const recentScope = recentLaunchScope;
-
 const either = (a: Scope, b: Scope): Scope => ({ sql: `${a.sql} UNION ${b.sql}`, binds: [...a.binds, ...b.binds] });
 
 const PROVENANCE_COLUMNS = provenanceColumns;
@@ -428,7 +426,7 @@ async function launches(db: D1Database, scope: Scope, ranking: StreamRanking, th
  * given, in Target time order.
  */
 export const upcomingLaunches = (db: D1Database, ranking: StreamRanking, recentCutoff?: string, thirdPartyStreams = false) =>
-  launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentScope(recentCutoff)), ranking, thirdPartyStreams);
+  launches(db, recentCutoff === undefined ? UPCOMING : either(UPCOMING, recentLaunchScope(recentCutoff)), ranking, thirdPartyStreams);
 
 /** The `launch` of `GET /launches/:id`, with its `images`, or null when there is no such Launch. */
 export async function launchById(db: D1Database, id: number, ranking: StreamRanking) {

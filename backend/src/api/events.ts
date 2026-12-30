@@ -2,6 +2,7 @@
 // queries, whatever the number of Events, and is served from the stored copies of src/api/read-cache.ts.
 
 import { eventGroup } from "../events/groups";
+import { eventLeavesAt } from "../events/shape";
 import { imagesFor } from "./images";
 import { liveLaunchSql } from "../launch-queries";
 import { targetTimeTbd } from "../ll2/precision";
@@ -165,9 +166,8 @@ async function events(db: D1Database, scope: Scope, ranking: StreamRanking, keep
  */
 export function listedAt(now: number, recentHours: number) {
   return (r: EventRow): boolean => {
-    if (r.date === null) return false;
-    const end = Date.parse(r.date) + (r.duration_seconds ?? 0) * 1000;
-    return end + recentHours * 3_600_000 >= now;
+    const leaves = eventLeavesAt(r.date, r.duration_seconds, recentHours);
+    return leaves !== null && leaves >= now;
   };
 }
 

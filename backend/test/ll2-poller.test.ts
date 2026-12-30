@@ -327,7 +327,7 @@ describe("sweeps and Launches that disappear", () => {
 
   it("raise the detail level for a single lookup when asked", async () => {
     const { Ll2Client } = await import("../src/ll2/client");
-    const { CallBudget } = await import("../src/ll2/schedule");
+    const { CallBudget } = await import("../src/ll2/planner");
     const h = harness({});
     const client = new Ll2Client({ db, settings: h.settings, fetch, now: () => T0, budget: new CallBudget(15, 1, []) });
     expect(new URL(client.lookupUrl("abc", "detailed")).searchParams.get("mode")).toBe("detailed");

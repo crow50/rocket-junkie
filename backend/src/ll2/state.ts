@@ -2,8 +2,7 @@
 // Launch's in/outside-window and upcoming state. Not provenance: nothing here is asserted by a source.
 
 import { d1Chunks, inPlaceholders, liveLaunchSql, notScrubbedSql } from "../launch-queries";
-import type { CallKind, CallRecord, HeldLaunch } from "./schedule";
-import type { LookupCandidate, Milestone, StreamLookupState } from "./stream-lookups";
+import type { CallKind, CallRecord, HeldLaunch, LookupCandidate, Milestone, StreamLookupState } from "./planner";
 
 export interface PollState {
   /** Start of the last successful incremental poll (or sweep); the cursor is this minus the overlap. */
@@ -309,4 +308,27 @@ export async function streamLookupCandidates(db: D1Database): Promise<LookupCand
     )
     .all<StreamLookupRow & { source_id: string; active: number }>();
   return results.map((r) => ({ launchId: r.launch_id, sourceId: r.source_id, active: r.active === 1, state: lookupState(r) }));
+}
+
+/** Everything the planner needs to decide the current tick's plan and the next wake time (#220). */
+export interface TickSnapshot {
+  state: PollState;
+  calls: CallRecord[];
+  launches: HeldLaunch[];
+  candidates: LookupCandidate[];
+  pendingLookups: number;
+}
+
+/** Load the poller's planning snapshot in one place so tick planning and wake calculation share the same model. */
+export async function loadTickSnapshot(
+  db: D1Database,
+  now: number,
+  options: { pruneCalls?: boolean } = {},
+): Promise<TickSnapshot> {
+  const state = await getPollState(db);
+  const calls = await loadCalls(db, now, { prune: options.pruneCalls ?? true });
+  const launches = await upcomingLaunches(db);
+  const candidates = await streamLookupCandidates(db);
+  const pending = await countPendingLookups(db);
+  return { state, calls, launches, candidates, pendingLookups: pending };
 }

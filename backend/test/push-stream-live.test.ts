@@ -5,7 +5,7 @@
 // fake LL2 and a fake publisher; every launch and stream is SYNTHETIC (see support/fake-ll2).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TickReport } from "../src/ll2/poller";
-import { observeLaunch, type StreamLookupState } from "../src/ll2/stream-lookups";
+import { observeLaunch, type StreamLookupState } from "../src/ll2/planner";
 import type { PushChange } from "../src/push/message";
 import { db, fakeLl2, HOUR, launch, MIN, read, resetDb, T0 } from "./support/fake-ll2";
 

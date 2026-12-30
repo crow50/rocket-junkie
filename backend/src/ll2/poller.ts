@@ -6,32 +6,35 @@ import { D1Meter, meterD1, type D1Usage } from "../d1-meter";
 import { ACTIVITY, noMetrics, type Metrics } from "../metrics";
 import { BudgetExhaustedError, Ll2Client, Ll2RequestError, Ll2UnavailableError } from "./client";
 import { DEFAULT_NORMALIZERS, emptyCounts, type NormalizeContext, type Normalizer, type PollCounts, type PollOrigin } from "./normalizers";
-import { budgetFor, isHot, planTick, type CallBudget, type Plan } from "./schedule";
+import {
+  dueLookups,
+  planFromSnapshot,
+  storeNextDue,
+  storeNextDueMaxQueries,
+  type CallBudget,
+  type DueLookup,
+  type Plan,
+} from "./planner";
 import type { Settings } from "./settings";
 import { validateLaunch, type Ll2Launch } from "./shape";
-import { dueLookups } from "./stream-lookups";
-import { eventsWake, pollEvents, type EventsReport } from "../events/poll";
-import { bumpReadVersion, recentAgeing } from "./recent";
-import { nextDueAt } from "./wake";
+import { pollEvents, type EventsReport } from "../events/poll";
 import { mergeChanges, mergeEventChanges, type Publisher } from "../push/publisher";
 import type { EventPushChange } from "../push/message";
 import type { ChangeKind } from "../push/changes";
 import type { PushChange } from "../push/message";
 import {
   acquireTickLease,
-  countPendingLookups,
   flagAbsent,
   getLaunchPollState,
   getNextDueAt,
   getPollState,
-  loadCalls,
+  loadTickSnapshot,
+  markLookupDone,
   pendingLookups,
   releaseTickLease,
   setLaunchPollState,
-  markLookupDone,
   setPollState,
   streamLookupCandidates,
-  upcomingLaunches,
   type PollState,
 } from "./state";
 
@@ -39,9 +42,8 @@ const MINUTE = 60_000;
 const MAX_BACKOFF = 60 * MINUTE;
 /** Longer than any tick should take; a crashed tick's lease expires after this. */
 const TICK_LEASE = 10 * MINUTE;
-/** D1 queries per Worker invocation on the Free plan, and the queries `storeNextDue` makes. */
+/** D1 queries per Worker invocation on the Free plan. */
 const FREE_PLAN_QUERIES = 50;
-const NEXT_DUE_QUERIES = 11;
 
 export interface PollerDeps {
   db: D1Database;
@@ -227,11 +229,16 @@ async function runLookups(run: Run, limit: number): Promise<number> {
 }
 
 /** One detailed lookup by id per Launch, to fetch its Streams (#7, ADR-0006). */
-async function runStreamLookups(run: Run, priority: "urgent" | "spare", limit: number): Promise<number> {
+async function runStreamLookups(
+  run: Run,
+  priority: "urgent" | "spare",
+  limit: number,
+  precomputed?: DueLookup[],
+): Promise<number> {
   let done = 0;
-  // Read now, not when the tick was planned: this tick's sweep may have flagged Launches as missing.
+  // Re-read when an earlier step in this tick may have changed Launch or lookup state; otherwise reuse the snapshot.
   const { db, now, settings } = run.deps;
-  const due = dueLookups(await streamLookupCandidates(db), now(), settings)[priority].slice(0, limit);
+  const due = (precomputed ?? dueLookups(await streamLookupCandidates(db), now(), settings)[priority]).slice(0, limit);
   for (const { launchId, sourceId, state, milestones } of due) {
     const url = run.client.lookupUrl(sourceId, "detailed");
     try {
@@ -327,26 +334,9 @@ export async function runTick(input: PollerDeps): Promise<TickReport> {
 async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, now: number, meter: D1Meter): Promise<TickReport> {
   const { db, settings, log } = deps;
 
-  const state = await getPollState(db);
-  const calls = await loadCalls(db, now);
-  const hot = isHot(await upcomingLaunches(db), now, settings);
-  const due = dueLookups(await streamLookupCandidates(db), now, settings);
-  const plan = planTick({
-    now,
-    settings,
-    hot,
-    lastIncrementalAttemptAt: ms(state.lastIncrementalAttemptAt),
-    lastSweepAt: ms(state.lastSweepAt),
-    hasCursor: state.cursorBase !== null,
-    backoffUntil: ms(state.backoffUntil),
-    pendingLookups: await countPendingLookups(db),
-    sweepPagesEstimate: state.sweepPages,
-    urgentLookups: due.urgent.length,
-    spareLookups: due.spare.length,
-    calls,
-  });
-
-  const budget = budgetFor({ settings, hot, calls });
+  const snapshot = await loadTickSnapshot(db, now);
+  const { state } = snapshot;
+  const { hot, due, plan, budget } = planFromSnapshot(snapshot, now, settings);
   const run: Run = {
     deps,
     client: new Ll2Client({ db, settings, fetch: deps.fetch, now: deps.now, budget, metrics: deps.metrics }),
@@ -376,16 +366,22 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
       await runIncremental(run, state);
       report.incremental = "ok";
     }
-    if (plan.urgent > 0) report.streamLookupsDone += await runStreamLookups(run, "urgent", plan.urgent);
+    if (plan.urgent > 0) {
+      report.streamLookupsDone += await runStreamLookups(run, "urgent", plan.urgent, plan.incremental ? undefined : due.urgent);
+    }
     if (plan.lookups > 0) report.lookupsDone = await runLookups(run, plan.lookups);
     if (plan.sweep) {
       report.sweep = "failed";
       report.absentFlagged = await runSweep(run, state);
       report.sweep = "ok";
     }
-    if (plan.spare > 0) report.streamLookupsDone += await runStreamLookups(run, "spare", plan.spare);
+    if (plan.spare > 0) {
+      const dirty = plan.incremental || plan.urgent > 0 || plan.lookups > 0 || plan.sweep;
+      report.streamLookupsDone += await runStreamLookups(run, "spare", plan.spare, dirty ? undefined : due.spare);
+    }
     // Events share the budget and the backoff: a fetch is due on its own cadence, whatever the Launch plan was.
-    report.events = await pollEvents({ db, settings, client: run.client, budget, now: deps.now, state: await getPollState(db) });
+    const eventsState = plan.incremental || plan.sweep ? await getPollState(db) : state;
+    report.events = await pollEvents({ db, settings, client: run.client, budget, now: deps.now, state: eventsState });
     for (const part of [report.events.upcoming, report.events.previous]) if (part) run.eventChanges.push(...part.changes);
   } catch (e) {
     report.error = (e as Error).message;
@@ -411,9 +407,18 @@ async function tick(deps: PollerDeps & { log: NonNullable<PollerDeps["log"]> }, 
   // when the tick has used so many queries that it would take it past the Free plan's 50 per
   // invocation (the lease still has to be released), and its failure never fails a tick whose work is
   // done.
-  if (meter.snapshot().queries + NEXT_DUE_QUERIES + 1 <= FREE_PLAN_QUERIES) {
+  const stateChanged =
+    plan.incremental ||
+    plan.urgent > 0 ||
+    plan.lookups > 0 ||
+    plan.sweep ||
+    plan.spare > 0 ||
+    report.events?.outcome !== "skipped" ||
+    report.error !== undefined;
+  const wakeQueries = storeNextDueMaxQueries(settings, { reloadSnapshot: stateChanged });
+  if (meter.snapshot().queries + wakeQueries + 1 <= FREE_PLAN_QUERIES) {
     try {
-      await storeNextDue(deps);
+      await storeNextDue(db, settings, deps.now(), stateChanged ? undefined : snapshot);
       report.nextDueStored = true;
     } catch (e) {
       log("ll2-next-due-failed", { error: e instanceof Error ? e.name : "unknown" });
@@ -470,33 +475,4 @@ async function publishLaunchChanges(run: Run, log: NonNullable<PollerDeps["log"]
     count(changes.map(() => false));
     return { detected: changes.length, sent: 0, failed: changes.length, kinds };
   }
-}
-
-/** Work out, from the state this tick leaves, when the next tick that can do anything is due. */
-async function storeNextDue(deps: PollerDeps): Promise<void> {
-  const { db, settings } = deps;
-  const now = deps.now();
-  const state = await getPollState(db);
-  const wake = nextDueAt({
-    now,
-    settings,
-    lastIncrementalAttemptAt: ms(state.lastIncrementalAttemptAt),
-    lastSweepAt: ms(state.lastSweepAt),
-    hasCursor: state.cursorBase !== null,
-    backoffUntil: ms(state.backoffUntil),
-    pendingLookups: await countPendingLookups(db),
-    sweepPagesEstimate: state.sweepPages,
-    calls: await loadCalls(db, now, { prune: false }),
-    launches: await upcomingLaunches(db),
-    candidates: await streamLookupCandidates(db),
-  });
-  // A flown or scrubbed Launch that has aged out of the list since the last look makes the stored copies out of
-  // date, once. The next one to age out is a time to wake at, so an otherwise idle poller does not sleep past it.
-  const ageing = await recentAgeing(db, now, ms(state.recentCheckedAt), settings.recentHorizonHours);
-  if (ageing.crossed > 0) await bumpReadVersion(db);
-  const nextLeaves = ageing.nextLeavesAt !== null && ageing.nextLeavesAt > now ? Math.max(ageing.nextLeavesAt, now + 60_000) : null;
-  // Events (#28): their next fetch, the moment one becomes hot, and the moment one leaves the list.
-  const events = await eventsWake(db, now, settings, state);
-  const wakes = [wake, nextLeaves, events].filter((t): t is number => t !== null);
-  await setPollState(db, { nextDueAt: iso(Math.min(...wakes)), recentCheckedAt: iso(now) });
 }

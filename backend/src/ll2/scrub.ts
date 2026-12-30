@@ -3,8 +3,8 @@
 // under way. Pure: a function of the stored Launch, the observed LL2 launch and the observation time.
 // Terms follow CONTEXT.md.
 
+import { FINAL_STATUS_IDS } from "../launch-queries";
 import { precisionRank } from "./precision";
-import { FINAL_STATUS_IDS } from "./schedule";
 
 /** Recorded as the agent of every scrub this rule produces. Bump the version when the rule changes. */
 export const SCRUB_RULE = { name: "scrub-inference", version: "1" } as const;

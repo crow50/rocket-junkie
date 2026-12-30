@@ -19,10 +19,10 @@ import {
   type Launch,
   type LaunchPatch,
 } from "../domain";
+import { FINAL_STATUS_IDS } from "../launch-queries";
 import { detectChanges, isPushWorthy, type ChangeKind, type PushView } from "../push/changes";
 import type { PushChange } from "../push/message";
 import { classifyPrecision, isMonthOrFiner } from "./precision";
-import { FINAL_STATUS_IDS } from "./schedule";
 import { inferScrub, SCRUB_RULE } from "./scrub";
 import type { Settings } from "./settings";
 import { ll2Assertion, type Ll2Launch } from "./shape";

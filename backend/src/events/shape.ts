@@ -6,6 +6,19 @@ import { id, isoDurationSeconds, isObj, str, streamList, time, webUrl, type Ll2S
 /** An ISO 8601 duration such as "PT1H23M15S" in whole seconds, or null for anything else (#223). */
 export const durationSeconds = isoDurationSeconds;
 
+const HOUR_MS = 3_600_000;
+
+/**
+ * When a held Event ages out of the list (ms since epoch), or null when it has no valid date:
+ * an Event stays until its date, its duration, and `recentHours` have all passed (#220).
+ */
+export function eventLeavesAt(date: string | null, durationSec: number | null, recentHours: number): number | null {
+  if (date === null) return null;
+  const at = Date.parse(date);
+  if (Number.isNaN(at)) return null;
+  return at + (durationSec ?? 0) * 1000 + recentHours * HOUR_MS;
+}
+
 export interface Ll2Event {
   id: string;
   name: string;

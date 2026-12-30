@@ -8,11 +8,10 @@
 import type { Ll2Client } from "../ll2/client";
 import { BudgetExhaustedError } from "../ll2/client";
 import { classifyPrecision } from "../ll2/precision";
-import type { CallBudget } from "../ll2/schedule";
+import type { CallBudget } from "../ll2/planner";
 import type { Settings } from "../ll2/settings";
-import { bumpReadVersion } from "../ll2/recent";
 import { setPollState, type PollState } from "../ll2/state";
-import { validateEvent } from "./shape";
+import { eventLeavesAt, validateEvent } from "./shape";
 import { storeEvents, type StoreEventsReport } from "./store";
 
 const MINUTE = 60_000;
@@ -98,31 +97,35 @@ export async function pollEvents(deps: {
   return report;
 }
 
+export interface EventsWake {
+  wakeAt: number;
+  /** How many Events aged out of the list since `eventsCheckedAt`. */
+  crossed: number;
+}
+
 /**
- * What Events add to when the next tick is due, and the one read-version bump an aged-out Event is owed. Wakes at
- * the next fetch, at the moment an Event becomes hot, and at the moment one leaves the list. [state] is read after
- * the tick's own fetch, so `eventsNextAt` is current.
+ * What Events add to when the next tick is due, and how many aged-out Events need a read-version bump.
+ * Wakes at the next fetch, at the moment an Event becomes hot, and at the moment one leaves the list.
+ * [state] is read after the tick's own fetch, so `eventsNextAt` is current.
  */
-export async function eventsWake(db: D1Database, now: number, settings: Settings, state: PollState): Promise<number | null> {
+export async function eventsWake(db: D1Database, now: number, settings: Settings, state: PollState): Promise<EventsWake | null> {
   if (!settings.eventsPolling) return null;
   const rows = await heldRows(db);
   const times: number[] = [];
   const next = ms(state.eventsNextAt);
   times.push(next !== null && next > now ? next : now + MINUTE);
   const lead = settings.eventsHotLeadMinutes * MINUTE;
-  const recent = settings.eventsRecentHours * 3_600_000;
   const checked = ms(state.eventsCheckedAt) ?? now;
   let crossed = 0;
   for (const r of rows) {
-    if (r.date === null) continue;
-    const at = Date.parse(r.date);
-    if (classifyPrecision(r.date_precision) === "hour-or-better" && at - lead > now) times.push(at - lead);
-    const leaves = at + (r.duration_seconds ?? 0) * 1000 + recent;
+    const leaves = eventLeavesAt(r.date, r.duration_seconds, settings.eventsRecentHours);
+    if (leaves === null) continue;
+    if (classifyPrecision(r.date_precision) === "hour-or-better") {
+      const hotAt = Date.parse(r.date!) - lead;
+      if (hotAt > now) times.push(hotAt);
+    }
     if (leaves > now) times.push(leaves);
     else if (leaves > checked) crossed++;
   }
-  // A stored copy does not change with the clock: an Event that left the list since the last look makes it out of date, once.
-  if (crossed > 0) await bumpReadVersion(db);
-  await setPollState(db, { eventsCheckedAt: iso(now) });
-  return Math.max(Math.min(...times), now + MINUTE);
+  return { wakeAt: Math.max(Math.min(...times), now + MINUTE), crossed };
 }
