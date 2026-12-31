@@ -2,7 +2,7 @@
 // the call log before it is made, so the budget counts failures too. The API key is never logged.
 
 import { ACTIVITY, noMetrics, type Metrics } from "../metrics";
-import type { CallBudget, CallKind } from "./schedule";
+import type { CallBudget, CallKind } from "./planner";
 import { requestHeaders, type Settings } from "./settings";
 import { recordCall } from "./state";
 

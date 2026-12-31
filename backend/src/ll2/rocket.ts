@@ -4,7 +4,9 @@
 // value that is missing or of another type is null: this never guesses.
 
 import { isPlace } from "../weather/place";
-import { isObj, str } from "./shape";
+import { isoDurationSeconds, isObj, str } from "./shape";
+
+export { isoDurationSeconds };
 
 export interface RocketVehicle {
   fullName: string | null;
@@ -85,15 +87,6 @@ type Obj = Record<string, unknown>;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const positive = (n: number | null): number | null => (n !== null && n > 0 ? n : null);
 const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
-
-/** Whole seconds of an ISO 8601 duration in days and smaller (`P46DT22H16M26S`); null for any other. */
-export function isoDurationSeconds(v: unknown): number | null {
-  if (typeof v !== "string") return null;
-  const m = v.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/);
-  if (!m || v === "P" || v.endsWith("T")) return null;
-  const [d, h, min, s] = [m[1], m[2], m[3], m[4]].map((x) => (x === undefined ? 0 : Number(x)));
-  return Math.floor(d * 86_400 + h * 3_600 + min * 60 + s);
-}
 
 const named = (v: unknown): Named | null => {
   if (!isObj(v)) return null;

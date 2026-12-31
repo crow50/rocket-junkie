@@ -13,7 +13,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +36,10 @@ object VisibilityTags {
     /** The chip of one Launch, by id. */
     const val CHIP_PREFIX = "visibility-"
 }
+
+/** Inner horizontal padding and dot diameter of [VisibilityChip], shared so stacked status rows align their dots. */
+val VisibilityChipHorizontalPadding = 10.dp
+val VisibilityChipDotSize = 8.dp
 
 /** The level as the chip words it, always labeled an estimate. */
 private val Visibility.chipText: Int
@@ -83,9 +86,9 @@ fun VisibilityChip(visibility: Visibility?, modifier: Modifier = Modifier, expla
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             // Kept small, so that the longest wording stays on one line beside a row's date and star.
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = VisibilityChipHorizontalPadding, vertical = 6.dp),
         ) {
-            Canvas(Modifier.size(8.dp)) { drawCircle(visibility.colour) }
+            Canvas(Modifier.size(VisibilityChipDotSize)) { drawCircle(visibility.colour) }
             Text(stringResource(visibility.chipText), style = MaterialTheme.typography.labelMedium)
             if (explains) {
                 // Decoration: the chip is already announced as a button.
@@ -114,8 +117,7 @@ fun ExplainedVisibilityChip(
         modifier = modifier
             .testTag(VisibilityTags.CHIP_PREFIX + launchId)
             .clip(RoundedCornerShape(50))
-            .clickable(role = Role.Button) { explaining = true }
-            .minimumInteractiveComponentSize(),
+            .clickable(role = Role.Button) { explaining = true },
         contentAlignment = Alignment.CenterStart,
     ) {
         VisibilityChip(estimate.visibility, explains = true)

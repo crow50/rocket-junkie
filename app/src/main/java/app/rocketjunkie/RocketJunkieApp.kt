@@ -20,7 +20,6 @@ import app.rocketjunkie.events.EventSource
 import app.rocketjunkie.events.EventsStore
 import app.rocketjunkie.events.SharedPreferencesEventsCache
 import app.rocketjunkie.follow.FollowStore
-import app.rocketjunkie.follow.visibilityAtHome
 import app.rocketjunkie.follow.SharedPreferencesFollowPersistence
 import app.rocketjunkie.home.HomeStore
 import app.rocketjunkie.launchlist.FetchResult
@@ -51,13 +50,13 @@ import app.rocketjunkie.telemetry.UmamiClient
 import app.rocketjunkie.telemetry.UmamiConfig
 import app.rocketjunkie.telemetry.UmamiReporter
 import app.rocketjunkie.telemetry.UsageEvent
+import app.rocketjunkie.visibility.LocalVisibility
 import app.rocketjunkie.visibility.SharedPreferencesSightingPersistence
-import app.rocketjunkie.visibility.Visibility
+import app.rocketjunkie.visibility.SightingStore
 import app.rocketjunkie.weather.HttpGet
 import app.rocketjunkie.weather.HttpSkyFetcher
 import app.rocketjunkie.weather.OwnSky
 import app.rocketjunkie.weather.SharedPreferencesOwnSkyPersistence
-import app.rocketjunkie.visibility.SightingStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -178,6 +177,9 @@ open class RocketJunkieApp : Application() {
         )
     }
 
+    /** Single owner of Home + tuned Visibility thresholds + opt-in local sky cover (#222); stays on phone. */
+    val localVisibility by lazy { LocalVisibility(homeStore.updates, sightings, ownSky) }
+
     /** Cached parsed list for quiet-hours visibility checks, avoiding re-parsing JSON on every check (#219). */
     @Volatile
     private var parsedListForQuietHours: Pair<String, List<app.rocketjunkie.launchlist.ApiLaunch>>? = null
@@ -197,8 +199,7 @@ open class RocketJunkieApp : Application() {
                     ?.also { parsedListForQuietHours = cached.body to it }
                 ?: return@QuietHoursGate false
             val launch = launches.firstOrNull { it.id == subject.id } ?: return@QuietHoursGate false
-            val seen = visibilityAtHome(launch, homeStore.home(), sightings.config.value, ownSky.forecast.value)
-            seen == Visibility.Likely || seen == Visibility.Possible
+            localVisibility.isVisible(launch)
         }
     }
 
@@ -228,12 +229,10 @@ open class RocketJunkieApp : Application() {
         cache = launchCache,
         settings = settings::settings,
         follows = follows,
-        home = homeStore.updates,
+        visibility = localVisibility,
         alerts = alertCoordinator.launchAlerts,
         eventAlerts = alertCoordinator.eventAlerts,
         exactAlarms = exactAlarms,
-        sightings = sightings,
-        ownSky = ownSky,
         events = events,
         eventKinds = eventKinds,
         timelines = TimelineSource { id ->
@@ -248,9 +247,7 @@ open class RocketJunkieApp : Application() {
         listCache = launchCache,
         settings = settings::settings,
         follows = follows,
-        home = homeStore.updates,
-        sightings = sightings,
-        ownSky = ownSky,
+        visibility = localVisibility,
         eventSource = LaunchDetailSource { id, etag -> source.fetchEvent(id, etag) },
     )
 }

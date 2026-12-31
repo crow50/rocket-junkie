@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyPrecision } from "../src/ll2/precision";
-import { CallBudget, isHot, planTick, type PlanInput } from "../src/ll2/schedule";
+import { CallBudget, isHot, planTick, type PlanInput } from "../src/ll2/planner";
 import { parseSettings } from "../src/ll2/settings";
 
 const settings = parseSettings({ APP_NAME: "RJ", CONTACT_URL: "https://example.org" });

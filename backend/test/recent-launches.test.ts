@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { upcomingLaunches } from "../src/api/launches";
 import { runTick } from "../src/ll2/poller";
-import { recentAgeing } from "../src/ll2/recent";
+import { recentAgeing } from "../src/ll2/planner";
 import { parseRecentHorizonHours, parseSettings } from "../src/ll2/settings";
 import { DEFAULT_RANKING } from "../src/streams";
 import upcoming from "./fixtures/ll2/synthetic/upcoming-normal.json";

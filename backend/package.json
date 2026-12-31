@@ -20,5 +20,8 @@
   },
   "dependencies": {
     "@sentry/cloudflare": "11.28.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

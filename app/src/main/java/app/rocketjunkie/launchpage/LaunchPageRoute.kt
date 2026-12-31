@@ -19,20 +19,12 @@ import app.rocketjunkie.launchlist.FetchResult
 import app.rocketjunkie.launchlist.LaunchCache
 import app.rocketjunkie.launchlist.LaunchListSettings
 import app.rocketjunkie.launchlist.Moment
-import app.rocketjunkie.launchlist.SightingQuestion
 import app.rocketjunkie.launchlist.rememberMoment
-import app.rocketjunkie.visibility.GeoPoint
-import app.rocketjunkie.visibility.InMemorySightingPersistence
-import app.rocketjunkie.visibility.SightingStore
-import app.rocketjunkie.visibility.launchToAskAbout
-import app.rocketjunkie.visibility.sightingContext
-import app.rocketjunkie.weather.InMemoryOwnSkyPersistence
-import app.rocketjunkie.weather.OwnSky
-import app.rocketjunkie.weather.SkyFetcher
+import app.rocketjunkie.launchlist.rememberSightingQuestion
+import app.rocketjunkie.visibility.LocalVisibility
+import app.rocketjunkie.visibility.VisibilityUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -47,12 +39,8 @@ class LaunchPageEnvironment(
     val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
     /** The Launches the user follows; the same store as the list's. */
     val follows: FollowStore = FollowStore(InMemoryFollowPersistence()),
-    /** Home as the device has it, or null if the user has not set one; the same as the list's. */
-    val home: StateFlow<GeoPoint?> = MutableStateFlow(null),
-    /** The user's answers and the thresholds they tune; the same store as the list's. */
-    val sightings: SightingStore = SightingStore(InMemorySightingPersistence()),
-    /** "Weather where you are" and its forecast; the same as the list's. */
-    val ownSky: OwnSky = OwnSky(InMemoryOwnSkyPersistence(), SkyFetcher { _, _, _ -> null }),
+    /** Device-local Visibility state (Home, tuned Sighting thresholds, and opt-in local sky cover; #222). */
+    val visibility: LocalVisibility = LocalVisibility(),
     /** Where an Event's page comes from (#29); nothing unless the app wires it. */
     val eventSource: LaunchDetailSource = LaunchDetailSource { _, _ -> FetchResult.Unavailable(offline = false) },
 ) : Clocks {
@@ -93,22 +81,12 @@ fun LaunchPageRoute(
         }
     }
     val followed by environment.follows.followed.collectAsState()
-    val home by environment.home.collectAsState()
-    val tuned by environment.sightings.config.collectAsState()
-    val sky by environment.ownSky.forecast.collectAsState()
-    val answers by environment.sightings.sightings.collectAsState()
+    val localVisibility = environment.visibility
+    val visibilitySnapshot by localVisibility.updates.collectAsState(initial = localVisibility.current())
     val moment = rememberMoment(environment)
     // The same question as the list's, asked here too: this is where the viewer is while watching the stream.
-    // Looked at again each minute, as on the list. One answer clears both.
-    val question = remember(state, followed, home, answers, tuned, sky, settings.askAfter, settings.recentFor, moment.wall.epochSecond / 60) {
-        (state as? LaunchPageState.Loaded)?.detail?.launch
-            ?.let { launchToAskAbout(listOf(it), followed, home, answers, moment.wall, settings.askAfter, settings.recentFor, tuned) }
-            ?.let { launch ->
-                SightingQuestion(launch) { answer, reason ->
-                    environment.sightings.answer(launch.id, answer, reason, sightingContext(launch, home, tuned, sky))
-                }
-            }
-    }
+    val launch = (state as? LaunchPageState.Loaded)?.detail?.launch
+    val question = rememberSightingQuestion(localVisibility, visibilitySnapshot, launch?.let(::listOf), followed, moment, settings)
     LaunchPageScreen(
         state = state,
         moment = moment,
@@ -119,11 +97,7 @@ fun LaunchPageRoute(
         watchStreamId = watchStreamId,
         followed = id in followed,
         onFollow = { environment.follows.set(id, it) },
-        home = home,
-        onSetHome = onSetHome,
-        visibilityConfig = tuned,
-        skyForecast = sky,
-        onResetTuning = environment.sightings::reset,
+        visibility = VisibilityUi(visibilitySnapshot, onSetHome = onSetHome, onResetTuning = localVisibility::resetTuning),
         sightingQuestion = question,
     )
 }

@@ -18,6 +18,7 @@ import app.rocketjunkie.launchlist.NOW
 import app.rocketjunkie.launchlist.fresh
 import app.rocketjunkie.visibility.GeoPoint
 import app.rocketjunkie.visibility.InMemorySightingPersistence
+import app.rocketjunkie.visibility.LocalVisibility
 import app.rocketjunkie.visibility.Sighting
 import app.rocketjunkie.visibility.SightingAnswer
 import app.rocketjunkie.visibility.SightingStore
@@ -101,7 +102,6 @@ class SightingsApp : FixtureApp() {
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(5_000),
         follows = FollowStore(InMemoryFollowPersistence()).also { it.follow("9") },
-        home = homeStore.updates,
-        sightings = sightings,
+        visibility = LocalVisibility(home = homeStore.updates, sightings = sightings),
     )
 }

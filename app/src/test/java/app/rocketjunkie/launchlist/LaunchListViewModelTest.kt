@@ -8,6 +8,7 @@ import app.rocketjunkie.alerts.LaunchUpdate
 import app.rocketjunkie.follow.FollowStore
 import app.rocketjunkie.follow.InMemoryFollowPersistence
 import app.rocketjunkie.visibility.GeoPoint
+import app.rocketjunkie.visibility.LocalVisibility
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
@@ -141,7 +142,7 @@ class LaunchListViewModelTest {
         val cache = MemoryCache(CachedLaunches(fixture("launches-synthetic.json"), "\"v1\"", parsedFixture().let { DataFreshness(it.dataAsOf, it.serverTime, 0, NOW) }))
         val offline = LaunchListEnvironment(
             FakeSource(FetchResult.Unavailable(offline = true)), cache, { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
-            MutableClock(NOW), MutableElapsed(), follows, MutableStateFlow(null), alerts,
+            MutableClock(NOW), MutableElapsed(), follows, LocalVisibility(), alerts,
         )
         val vm = LaunchListViewModel(offline)
         vm.onVisible()
@@ -160,7 +161,7 @@ class LaunchListViewModelTest {
         val cache = MemoryCache(CachedLaunches(fixture("launches-synthetic.json"), "\"v1\"", parsedFixture().let { DataFreshness(it.dataAsOf, it.serverTime, 0, NOW) }))
         val offline = LaunchListEnvironment(
             FakeSource(FetchResult.Unavailable(offline = true)), cache, { LaunchListSettings(refreshEvery = Duration.ofMillis(200)) },
-            MutableClock(NOW), MutableElapsed(), follows, MutableStateFlow(null), alerts,
+            MutableClock(NOW), MutableElapsed(), follows, LocalVisibility(), alerts,
         )
         val vm = LaunchListViewModel(offline)
         vm.onVisible()
@@ -196,7 +197,7 @@ class LaunchListViewModelTest {
         follows: FollowStore,
         home: StateFlow<GeoPoint?>,
         alerts: LaunchAlerts? = null,
-    ) = LaunchListEnvironment(source, cache, settings, wallClock, elapsedRealtime, follows, home, alerts)
+    ) = LaunchListEnvironment(source, cache, settings, wallClock, elapsedRealtime, follows, LocalVisibility(home = home), alerts)
 
     private fun LaunchListEnvironment.withInterval(interval: Duration) = LaunchListEnvironment(
         source, cache, { LaunchListSettings(refreshEvery = interval) }, wallClock, elapsedRealtime,
@@ -212,7 +213,7 @@ class LaunchListViewModelTest {
         wallClock = MutableClock(NOW),
         elapsedRealtime = MutableElapsed(),
         follows = follows,
-        home = home,
+        visibility = LocalVisibility(home = home),
     )
 
     @Test

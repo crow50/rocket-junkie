@@ -109,3 +109,50 @@ export function rankStreams<T extends Rankable>(streams: T[], ranking: StreamRan
       group(a) - group(b) || compare(rank(a), rank(b)) || Number(b.live) - Number(a.live) || compare(start(a), start(b)),
   );
 }
+
+/** Input needed to build and rank one wire-format Stream entry for Launches or Events (#223). */
+export interface FormatStreamInput<P> {
+  id: number | string;
+  url: string;
+  title: string | null;
+  publisher: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  /** Optional ranking type override (e.g., third-party YouTube streams rank as Unofficial Webcast while keeping `ll2Type: null`). */
+  rankTypeName?: string | null;
+  priority: number | null;
+  language: string | null;
+  hiddenReason: string | null;
+  live: boolean;
+  startTime: string | null;
+  endTime: string | null;
+  provenance: P;
+}
+
+/** Format and rank Streams into the read API's wire shape, shared by Launches and Events (#223). */
+export function formatRankedStreams<P>(items: FormatStreamInput<P>[], ranking: StreamRanking) {
+  const rankable = items.map((s) => ({
+    json: {
+      id: String(s.id),
+      url: s.url,
+      title: s.title,
+      publisher: s.publisher,
+      // LL2's own classification, repeated as given: we never call a Stream official ourselves.
+      ll2Type: s.typeName === null ? null : { id: s.typeId, name: s.typeName },
+      language: s.language,
+      playbackKind: playbackKind(s.url),
+      hidden: s.hiddenReason !== null,
+      hiddenReason: s.hiddenReason,
+      live: s.live,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      provenance: s.provenance,
+    },
+    typeName: s.rankTypeName !== undefined ? s.rankTypeName : s.typeName,
+    publisher: s.publisher,
+    priority: s.priority,
+    live: s.live,
+    startTime: s.startTime,
+  }));
+  return rankStreams(rankable, ranking).map((s) => s.json);
+}

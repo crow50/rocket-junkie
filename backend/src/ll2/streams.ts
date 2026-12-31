@@ -7,7 +7,7 @@ import { resolveActiveLaunches, type Normalizer } from "./normalizers";
 import { ll2Assertion, streamList } from "./shape";
 import { isPushWorthy } from "../push/changes";
 import { saveStreamObservation, streamLookupStates } from "./state";
-import { observeLaunch, type StreamLookupState } from "./stream-lookups";
+import { observeLaunch, type StreamLookupState } from "./planner";
 
 export const streams: Normalizer = {
   name: "streams",

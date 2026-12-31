@@ -3,7 +3,8 @@
 // listing is withdrawn only when the response included the list and was a detailed one (ADR-0006). Replaying a
 // response writes nothing.
 
-import { isMonthOrFiner } from "../ll2/precision";
+import { classifyPrecision, isMonthOrFiner } from "../ll2/precision";
+import { filterReferenceUrl } from "../ll2/references";
 import { SOURCE_NAME } from "../ll2/shape";
 import { hiddenReason } from "../streams";
 import { detectEventChanges } from "../push/changes";
@@ -160,11 +161,9 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
     seen.add(e.id);
     if (!isKnownEventType(e.typeName)) report.unseenTypes++;
     const old = held.events.get(e.id);
-    const precision = (e.datePrecision ?? "").trim().toLowerCase();
     if (!(e.date !== null && isMonthOrFiner(e.datePrecision))) {
       // A placeholder or unreadable date is never kept; one already held that has become coarser is marked, not deleted.
-      if (e.date === null || precision === "") report.notKeptUnrecognised++;
-      else if (/^(quarter|half|year|fiscal year|q[1-4]|h[12])\b/.test(precision)) report.notKeptCoarse++;
+      if (e.date !== null && classifyPrecision(e.datePrecision) === "coarse") report.notKeptCoarse++;
       else report.notKeptUnrecognised++;
       if (old && old.in_window === 1) q("UPDATE event SET in_window = 0 WHERE id = ?", old.id);
       continue;
@@ -291,10 +290,8 @@ export async function storeEvents(input: StoreEventsInput): Promise<StoreEventsR
 
 /** Why a page is not listed, or null when it is. Counted, so the owner can add a type to the setting. */
 function pageRefusal(p: { url: string; typeName: string | null }, rules: PageRules): "pagesNotHttps" | "pagesSocial" | "pagesUntyped" | "pagesUnlistedType" | null {
-  const url = new URL(p.url);
-  if (url.protocol !== "https:") return "pagesNotHttps";
-  const host = url.hostname.toLowerCase();
-  if (rules.socialHosts.some((h) => host === h || host.endsWith(`.${h}`))) return "pagesSocial";
+  const checked = filterReferenceUrl(p.url, rules.socialHosts);
+  if (!checked.ok) return checked.reason === "notHttps" ? "pagesNotHttps" : "pagesSocial";
   if (p.typeName === null) return "pagesUntyped";
   if (![...rules.linkTypes, ...EVENT_ONLY_TYPES].includes(p.typeName)) return "pagesUnlistedType";
   return null;

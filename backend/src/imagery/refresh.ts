@@ -5,6 +5,7 @@
 // read per tick says whether anything is due (as the weather job does, ADR-0007). A search that fails changes nothing stored
 // and is retried with a growing delay; a day's library requests are capped.
 
+import { liveLaunchSql } from "../launch-queries";
 import { targetTimeTbd } from "../ll2/precision";
 import { METHOD, RULE, RULE_VERSION, eventNames, matchAll, missionNames, type Match, type NasaItem, type Name, type Window } from "./match";
 import { libraryUrl, search } from "./nasa";
@@ -96,7 +97,7 @@ export async function subjectsFor(db: D1Database, nowMs: number, s: Pick<Imagery
        FROM launch l
        JOIN prov_entity e ON e.id = l.entity_id AND e.class != 'Unverified'
        LEFT JOIN image_fetch f ON f.subject_type = 'launch' AND f.subject_id = l.id
-       WHERE l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)
+       WHERE ${liveLaunchSql("l")}
          AND l.mission_name IS NOT NULL AND l.target_time IS NOT NULL AND l.target_time >= ? AND l.target_time <= ?`,
     )
     .bind(from, to)
@@ -114,7 +115,7 @@ export async function subjectsFor(db: D1Database, nowMs: number, s: Pick<Imagery
     const rows = await db
       .prepare(
         `SELECT el.event_id, l.mission_name FROM event_launch el
-         JOIN launch l ON l.source_id = el.launch_source_id AND l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)
+         JOIN launch l ON l.source_id = el.launch_source_id AND ${liveLaunchSql("l")}
          WHERE l.mission_name IS NOT NULL AND el.event_id IN (SELECT id FROM event WHERE in_window = 1 AND date >= ? AND date <= ?) ORDER BY l.id`,
       )
       .bind(from, to)

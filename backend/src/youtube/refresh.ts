@@ -14,6 +14,7 @@ import {
   withdrawAttachment,
   type DerivedInput,
 } from "../domain";
+import { liveLaunchSql } from "../launch-queries";
 import { classifyPrecision } from "../ll2/precision";
 import { SOURCE_NAME } from "../ll2/shape";
 import { videoIdOf } from "../streams";
@@ -78,7 +79,7 @@ async function candidateLaunches(db: D1Database, now: number, s: YoutubeSettings
     .prepare(
       `SELECT l.id, l.entity_id, l.mission_name, l.target_time, l.target_time_precision
        FROM launch l JOIN prov_entity e ON e.id = l.entity_id AND e.class != 'Unverified'
-       WHERE l.id = (SELECT MAX(id) FROM launch WHERE source_id = l.source_id)
+       WHERE ${liveLaunchSql("l")}
          AND l.target_time IS NOT NULL AND l.target_time >= ? AND l.target_time <= ?
        ORDER BY l.target_time, l.id`,
     )

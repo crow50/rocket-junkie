@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextDueAt, type WakeInput } from "../src/ll2/wake";
+import { nextDueAt, type WakeInput } from "../src/ll2/planner";
 import { parseSettings } from "../src/ll2/settings";
 
 // Issue #59, task 3: when a quiet tick can next find something to do, from the same planning rules

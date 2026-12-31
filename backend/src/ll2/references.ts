@@ -54,15 +54,27 @@ interface Listed {
 }
 
 /** An https URL, or null for anything else: http, garbage, `javascript:` and the like. */
-function httpsUrl(s: string): URL | null {
+export function httpsUrl(s: string): URL | null {
   if (!URL.canParse(s)) return null;
   const u = new URL(s);
   return u.protocol === "https:" ? u : null;
 }
 
-function isSocial(url: URL, settings: Settings): boolean {
+/** Whether `url` belongs to one of `socialHosts` (exact host or subdomain). */
+export function isSocialHost(url: URL, socialHosts: readonly string[]): boolean {
   const host = url.hostname.toLowerCase();
-  return settings.socialHosts.some((h) => host === h || host.endsWith(`.${h}`));
+  return socialHosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/** Validate a candidate Reference URL against the shared https and non-social-host rules (#223). */
+export function filterReferenceUrl(
+  rawUrl: string,
+  socialHosts: readonly string[],
+): { ok: true; url: URL } | { ok: false; reason: "notHttps" | "social" } {
+  const u = httpsUrl(rawUrl);
+  if (!u) return { ok: false, reason: "notHttps" };
+  if (isSocialHost(u, socialHosts)) return { ok: false, reason: "social" };
+  return { ok: true, url: u };
 }
 
 /** Two URLs name the same page when they differ only in the case of scheme and host, or a trailing slash. */
@@ -82,9 +94,13 @@ function readPages(l: Ll2Launch, ctx: NormalizeContext): { pages: Map<string, Li
   const add = (field: string, value: unknown, name: unknown, title: string | null = null) => {
     const url = str(value)?.trim();
     if (!url) return;
-    const u = httpsUrl(url);
-    if (!u) return void counts.linksNotHttps++;
-    if (isSocial(u, settings)) return void counts.linksSocial++;
+    const checked = filterReferenceUrl(url, settings.socialHosts);
+    if (!checked.ok) {
+      if (checked.reason === "notHttps") counts.linksNotHttps++;
+      else counts.linksSocial++;
+      return;
+    }
+    const u = checked.url;
     const page = pages.get(pageKey(u)) ?? { url, title: null, names: new Map<string, string | null>() };
     page.title ??= title;
     if (!page.names.has(field)) page.names.set(field, str(name)?.trim() ?? null);

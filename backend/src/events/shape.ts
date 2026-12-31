@@ -1,7 +1,23 @@
 // An Event as Launch Library 2 gives it (`events/upcoming`, `events/previous`), read defensively: anything we
 // cannot trust makes the Event unreadable, and one unreadable Event never hides the rest (as for Launches).
 
-import { id, isObj, str, streamList, type Ll2Stream } from "../ll2/shape";
+import { id, isoDurationSeconds, isObj, str, streamList, time, webUrl, type Ll2Stream } from "../ll2/shape";
+
+/** An ISO 8601 duration such as "PT1H23M15S" in whole seconds, or null for anything else (#223). */
+export const durationSeconds = isoDurationSeconds;
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * When a held Event ages out of the list (ms since epoch), or null when it has no valid date:
+ * an Event stays until its date, its duration, and `recentHours` have all passed (#220).
+ */
+export function eventLeavesAt(date: string | null, durationSec: number | null, recentHours: number): number | null {
+  if (date === null) return null;
+  const at = Date.parse(date);
+  if (Number.isNaN(at)) return null;
+  return at + (durationSec ?? 0) * 1000 + recentHours * HOUR_MS;
+}
 
 export interface Ll2Event {
   id: string;
@@ -28,29 +44,6 @@ export interface Ll2Page {
   url: string;
   title: string | null;
   typeName: string | null;
-}
-
-const DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
-
-/** An ISO 8601 duration such as "PT1H23M15S" in whole seconds, or null for anything else (including "P" alone). */
-export function durationSeconds(value: unknown): number | null {
-  if (typeof value !== "string" || value === "P" || value.endsWith("T")) return null;
-  const m = DURATION.exec(value);
-  if (!m) return null;
-  const [, d, h, min, s] = m;
-  return Math.round(Number(d ?? 0) * 86_400 + Number(h ?? 0) * 3_600 + Number(min ?? 0) * 60 + Number(s ?? 0));
-}
-
-const time = (v: unknown): string | null | undefined => {
-  if (v === null || v === undefined) return null;
-  return typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : undefined; // undefined = malformed
-};
-
-/** An http or https URL, or null. */
-function webUrl(v: unknown): string | null {
-  const s = str(v);
-  if (!s || !URL.canParse(s)) return null;
-  return ["http:", "https:"].includes(new URL(s).protocol) ? s : null;
 }
 
 function pages(raw: Record<string, unknown>): Ll2Page[] | null {
