@@ -99,6 +99,8 @@ import app.rocketjunkie.theme.SkyDim
 import app.rocketjunkie.theme.SkyText
 import app.rocketjunkie.visibility.ExplainedVisibilityChip
 import app.rocketjunkie.visibility.SetHomePrompt
+import app.rocketjunkie.visibility.VisibilityChipDotSize
+import app.rocketjunkie.visibility.VisibilityChipHorizontalPadding
 import app.rocketjunkie.visibility.VisibilityEstimate
 import app.rocketjunkie.visibility.VisibilityUi
 import java.time.ZoneId
@@ -792,8 +794,18 @@ private fun LaunchRowView(
                     val where = listOfNotNull(launch.rocket, launch.padName).joinToString(" · ")
                     if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RowTimingText(row.timing, display)
-                    RowStatus(launch)
-                    estimate?.let { ExplainedVisibilityChip(launch.id, it, visibility.onSetHome, onResetTuning = visibility.onResetTuning, padWeather = launch.padWeather, ownSky = visibility.skyForecast) }
+                    RowStatus(launch, alignWithVisibilityChip = estimate != null)
+                    estimate?.let {
+                        ExplainedVisibilityChip(
+                            launch.id,
+                            it,
+                            visibility.onSetHome,
+                            modifier = Modifier.padding(top = 2.dp),
+                            onResetTuning = visibility.onResetTuning,
+                            padWeather = launch.padWeather,
+                            ownSky = visibility.skyForecast,
+                        )
+                    }
                 }
             }
             // Beside the row's own tap target, not in it, so following does not open the Launch.
@@ -900,12 +912,16 @@ private fun EventDateTile(event: ApiEvent, display: TimeDisplay) {
 /** The status in a row: its colour as a dot, the words, and whether there is a Stream. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun RowStatus(launch: ApiLaunch) {
+private fun RowStatus(launch: ApiLaunch, alignWithVisibilityChip: Boolean = false) {
     // Wraps, so a long status leaves the Stream marker a line of its own instead of squeezing it (#211).
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // When a Visibility chip sits directly beneath, match its horizontal padding and dot size so both dots align vertically.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = if (alignWithVisibilityChip) Modifier.padding(start = VisibilityChipHorizontalPadding) else Modifier,
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val colour = statusColour(launch.state)
-            Canvas(Modifier.size(9.dp)) { drawCircle(colour) }
+            Canvas(Modifier.size(VisibilityChipDotSize)) { drawCircle(colour) }
             val status = if (launch.state == LaunchState.SCRUBBED) {
                 stringResource(R.string.outcome_scrubbed)
             } else {
